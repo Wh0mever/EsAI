@@ -46,6 +46,9 @@ type Props<P extends CarouselPkg> = {
   onBuy: (p: P) => void;
   /** Идёт покупка: кнопки заблокированы. */
   busy?: boolean;
+  /** start — с 640 px лента начинается от левого края (страница тарифов: по заголовку);
+   *  center — текущая карточка по центру (окно пополнения). На телефоне всегда по центру. */
+  align?: "center" | "start";
 };
 
 export default function PackageCarousel<P extends CarouselPkg>({
@@ -57,6 +60,7 @@ export default function PackageCarousel<P extends CarouselPkg>({
   buyLabel,
   onBuy,
   busy = false,
+  align = "center",
 }: Props<P>) {
   const { t } = useTranslation("common");
   const scroller = useRef<HTMLDivElement>(null);
@@ -68,14 +72,21 @@ export default function PackageCarousel<P extends CarouselPkg>({
       ? String(startId)
       : String(packages.find((p) => p.featured)?.id ?? "");
 
-  /** Левый край прокрутки, при котором карточка i стоит по центру.
+  /** Лента выровнена по левому краю (align="start" и экран от 640 px)? */
+  const startAligned = useCallback(
+    () => align === "start" && typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches,
+    [align]
+  );
+
+  /** Левый край прокрутки, при котором карточка i стоит по центру (или у левого края).
    *  offsetLeft считается от ленты: у неё position: relative. */
   const leftFor = useCallback((i: number) => {
     const box = scroller.current;
     const card = box?.children[i] as HTMLElement | undefined;
     if (!box || !card) return 0;
+    if (startAligned()) return card.offsetLeft - parseFloat(getComputedStyle(box).paddingLeft || "0");
     return card.offsetLeft - (box.clientWidth - card.clientWidth) / 2;
-  }, []);
+  }, [startAligned]);
 
   const go = useCallback(
     (i: number, smooth = true) => {
@@ -95,16 +106,19 @@ export default function PackageCarousel<P extends CarouselPkg>({
     return () => cancelAnimationFrame(id);
   }, [count, startIndex, go]);
 
-  // Свайп: текущей считаем карточку, чей центр ближе к центру ленты.
+  // Свайп: текущей считаем карточку, чей центр ближе к центру ленты (или левый край — к началу).
   const onScroll = () => {
     const box = scroller.current;
     if (!box) return;
+    const fromStart = startAligned();
     const middle = box.scrollLeft + box.clientWidth / 2;
     let best = 0;
     let bestGap = Infinity;
     Array.from(box.children).forEach((el, i) => {
       const c = el as HTMLElement;
-      const gap = Math.abs(c.offsetLeft + c.clientWidth / 2 - middle);
+      const gap = fromStart
+        ? Math.abs(leftFor(i) - box.scrollLeft)
+        : Math.abs(c.offsetLeft + c.clientWidth / 2 - middle);
       if (gap < bestGap) {
         bestGap = gap;
         best = i;
@@ -122,7 +136,11 @@ export default function PackageCarousel<P extends CarouselPkg>({
         onScroll={onScroll}
         tabIndex={0}
         aria-roledescription={t("pkg_picker.carousel", { defaultValue: "карусель" })}
-        className="relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overscroll-x-contain px-[7%] pb-1 pt-1 outline-none [scrollbar-width:none] sm:px-[calc(50%-170px)] [&::-webkit-scrollbar]:hidden"
+        // start: слева 4 px (рамка выбранной карточки не обрезается), справа — запас, чтобы и
+        // последняя карточка могла встать к левому краю.
+        className={`relative flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto overscroll-x-contain px-[7%] pb-1 pt-1 outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          align === "start" ? "sm:scroll-pl-1 sm:pl-1 sm:pr-[calc(100%-344px)]" : "sm:px-[calc(50%-170px)]"
+        }`}
       >
         {packages.map((p, i) => {
           const v = value(p);
@@ -132,7 +150,7 @@ export default function PackageCarousel<P extends CarouselPkg>({
             <div
               key={p.id}
               aria-label={`${i + 1} / ${count}`}
-              className={`flex w-[86%] shrink-0 snap-center flex-col gap-3 rounded-2xl bg-surface p-4 transition-colors sm:w-[340px] sm:p-5 ${
+              className={`flex w-[86%] shrink-0 snap-center flex-col gap-3 ${align === "start" ? "sm:snap-start" : ""} rounded-2xl bg-surface p-4 transition-colors sm:w-[340px] sm:p-5 ${
                 lit ? "border-2 border-accent shadow-lg shadow-accent/10" : "border border-border"
               }`}
             >

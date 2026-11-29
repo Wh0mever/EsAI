@@ -979,6 +979,7 @@ export default function TokenPackages({
 
       {!loading && packages.length > 0 && layout === "carousel" && (
         <PackageCarousel
+          align="start"
           packages={packages}
           startId={recommended?.id ?? null}
           recommendLabel={
