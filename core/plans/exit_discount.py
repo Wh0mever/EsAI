@@ -125,7 +125,51 @@ def _active_payload(offer: "ExitDiscountOffer", now) -> dict | None:
         "percent": offer.percent,
         "expires_at": offer.expires_at,
         "seconds_left": max(0, int((offer.expires_at - now).total_seconds())),
+        # promo — скидка по промокоду-ссылке (дни, а не минуты): витрина пишет «ещё N дн.».
+        "source": getattr(offer, "source", "exit") or "exit",
+        "code": offer.promo.code if getattr(offer, "promo_id", None) and offer.promo else "",
     }
+
+
+class DiscountUnavailable(Exception):
+    """Скидку по промокоду выдать нельзя: человек уже оплатил со скидкой."""
+
+
+def grant_promo_discount(user, promo, now=None) -> "ExitDiscountOffer":
+    """Выдать пользователю скидку промокода (PromoCode.kind=discount).
+
+    Вызывать ВНУТРИ transaction.atomic() (activate_promo): строка скидки
+    блокируется. У пользователя одна строка скидки (unique по user), поэтому
+    промокод занимает её: та же механика, что у скидки «при уходе» — бронь за
+    платежом, QR, погашение после успешной оплаты. Уже погашенная скидка —
+    отказ (DiscountUnavailable): одна скидочная покупка на человека.
+    Бронь живого платежа (applied_to_payment) не трогаем: её освобождает сама
+    оплата — иначе одна скидка сработала бы на двух открытых ссылках.
+    """
+    now = now or timezone.now()
+    percent = int(promo.discount_percent or 0)
+    days = int(promo.discount_days or 0)
+    if not (1 <= percent <= 90) or not (1 <= days <= 365):
+        raise DiscountUnavailable("promo_misconfigured")
+    offer = ExitDiscountOffer.objects.select_for_update().filter(user=user).first()
+    if offer is None:
+        try:
+            with transaction.atomic():
+                offer = ExitDiscountOffer.objects.create(user=user, device_key="")
+        except IntegrityError:
+            offer = ExitDiscountOffer.objects.select_for_update().filter(user=user).first()
+    if offer.redeemed_at is not None:
+        raise DiscountUnavailable("already_redeemed")
+    offer.source = "promo"
+    offer.promo = promo
+    offer.percent = percent
+    offer.shown_at = offer.shown_at or now      # попап «при уходе» больше не предлагаем
+    offer.claimed_at = now
+    offer.dismissed_at = None
+    offer.expires_at = now + timedelta(days=days)
+    offer.save(update_fields=["source", "promo", "percent", "shown_at", "claimed_at",
+                              "dismissed_at", "expires_at"])
+    return offer
 
 
 class ExitDiscountStatusView(APIView):

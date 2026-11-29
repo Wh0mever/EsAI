@@ -35,16 +35,66 @@ class PromoCodeAdminSerializer(serializers.ModelSerializer):
             message="Промокод с таким кодом уже существует.",
         )],
     )
-    bonus_credits = serializers.IntegerField(min_value=1)
+    # credits — фиксированные кредиты (как раньше); discount — скидка на покупку пакета.
+    kind = serializers.ChoiceField(choices=[c[0] for c in PromoCode.KIND_CHOICES], required=False)
+    bonus_credits = serializers.IntegerField(min_value=0, required=False)
+    discount_percent = serializers.IntegerField(min_value=1, max_value=90, required=False, allow_null=True)
+    discount_days = serializers.IntegerField(min_value=1, max_value=365, required=False, allow_null=True)
+    # Ссылка для рассылки/рекламы: регистрация с уже подставленным кодом.
+    link = serializers.SerializerMethodField()
+    # Сколько человек уже купили со скидкой этого кода и у скольких она ещё действует.
+    discount_purchases = serializers.SerializerMethodField()
+    discount_active = serializers.SerializerMethodField()
 
     class Meta:
         model = PromoCode
         fields = [
-            "id", "code", "bonus_credits", "expires_at", "max_activations",
+            "id", "code", "kind", "bonus_credits", "discount_percent", "discount_days",
+            "expires_at", "max_activations",
             "used_count", "per_user_once", "new_users_only", "is_active",
-            "created_at", "note",
+            "created_at", "note", "link", "discount_purchases", "discount_active",
         ]
         read_only_fields = ["id", "used_count", "created_at"]
+
+    def get_link(self, obj) -> str:
+        from django.conf import settings
+        from urllib.parse import quote
+
+        base = (getattr(settings, "SITE_BASE_URL", "") or "https://esai.kg").rstrip("/")
+        return f"{base}/auth/signin?promo={quote(obj.code)}"
+
+    def get_discount_purchases(self, obj) -> int:
+        if obj.kind != PromoCode.KIND_DISCOUNT:
+            return 0
+        return obj.discount_offers.filter(redeemed_at__isnull=False).count()
+
+    def get_discount_active(self, obj) -> int:
+        if obj.kind != PromoCode.KIND_DISCOUNT:
+            return 0
+        return obj.discount_offers.filter(redeemed_at__isnull=True, expires_at__gt=timezone.now()).count()
+
+    def validate(self, attrs):
+        """Кредиты — нужны кредиты; скидка — нужны процент и дни (кредиты не начисляются)."""
+        inst = self.instance
+        kind = attrs.get("kind", getattr(inst, "kind", PromoCode.KIND_CREDITS))
+        credits = attrs.get("bonus_credits", getattr(inst, "bonus_credits", None))
+        percent = attrs.get("discount_percent", getattr(inst, "discount_percent", None))
+        days = attrs.get("discount_days", getattr(inst, "discount_days", None))
+        if kind == PromoCode.KIND_DISCOUNT:
+            errors = {}
+            if not percent:
+                errors["discount_percent"] = "Укажите скидку от 1 до 90 %."
+            if not days:
+                errors["discount_days"] = "Укажите, сколько дней действует скидка (1–365)."
+            if errors:
+                raise serializers.ValidationError(errors)
+            attrs["bonus_credits"] = 0
+        else:
+            if not credits or int(credits) < 1:
+                raise serializers.ValidationError({"bonus_credits": "Кредитов — целое число от 1."})
+            attrs["discount_percent"] = None
+            attrs["discount_days"] = None
+        return attrs
 
     def validate_code(self, value):
         value = (value or "").strip().upper()

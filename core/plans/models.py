@@ -513,19 +513,34 @@ class TokenTransaction(models.Model):
 
 
 # =========================================================================
-# Промокоды (фиксированные кредиты)
+# Промокоды: фиксированные кредиты или скидка на покупку пакета
 # =========================================================================
 
 
 class PromoCode(models.Model):
-    """Промокод, дающий ФИКСИРОВАННОЕ число кредитов (без процентов).
+    """Промокод: ФИКСИРОВАННОЕ число кредитов (kind=credits) или скидка на покупку
+    пакета (kind=discount: discount_percent % на discount_days дней после активации).
 
     Код хранится в верхнем регистре (нормализация в бизнес-слое). Ограничения
     активаций: max_activations (null=безлимит), per_user_once (один раз на юзера),
     new_users_only (только для новых регистраций), expires_at, is_active.
+    Скидка выдаётся как ExitDiscountOffer(source=promo) — тем же путём, что скидка
+    «при уходе»: бронь за платежом, QR, погашение после оплаты (plans/exit_discount.py).
     """
+    KIND_CREDITS = "credits"
+    KIND_DISCOUNT = "discount"
+    KIND_CHOICES = ((KIND_CREDITS, "Кредиты"), (KIND_DISCOUNT, "Скидка на покупку"))
+
     code = models.CharField(max_length=40, unique=True, verbose_name="Код")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=KIND_CREDITS,
+                            verbose_name="Что даёт")
     bonus_credits = models.PositiveIntegerField(verbose_name="Кредитов")
+    discount_percent = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Скидка, %",
+        help_text="Для kind=discount: на сколько процентов дешевле пакет (оплата в сомах).")
+    discount_days = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Скидка действует, дней",
+        help_text="Для kind=discount: сколько дней после активации действует скидка.")
     expires_at = models.DateTimeField(null=True, blank=True, verbose_name="Истекает")
     max_activations = models.PositiveIntegerField(
         null=True, blank=True,
@@ -629,6 +644,13 @@ class ExitDiscountOffer(models.Model):
         related_name="exit_discount_offer",
         verbose_name="Применён к платежу",
     )
+    # Откуда скидка: exit — попап «при уходе»; promo — промокод-ссылка со скидкой
+    # (PromoCode.kind=discount). Механика применения и погашения одна и та же.
+    source = models.CharField(max_length=10, default="exit", db_index=True,
+                              choices=(("exit", "При уходе со страницы"), ("promo", "Промокод")),
+                              verbose_name="Источник")
+    promo = models.ForeignKey(PromoCode, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="discount_offers", verbose_name="Промокод")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создан")
 
     class Meta:

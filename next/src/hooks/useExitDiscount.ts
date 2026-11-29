@@ -17,11 +17,14 @@ const ENDPOINT = {
 export type ExitDiscountOffer = {
   percent: number;
   expires_at: string;
+  /** exit — «при уходе» (минуты); promo — промокод-ссылка (дни). */
+  source?: "exit" | "promo";
+  code?: string;
 };
 
 type StatusResponse = {
   eligible_for_popup: boolean;
-  active: (ExitDiscountOffer & { seconds_left?: number }) | null;
+  active: (Omit<ExitDiscountOffer, "source"> & { seconds_left?: number; source?: string }) | null;
 };
 
 function isTouchDevice(): boolean {
@@ -67,6 +70,14 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
     setDeviceKey(getOrCreateDeviceKey());
   }, []);
 
+  // Код из ссылки применился уже на открытой странице — переспросить статус скидки.
+  const [statusVersion, setStatusVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setStatusVersion((v) => v + 1);
+    window.addEventListener("esai:discount-updated", bump);
+    return () => window.removeEventListener("esai:discount-updated", bump);
+  }, []);
+
   // Начальный статус — только на /pricing и только когда есть device key.
   useEffect(() => {
     if (!onPricingPage || !deviceKey) return;
@@ -80,14 +91,19 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
         setEligible(Boolean(res.data.eligible_for_popup));
         if (res.data.active) {
           claimedRef.current = true;
-          setActive({ percent: res.data.active.percent, expires_at: res.data.active.expires_at });
+          setActive({
+            percent: res.data.active.percent,
+            expires_at: res.data.active.expires_at,
+            source: res.data.active.source === "promo" ? "promo" : "exit",
+            code: res.data.active.code || "",
+          });
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [onPricingPage, deviceKey]);
+  }, [onPricingPage, deviceKey, statusVersion]);
 
   const onExitTrigger = useCallback(async () => {
     if (triggeredRef.current || !deviceKey) return;

@@ -7,6 +7,7 @@ import PayAsYouGoBanner from "@/components/pricing/PayAsYouGoBanner";
 import WhatsEnoughCalculator from "@/components/pricing/WhatsEnoughCalculator";
 import CollapsibleCreditsExplainer from "@/components/pricing/CollapsibleCreditsExplainer";
 import ExitDiscountPopup from "@/components/pricing/ExitDiscountPopup";
+import DiscountBanner from "@/components/pricing/DiscountBanner";
 import CurrencySwitch from "@/components/pricing/CurrencySwitch";
 import Breadcrumb from "@/components/global/AnimatedCircleBg";
 import Link from "next/link";
@@ -14,13 +15,6 @@ import { useTranslation } from "react-i18next";
 import { useExitDiscount } from "@/hooks/useExitDiscount";
 import { useCurrency } from "@/hooks/useCurrency";
 import { trackFunnel } from "@/tools/funnel";
-
-function formatMMSS(totalSeconds: number): string {
-	const s = Math.max(0, totalSeconds);
-	const mm = Math.floor(s / 60);
-	const ss = s % 60;
-	return `${mm.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`;
-}
 
 export default function Pricing() {
 
@@ -71,19 +65,15 @@ export default function Pricing() {
 			<PayAsYouGoBanner format={format} />
 
 			{active && secondsLeft > 0 && (
-				<div className="sticky top-0 z-50 w-full bg-accent text-on-accent text-center text-sm font-semibold py-2 px-4">
-					{discountApplies
-						? t("exitDiscount.banner", {
-								defaultValue: "Скидка {{percent}}% действует ещё {{time}}",
-								percent: active.percent,
-								time: formatMMSS(secondsLeft),
-							})
-						: t("exitDiscount.banner_kgs_only", {
-								defaultValue: "Скидка {{percent}}% действует только при оплате в сомах · ещё {{time}}",
-								percent: active.percent,
-								time: formatMMSS(secondsLeft),
-							})}
-				</div>
+				// Скидка «при уходе» — минуты (мм:сс), по промокоду — дни («6 дн. 23 ч»).
+				<DiscountBanner
+					variant="strip"
+					percent={active.percent}
+					secondsLeft={secondsLeft}
+					source={active.source === "promo" ? "promo" : "exit"}
+					code={active.code}
+					kgsOnly={!discountApplies}
+				/>
 			)}
 
 			<ExitDiscountPopup

@@ -6,6 +6,7 @@ import EdgeThemeToggle from "@/components/theme/EdgeThemeToggle";
 import PwaManager from "@/components/pwa/PwaManager";
 import LowBalanceNotice from "@/components/billing/LowBalanceNotice";
 import PresencePing from "@/components/bootstrap/PresencePing";
+import PromoAutoApply from "@/components/bootstrap/PromoAutoApply";
 import "./globals.css";
 import "highlight.js/styles/github-dark.css";
 import "@/assets/style.scss";
@@ -204,6 +205,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 						<PwaManager />
 						<LowBalanceNotice />
 						<PresencePing />
+						<PromoAutoApply />
 					</I18nProvider>
 				</AuthHintProvider>
 			</body>

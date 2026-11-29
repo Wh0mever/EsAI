@@ -251,6 +251,12 @@ export async function middleware(request: NextRequest) {
     // за nginx он внутренний, но и цель разбирается от него же.
     const target = safeReturnPath(request.nextUrl.searchParams.get('next'), request.url) || '/dashboard/text-chat';
     res = NextResponse.redirect(new URL(target, request.url));
+    // Пришёл по ссылке с промокодом, уже войдя: код не теряем — его применит
+    // components/bootstrap/PromoAutoApply на следующей странице.
+    const promo = (request.nextUrl.searchParams.get('promo') || '').trim().slice(0, 40);
+    if (promo && /^[A-Za-z0-9_-]+$/.test(promo)) {
+      res.cookies.set('esai_promo', promo, { path: '/', maxAge: 30 * 24 * 3600, sameSite: 'lax' });
+    }
   } else {
     // Путь — в заголовок запроса для корневого layout: главная отдаёт в HTML
     // скрытый H1 до загрузки переводов (components/home/HomeSeoFallback).

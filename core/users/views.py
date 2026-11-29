@@ -1180,8 +1180,45 @@ class TransferHistoryView(APIView):
         return Response(items, status=200)
 
 
+class PromoInfoView(APIView):
+    """GET ?code= — что даёт промокод из ссылки (баннер на странице входа).
+
+    Отвечает только про действующие коды; про остальные — {"valid": false} без
+    подробностей (нет «код есть, но истёк» — меньше пользы тому, кто перебирает).
+    Не больше 30 запросов в минуту с адреса.
+    """
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from django.core.cache import cache
+        from django.utils import timezone
+
+        from plans.models import PromoCode
+
+        ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0].strip()
+        key = f"promo:info:{ip}"
+        hits = cache.get(key, 0)
+        if hits >= 30:
+            return Response({"valid": False, "detail": "too_often"}, status=429)
+        cache.set(key, hits + 1, 60)
+
+        code = str(request.query_params.get("code") or "").strip().upper()[:40]
+        promo = PromoCode.objects.filter(code=code, is_active=True).first() if code else None
+        now = timezone.now()
+        if (promo is None or (promo.expires_at and promo.expires_at <= now)
+                or (promo.max_activations is not None and promo.used_count >= promo.max_activations)):
+            return Response({"valid": False})
+        if promo.kind == PromoCode.KIND_DISCOUNT:
+            return Response({"valid": True, "kind": "discount", "code": promo.code,
+                             "percent": int(promo.discount_percent or 0), "days": int(promo.discount_days or 0),
+                             "new_users_only": bool(promo.new_users_only)})
+        return Response({"valid": True, "kind": "credits", "code": promo.code,
+                         "credits": int(promo.bonus_credits or 0), "new_users_only": bool(promo.new_users_only)})
+
+
 class PromoActivateView(APIView):
-    """POST — активация промокода (фиксированные кредиты). Тело {code}."""
+    """POST — активация промокода (кредиты или скидка на покупку). Тело {code}."""
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
@@ -1218,8 +1255,15 @@ class PromoActivateView(APIView):
                     body["code"] = client_code
             return Response(body, status=400)
         balance = int(getattr(request.user, "token_balance", 0) or 0)
-        return Response(
-            {"ok": True, "credited": credited, "balance": balance, "message": msg,
-             "kind": "creator" if is_creator else "promo"},
-            status=200,
-        )
+        body = {"ok": True, "credited": credited, "balance": balance, "message": msg,
+                "kind": "creator" if is_creator else "promo"}
+        # Код со скидкой на покупку: кредитов нет — отдаём процент и срок, чтобы
+        # интерфейс написал «скидка 15% до …», а не «начислено 0 кредитов».
+        from plans.models import ExitDiscountOffer, PromoCode
+
+        if PromoCode.objects.filter(code=code.strip().upper(), kind=PromoCode.KIND_DISCOUNT).exists():
+            offer = ExitDiscountOffer.objects.filter(user=request.user, source="promo").first()
+            if offer is not None:
+                body["kind"] = "discount"
+                body["discount"] = {"percent": offer.percent, "expires_at": offer.expires_at}
+        return Response(body, status=200)

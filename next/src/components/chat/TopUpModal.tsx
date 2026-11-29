@@ -16,6 +16,8 @@ import type { PackageNeed } from "@/lib/packagePick";
 import { apiLang } from "@/lib/apiLang";
 import { useCryptoCurrencies } from "@/hooks/useCryptoCurrencies";
 import { formatPrice } from "@/lib/currency";
+import { discounted, useActiveDiscount } from "@/hooks/useActiveDiscount";
+import DiscountBanner from "@/components/pricing/DiscountBanner";
 import type { KgsMethodKey } from "@/lib/currency";
 import { trackFunnel } from "@/tools/funnel";
 import KgsMethodModal from "@/components/payments/KgsMethodModal";
@@ -105,6 +107,13 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
   // тут читалась только уже выбранная валюта, сменить её можно было лишь
   // на /pricing).
   const { currency, setCurrency, cryptoEnabled, kgsMethods, format } = useCurrency();
+  // Скидка (промокод или «при уходе»): сервер применяет её при оплате в сомах —
+  // и окно показывает ту же сумму, что попросит банк.
+  const { discount, secondsLeft } = useActiveDiscount(open);
+  const somPrice = (price: number | string) => {
+    const base = Number(price) || 0;
+    return discount ? discounted(base, discount.percent) : base;
+  };
   const crypto = useCryptoCurrencies(open);
   const [checkout, setCheckout] = useState<Pkg | null>(null);
   // Оплата в сомах: окно «банк или карта» перед уходом на страницу Freedom Pay.
@@ -278,9 +287,9 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
       const res = await fetchData<PurchaseAnswer | QrInvoice>(
         "plans/purchase/",
         "POST",
-        // full_price: здесь в окне выбора показана полная цена (скидки «при
-        // уходе» в этом окне нет), поэтому вопрос «скидка закреплена за другой
-        // оплатой» задавать не о чем — сумма совпадёт с показанной.
+        // full_price: окно не разбирает ответ «скидка закреплена за другой
+        // открытой оплатой» (409) — в этом редком случае банк попросит полную
+        // цену. Обычно сумма совпадает с показанной (со скидкой, если она есть).
         {
           package_id: pkg.id,
           pay_currency: payCurrency,
@@ -403,7 +412,7 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
         packageName={kgsPick.name}
         // Способ выбирают для оплаты в сомах — и сумма здесь всегда в сомах,
         // даже если на витрине доллары (сюда приходят и из окна крипты).
-        priceLabel={formatPrice(Number(kgsPick.price) || 0, "KGS", t("topup.som", { defaultValue: "сом" }))}
+        priceLabel={formatPrice(somPrice(kgsPick.price), "KGS", t("topup.som", { defaultValue: "сом" }))}
         busyKey={kgsBusy}
         error={kgsError}
         onPick={onKgsPick}
@@ -454,6 +463,15 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
           showTitle={false}
           switcher={<CurrencySwitch value={currency} onChange={setCurrency} cryptoEnabled={cryptoEnabled} />}
         />
+        {discount && (
+          <DiscountBanner
+            percent={discount.percent}
+            secondsLeft={secondsLeft}
+            source={discount.source}
+            code={discount.code}
+            kgsOnly={currency !== "KGS"}
+          />
+        )}
 
         {loading && (
           <div className="py-10 text-center text-muted">{t("common.loading", { defaultValue: "Загрузка..." })}</div>
@@ -471,7 +489,18 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
             packages={packages}
             startId={recommended?.id ?? null}
             recommendLabel={fitsKey ? t(fitsKey, { defaultValue: "Хватит на текущую генерацию" }) : undefined}
-            price={(p) => format(p.price, t("topup.som", { defaultValue: "сом" }))}
+            price={(p) =>
+              discount && currency === "KGS" ? (
+                <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-base font-semibold text-muted line-through">
+                    {format(p.price, t("topup.som", { defaultValue: "сом" }))}
+                  </span>
+                  <span>{format(somPrice(p.price), t("topup.som", { defaultValue: "сом" }))}</span>
+                </span>
+              ) : (
+                format(p.price, t("topup.som", { defaultValue: "сом" }))
+              )
+            }
             value={(p) => {
               const v = valueById[String(p.id)] || {};
               const rows: string[] = [];

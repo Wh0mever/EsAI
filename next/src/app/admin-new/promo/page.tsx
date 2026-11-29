@@ -2,12 +2,23 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fetchData } from "@/tools/fetchData";
-import { FiTag, FiPlus, FiTrash2, FiCheck } from "react-icons/fi";
+import { FiTag, FiPlus, FiTrash2, FiCheck, FiCopy } from "react-icons/fi";
+
+type PromoKind = "credits" | "discount";
 
 type PromoCode = {
   id: number;
   code: string;
+  /** credits — кредиты на баланс; discount — скидка на покупку пакета (оплата в сомах). */
+  kind: PromoKind;
   bonus_credits: number;
+  discount_percent: number | null;
+  discount_days: number | null;
+  /** Ссылка на регистрацию с подставленным кодом — для рассылки и рекламы. */
+  link: string;
+  /** Купили со скидкой этого кода / у скольких скидка ещё действует. */
+  discount_purchases: number;
+  discount_active: number;
   expires_at: string | null;
   max_activations: number | null;
   used_count: number;
@@ -20,6 +31,8 @@ type PromoCode = {
 type Editable = Pick<
   PromoCode,
   | "bonus_credits"
+  | "discount_percent"
+  | "discount_days"
   | "expires_at"
   | "max_activations"
   | "per_user_once"
@@ -65,7 +78,10 @@ function fmtExpires(iso: string | null): string {
 
 const EMPTY_FORM = {
   code: "",
+  kind: "credits" as PromoKind,
   bonus_credits: "",
+  discount_percent: "15",
+  discount_days: "7",
   expires_at: "", // datetime-local
   max_activations: "", // пусто = без лимита
   per_user_once: true,
@@ -128,9 +144,20 @@ export default function AdminPromoPage() {
       setCreateError("Введите код промокода");
       return;
     }
-    const bonus = Number(form.bonus_credits);
-    if (!Number.isFinite(bonus) || !Number.isInteger(bonus) || bonus < 0) {
-      setCreateError("Бонус (кр) — целое число не меньше 0");
+    const discount = form.kind === "discount";
+    const bonus = discount ? 0 : Number(form.bonus_credits);
+    if (!discount && (!Number.isFinite(bonus) || !Number.isInteger(bonus) || bonus < 1)) {
+      setCreateError("Бонус (кр) — целое число от 1");
+      return;
+    }
+    const percent = Number(form.discount_percent);
+    const days = Number(form.discount_days);
+    if (discount && (!Number.isInteger(percent) || percent < 1 || percent > 90)) {
+      setCreateError("Скидка — целое число от 1 до 90 %");
+      return;
+    }
+    if (discount && (!Number.isInteger(days) || days < 1 || days > 365)) {
+      setCreateError("Срок скидки — от 1 до 365 дней");
       return;
     }
     let maxAct: number | null = null;
@@ -144,7 +171,10 @@ export default function AdminPromoPage() {
     }
     const payload = {
       code,
+      kind: form.kind,
       bonus_credits: bonus,
+      discount_percent: discount ? percent : null,
+      discount_days: discount ? days : null,
       expires_at: localInputToIso(form.expires_at),
       max_activations: maxAct,
       per_user_once: form.per_user_once,
@@ -231,8 +261,9 @@ export default function AdminPromoPage() {
       <div>
         <h1 className="text-2xl font-semibold">Промокоды</h1>
         <p className="mt-1 text-sm text-muted">
-          Коды на бонусные кредиты. Управляйте сроком действия, лимитом активаций и условиями
-          применения.
+          Код даёт кредиты на баланс или скидку на покупку пакета. У каждого кода есть ссылка на
+          регистрацию — её можно вставить в рассылку или рекламу: человек регистрируется по ней, и
+          код применяется сам.
         </p>
       </div>
 
@@ -241,6 +272,38 @@ export default function AdminPromoPage() {
         <div className="flex items-center gap-2">
           <FiPlus className="h-4 w-4 text-accent" />
           <h2 className="text-base font-semibold">Новый промокод</h2>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-1">
+          <span className="text-xs text-muted">Что даёт код</span>
+          <div className="inline-flex w-fit rounded-full border border-border bg-surface-2 p-1" role="radiogroup" aria-label="Что даёт код">
+            {([
+              ["credits", "Кредиты на баланс"],
+              ["discount", "Скидку на покупку"],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={form.kind === k}
+                onClick={() =>
+                  setForm((f) => ({ ...f, kind: k, new_users_only: k === "discount" ? true : f.new_users_only }))
+                }
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  form.kind === k ? "bg-accent text-on-accent" : "text-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {form.kind === "discount" && (
+            <p className="mt-1 max-w-3xl text-xs text-muted-2">
+              После регистрации по ссылке (или ввода кода) человек получает скидку на один пакет на
+              указанное число дней. Скидка действует при оплате в сомах — картой или по QR; цены со
+              скидкой видны на тарифах и в окне пополнения. Одна скидочная покупка на человека.
+            </p>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,19 +317,48 @@ export default function AdminPromoPage() {
               className={`${INPUT} font-mono uppercase`}
             />
           </div>
+          {form.kind === "credits" ? (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted">Бонус (кр)</label>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={form.bonus_credits}
+                onChange={(e) => setForm((f) => ({ ...f, bonus_credits: e.target.value }))}
+                className={INPUT}
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted">Скидка, %</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  step={1}
+                  value={form.discount_percent}
+                  onChange={(e) => setForm((f) => ({ ...f, discount_percent: e.target.value }))}
+                  className={INPUT}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted">Действует, дней</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  step={1}
+                  value={form.discount_days}
+                  onChange={(e) => setForm((f) => ({ ...f, discount_days: e.target.value }))}
+                  className={INPUT}
+                />
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted">Бонус (кр)</label>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={form.bonus_credits}
-              onChange={(e) => setForm((f) => ({ ...f, bonus_credits: e.target.value }))}
-              className={INPUT}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted">Срок действия</label>
+            <label className="text-xs text-muted">Код и ссылка действуют до</label>
             <input
               type="datetime-local"
               value={form.expires_at}
@@ -276,7 +368,7 @@ export default function AdminPromoPage() {
             <span className="text-xs text-muted-2">пусто = бессрочно</span>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-muted">Лимит активаций</label>
+            <label className="text-xs text-muted">Сколько человек могут воспользоваться</label>
             <input
               type="number"
               min={1}
@@ -348,7 +440,7 @@ export default function AdminPromoPage() {
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted">
                   <th className="py-2 pr-3 font-medium">Код</th>
-                  <th className="py-2 pr-3 font-medium">Бонус (кр)</th>
+                  <th className="py-2 pr-3 font-medium">Что даёт</th>
                   <th className="py-2 pr-3 font-medium">Срок</th>
                   <th className="py-2 pr-3 font-medium">Активаций</th>
                   <th className="py-2 pr-3 font-medium">1×/юзер</th>
@@ -364,18 +456,53 @@ export default function AdminPromoPage() {
                     <tr key={c.id} className="border-b border-border/60 align-middle">
                       <td className="py-2.5 pr-3">
                         <span className="font-mono font-semibold">{c.code}</span>
+                        <CopyLink link={c.link} />
                       </td>
                       <td className="py-2.5 pr-3">
-                        <input
-                          type="number"
-                          min={0}
-                          step={1}
-                          value={c.bonus_credits}
-                          onChange={(e) =>
-                            setField(c.id, "bonus_credits", Number(e.target.value))
-                          }
-                          className={`${INPUT} w-24`}
-                        />
+                        {c.kind === "discount" ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={1}
+                                max={90}
+                                step={1}
+                                value={c.discount_percent ?? ""}
+                                onChange={(e) => setField(c.id, "discount_percent", Number(e.target.value))}
+                                className={`${INPUT} w-16`}
+                                aria-label="Скидка, %"
+                              />
+                              <span className="text-xs text-muted">%</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={365}
+                                step={1}
+                                value={c.discount_days ?? ""}
+                                onChange={(e) => setField(c.id, "discount_days", Number(e.target.value))}
+                                className={`${INPUT} w-16`}
+                                aria-label="Скидка действует, дней"
+                              />
+                              <span className="text-xs text-muted">дн.</span>
+                            </div>
+                            <div className="text-xs text-muted-2">
+                              скидка · купили {c.discount_purchases} · действует у {c.discount_active}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              value={c.bonus_credits}
+                              onChange={(e) => setField(c.id, "bonus_credits", Number(e.target.value))}
+                              className={`${INPUT} w-24`}
+                              aria-label="Бонус, кредитов"
+                            />
+                            <span className="text-xs text-muted">кр</span>
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 pr-3">
                         <input
@@ -475,5 +602,32 @@ export default function AdminPromoPage() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Ссылка на регистрацию с кодом: копируется одним нажатием (для рассылки и рекламы). */
+function CopyLink({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!link) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      window.prompt("Скопируйте ссылку", link);
+      return;
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={link}
+      className="mt-1 flex items-center gap-1 text-xs text-muted transition-colors hover:text-accent"
+    >
+      {copied ? <FiCheck className="h-3.5 w-3.5 text-emerald-400" /> : <FiCopy className="h-3.5 w-3.5" />}
+      {copied ? "Скопировано" : "Ссылка"}
+    </button>
   );
 }

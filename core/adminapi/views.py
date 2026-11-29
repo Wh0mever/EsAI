@@ -425,9 +425,12 @@ class ExitDiscountStatsView(StaffAPIView):
     """
 
     def get(self, request):
-        shown = ExitDiscountOffer.objects.filter(shown_at__isnull=False).count()
-        claimed = ExitDiscountOffer.objects.filter(claimed_at__isnull=False).count()
-        redeemed = ExitDiscountOffer.objects.filter(redeemed_at__isnull=False).count()
+        # Скидки по промокодам (source=promo) живут в той же таблице, но попапа не
+        # видели — в воронку «при уходе» их не считаем (статистика — в «Промокодах»).
+        offers = ExitDiscountOffer.objects.exclude(source="promo")
+        shown = offers.filter(shown_at__isnull=False).count()
+        claimed = offers.filter(claimed_at__isnull=False).count()
+        redeemed = offers.filter(redeemed_at__isnull=False).count()
         claim_rate_pct = round(claimed / shown * 100, 1) if shown > 0 else 0
         redeem_rate_pct = round(redeemed / claimed * 100, 1) if claimed > 0 else 0
         return Response({

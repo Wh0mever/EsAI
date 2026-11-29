@@ -1298,6 +1298,9 @@ class TokenPurchaseView(APIView):
                     "offer_id": discount_offer.id,
                     "percent": int(discount_offer.percent),
                     "original_amount": str(base_amount),
+                    # exit — скидка «при уходе», promo — по промокоду-ссылке (для отчётов).
+                    "source": discount_offer.source or "exit",
+                    "promo_code": discount_offer.promo.code if discount_offer.promo_id else "",
                 }
 
             payment = Payment.objects.create(
@@ -1689,6 +1692,9 @@ class TokenPurchaseView(APIView):
                         "offer_id": discount_offer.id,
                         "percent": int(discount_offer.percent),
                         "original_amount": str(base_amount),
+                        # exit — скидка «при уходе», promo — по промокоду-ссылке (для отчётов).
+                        "source": discount_offer.source or "exit",
+                        "promo_code": discount_offer.promo.code if discount_offer.promo_id else "",
                     }
 
                 payment = Payment.objects.create(

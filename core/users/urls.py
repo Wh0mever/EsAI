@@ -170,6 +170,8 @@ urlpatterns = [
     path("transfer/", TransferView.as_view(), name="credit-transfer"),
     path("transfers/", TransferHistoryView.as_view(), name="credit-transfers"),
     path("promo/activate/", PromoActivateView.as_view(), name="promo-activate"),
+    # Что даёт промокод из ссылки — для баннера на странице входа (без входа).
+    path("promo/info/", PromoInfoView.as_view(), name="promo-info"),
     # Формы allauth с паролем подменены переходом на страницу входа сайта;
     # соцвход (accounts/google/, accounts/telegram/) работает как раньше.
     path("accounts/login/", _to_signin, name="account_login"),

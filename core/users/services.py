@@ -287,8 +287,17 @@ def activate_promo(user, code: str) -> Tuple[bool, str, int]:
             if promo.new_users_only and getattr(user, "is_paid", False):
                 return False, "Промокод доступен только новым пользователям", 0
 
-            if promo.per_user_once and PromoActivation.objects.filter(promo=promo, user=user).exists():
+            is_discount = promo.kind == PromoCode.KIND_DISCOUNT
+            # Скидочный код — всегда один раз на человека: повтор продлевал бы скидку
+            # и тратил лимит людей, даже если галочку «один раз» сняли.
+            if (promo.per_user_once or is_discount) and PromoActivation.objects.filter(promo=promo, user=user).exists():
                 return False, "Вы уже активировали этот промокод", 0
+
+            if is_discount:
+                from plans.models import ExitDiscountOffer
+
+                if ExitDiscountOffer.objects.filter(user=user, redeemed_at__isnull=False).exists():
+                    return False, "Скидку на покупку вы уже использовали", 0
 
             # Двойная страховка от гонки: unique(promo,user) в PromoActivation.
             # ВАЖНО: create заворачиваем в ВЛОЖЕННЫЙ atomic (savepoint). На
@@ -299,7 +308,7 @@ def activate_promo(user, code: str) -> Tuple[bool, str, int]:
             try:
                 with _tx.atomic():
                     PromoActivation.objects.create(
-                        promo=promo, user=user, credited=promo.bonus_credits,
+                        promo=promo, user=user, credited=0 if is_discount else promo.bonus_credits,
                     )
             except Exception:
                 # Уникальный конфликт (параллельная активация) — считаем уже активированным.
@@ -307,6 +316,19 @@ def activate_promo(user, code: str) -> Tuple[bool, str, int]:
 
             promo.used_count = (promo.used_count or 0) + 1
             promo.save(update_fields=["used_count"])
+
+            if is_discount:
+                from plans.exit_discount import DiscountUnavailable, grant_promo_discount
+
+                try:
+                    offer = grant_promo_discount(user, promo)
+                except DiscountUnavailable:
+                    # Откатываем активацию и счётчик: скидка не выдана — код не потрачен.
+                    _tx.set_rollback(True)
+                    return False, "Скидку на покупку вы уже использовали", 0
+                _notify_discount(user, offer)
+                logger.info("promo %s (discount %s%%) activated by user %s", norm, offer.percent, user.pk)
+                return True, f"Скидка {offer.percent}% на покупку кредитов активирована", 0
 
             credited = int(promo.bonus_credits or 0)
             new_balance = credit_tokens(user, credited, "promo", meta={"code": norm})
@@ -316,6 +338,22 @@ def activate_promo(user, code: str) -> Tuple[bool, str, int]:
     except Exception:
         logger.exception("activate_promo failed for code=%s user=%s", norm, getattr(user, "pk", None))
         return False, "Не удалось активировать промокод, попробуйте позже", 0
+
+
+def _notify_discount(user, offer) -> None:
+    """Уведомление на сайте (профиль → «Уведомления»): скидка выдана и до какого числа."""
+    try:
+        from django.utils import timezone as _tz
+
+        until = _tz.localtime(offer.expires_at).strftime("%d.%m.%Y %H:%M")
+        n = Notification.objects.create(
+            title=f"Скидка {offer.percent}% на покупку кредитов",
+            body=(f"По промокоду {offer.promo.code if offer.promo else ''} — действует до {until}. "
+                  "Действует на один пакет при оплате в сомах: https://esai.kg/pricing"),
+        )
+        NotificationDelivery.objects.get_or_create(notification=n, recipient=user)
+    except Exception:
+        logger.exception("discount notification failed user=%s", getattr(user, "pk", None))
 
 
 def maybe_activate_promo_on_signup(request, new_user) -> None:

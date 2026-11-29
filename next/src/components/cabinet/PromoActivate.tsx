@@ -18,9 +18,11 @@ type PromoResult = {
 	balance?: number;
 	message?: string;
 	detail?: string;
-	kind?: "promo" | "creator";
+	kind?: "promo" | "creator" | "discount";
 	/** Причина отказа по коду креатора (self, too_late…) — по ней переводим текст. */
 	code?: string;
+	/** Код со скидкой на покупку: процент и до какого времени действует. */
+	discount?: { percent: number; expires_at: string };
 };
 
 type Props = {
@@ -60,6 +62,16 @@ export default function PromoActivate({ onCredited, bare = false }: Props) {
 				const invite = await getInvite();
 				if (invite.ok && invite.data.invited_by) text = promoCreatorAccepted(t, invite.data.invited_by);
 				setMsg(text ? { type: "success", text } : null);
+				setCode("");
+			} else if (res.ok && data.ok && data.kind === "discount" && data.discount) {
+				setMsg({
+					type: "success",
+					text: t("promo.discount_activated", {
+						percent: data.discount.percent,
+						date: new Date(data.discount.expires_at).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" }),
+						defaultValue: "🎁 Скидка {{percent}}% на покупку кредитов активирована — до {{date}}",
+					}),
+				});
 				setCode("");
 			} else if (res.ok && data.ok) {
 				const credited = Number(data.credited ?? 0);

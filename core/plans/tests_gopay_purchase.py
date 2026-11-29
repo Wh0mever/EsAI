@@ -669,7 +669,8 @@ class ExitDiscountTests(PurchaseCase):
         payment = Payment.objects.get(order_id=r.data["order_id"])
         self.assertEqual(payment.amount, Decimal("392.00"))
         self.assertEqual(payment.request["exit_discount"],
-                         {"offer_id": self.discount.id, "percent": 20, "original_amount": "490.00"})
+                         {"offer_id": self.discount.id, "percent": 20, "original_amount": "490.00",
+                      "source": "exit", "promo_code": ""})
         self.assertEqual(self.holder_id(), payment.pk)
         self.assertEqual(self.bank.calls[0].body["amount"], "392.00")
         self.assertEqual(self.invoice(payment.order_id).amount, Decimal("392.00"))

@@ -358,7 +358,11 @@
 		"auto_create_hint": "First time? An account will be created automatically.",
 		"hero_title": "EsAI — All AI models in one place.",
 		"hero_subtitle": "No unnecessary spending or subscriptions.",
-		"cta_part1_plain": "🎁 Sign in with one click and get bonus credits as a gift."
+		"cta_part1_plain": "🎁 Sign in with one click and get bonus credits as a gift.",
+		"promo_invite_discount": "{{percent}}% off credits — sign in or sign up and it will last {{days}} days.",
+		"promo_invite_credits": "+{{credits}} credits with this promo code — sign in or sign up and they'll be added to your balance.",
+		"promo_invite_code": "Promo code {{code}} is already applied.",
+		"promo_invite_kgs": "The discount applies to one package paid in KGS."
 	},
 	"auth_extra": {},
 	"pages_titles": {
@@ -754,9 +758,8 @@
 		"start": {
 			"greeting": "How can I help?",
 			"studio_title": "Cartoon creation",
-			"studio_desc": "Come up with a story, draw the heroes and bring them to life in video — no skills needed.",
-			"vstudio_title": "Video studio",
 			"studio_desc": "Pick a hero and scenes — a voiced cartoon in a few minutes",
+			"vstudio_title": "Video studio",
 			"vstudio_desc": "Videos and images from your description and your own photos — several models in one window",
 			"quick": {
 				"article": "Write an article",
@@ -1465,7 +1468,9 @@
 		"placeholder": "Promo code",
 		"activate": "Redeem",
 		"credited": "{{count}} credits added",
-		"error": "Couldn't redeem the promo code."
+		"error": "Couldn't redeem the promo code.",
+		"discount_activated": "🎁 {{percent}}% off credits activated — until {{date}}",
+		"to_pricing": "See prices"
 	},
 	"guest": {
 		"limit_title": "Continue? 🎁",
@@ -2365,5 +2370,11 @@
 		"urgent_text": "You have very few credits left! Top up and keep creating content with EsAI.",
 		"urgent_cta": "Choose a plan",
 		"close": "Close"
+	},
+	"discountBanner": {
+		"promo": "🎁 {{percent}}% off one package with code {{code}} · {{time}} left",
+		"promo_kgs_only": "🎁 {{percent}}% off with code {{code}} — when paying in KGS · {{time}} left",
+		"days": "{{d}} d {{h}} h",
+		"hours": "{{h}} h {{m}} min"
 	}
 }

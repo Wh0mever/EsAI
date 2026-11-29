@@ -11,6 +11,7 @@ import EsaiLogo from "@/components/brand/EsaiLogo";
 import { fetchData } from "@/tools/fetchData";
 import SmartForm from "@/components/forms/SmartForm";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
+import PromoInviteBanner from "@/components/auth/PromoInviteBanner";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
 import { trackRegistration } from "@/tools/analytics";
 import { deviceKeyHeader } from "@/tools/deviceKey";
@@ -229,6 +230,9 @@ export default function SignIn() {
 			<div className="text-center space-y-1">
 				<h1 className="text-2xl font-bold text-foreground">{t("auth.login", { defaultValue: "Войти" })}</h1>
 			</div>
+
+			{/* Пришли по ссылке с промокодом — что он даёт (скидка или кредиты). */}
+			<PromoInviteBanner />
 
 			{/* CTA клиента — заметный блок с золотым акцентом на «3 000 кредитов» */}
 			<div className="rounded-2xl border border-accent/40 bg-accent/[0.07] px-5 py-4 text-center">

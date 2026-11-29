@@ -9,6 +9,8 @@ import TokenPackages from "@/components/pricing/TokenPackages";
 import CurrencySwitch from "@/components/pricing/CurrencySwitch";
 import { PackagePickerHead } from "@/components/pricing/PackageCarousel";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useActiveDiscount } from "@/hooks/useActiveDiscount";
+import DiscountBanner from "@/components/pricing/DiscountBanner";
 import { useBalance } from "@/hooks/useBalance";
 import { parseNeed } from "@/lib/packagePick";
 import type { PackageNeed } from "@/lib/packagePick";
@@ -67,6 +69,9 @@ export default function StudioPricing() {
 	}, []);
 	const { t } = useTranslation("common");
 	const { currency, setCurrency, convert, format, cryptoEnabled } = useCurrency();
+	// Скидка (по промокоду или «при уходе»): раньше здесь цены шли без неё, а платёжка
+	// в сомах просила меньше — витрина обещала одну сумму, банк списывал другую.
+	const { discount, secondsLeft } = useActiveDiscount();
 	const [pricing, setPricing] = useState<StudioPricing | null>(null);
 	const [need, setNeed] = useState<PackageNeed | null>(null);
 	const { balance } = useBalance();
@@ -107,7 +112,18 @@ export default function StudioPricing() {
 					switcher={<CurrencySwitch value={currency} onChange={setCurrency} cryptoEnabled={cryptoEnabled} />}
 				/>
 
+				{discount && (
+					<DiscountBanner
+						percent={discount.percent}
+						secondsLeft={secondsLeft}
+						source={discount.source}
+						code={discount.code}
+						kgsOnly={currency !== "KGS"}
+					/>
+				)}
+
 				<TokenPackages
+					discountPercent={discount ? discount.percent : null}
 					currency={currency}
 					convert={convert}
 					format={format}
