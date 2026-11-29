@@ -65,3 +65,96 @@ class SimpleMail(models.Model):
         qs = (self.recipients.all() if self.pk else User.objects.none())
         emails = [u.email.lower() for u in qs if u.email]
         return sorted(set(emails))
+
+
+# ===== Рассылки из новой админки (admin-new → «Рассылки») =====
+#
+# Одна рассылка = письмо на почту, уведомление на сайте (users.Notification) и пуш —
+# в любом сочетании. Получатели «замораживаются» при запуске строками BroadcastRecipient:
+# отправка идёт порциями (лимиты почты хостинга), а после перезапуска воркера
+# продолжается с того же места и никому не уходит дважды. Логика — mails/broadcast.py.
+
+
+class Broadcast(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        SENDING = "sending", "Идёт отправка"
+        PAUSED = "paused", "Пауза"
+        DONE = "done", "Завершена"
+        CANCELLED = "cancelled", "Отменена"
+
+    name = models.CharField(max_length=200, blank=True, default="", verbose_name="Название (для себя)")
+    channels = models.JSONField(default=list, blank=True, verbose_name="Каналы")  # ["email", "site", "push"]
+    subject = models.CharField(max_length=200, blank=True, default="", verbose_name="Тема / заголовок")
+    body = models.TextField(blank=True, default="", verbose_name="Текст")
+    button_text = models.CharField(max_length=60, blank=True, default="", verbose_name="Текст кнопки")
+    button_url = models.CharField(max_length=500, blank=True, default="", verbose_name="Ссылка кнопки")
+    audience = models.JSONField(default=dict, blank=True, verbose_name="Кому")
+
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT, db_index=True,
+                              verbose_name="Статус")
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="mail_broadcasts", verbose_name="Автор")
+    started_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="mail_broadcasts_started", verbose_name="Кто запустил")
+    notification = models.ForeignKey("users.Notification", null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="broadcasts", verbose_name="Уведомление на сайте")
+    site_total = models.PositiveIntegerField(default=0, verbose_name="Уведомлений на сайте")
+    last_error = models.TextField(blank=True, default="", verbose_name="Последняя ошибка")
+    fail_streak = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    last_tick_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Рассылка"
+        verbose_name_plural = "Рассылки"
+
+    def __str__(self):
+        return self.name or self.subject or f"Рассылка #{self.pk}"
+
+
+class BroadcastRecipient(models.Model):
+    class Channel(models.TextChoices):
+        EMAIL = "email", "Почта"
+        PUSH = "push", "Пуш"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ждёт"
+        SENT = "sent", "Отправлено"
+        FAILED = "failed", "Не ушло"
+        SKIPPED = "skipped", "Пропущено"
+
+    broadcast = models.ForeignKey(Broadcast, on_delete=models.CASCADE, related_name="recipients")
+    channel = models.CharField(max_length=8, choices=Channel.choices)
+    user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    email = models.CharField(max_length=254, blank=True, default="")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    error = models.CharField(max_length=300, blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Получатель рассылки"
+        verbose_name_plural = "Получатели рассылки"
+        indexes = [
+            models.Index(fields=["broadcast", "channel", "status"], name="mails_bcr_progress"),
+            models.Index(fields=["channel", "status", "sent_at"], name="mails_bcr_daily"),
+        ]
+
+
+class MailUnsubscribe(models.Model):
+    """Адрес отписался от рассылок. Письма с кодом входа и о покупках это не трогает."""
+
+    email = models.CharField(max_length=254, unique=True)
+    source = models.CharField(max_length=16, blank=True, default="")  # link / one-click / admin
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Отписка от рассылок"
+        verbose_name_plural = "Отписки от рассылок"
+
+    def __str__(self):
+        return self.email

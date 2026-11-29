@@ -190,6 +190,8 @@ ADMIN_ACTIONS = frozenset({
     # Настройки программы и ручной курс сом -> доллар.
     "settings.edit",
     "payment.mark_refunded",
+    # Рассылки из новой админки (письмо / уведомление на сайте / пуш).
+    "broadcast.start", "broadcast.cancel", "broadcast.resume",
 })
 
 

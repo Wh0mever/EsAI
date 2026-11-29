@@ -11,3 +11,11 @@ def send_simple_mail_task(mail_id: int, test_to: str | None = None) -> int:
         return 0
     return send_simple_mail(mail, test_to=test_to)
 
+
+
+@app.task(name="mails.broadcast_tick", ignore_result=True)
+def broadcast_tick(broadcast_id: int) -> str:
+    """Порция рассылки из новой админки (см. mails/broadcast.py); сама ставит следующую."""
+    from .broadcast import tick
+
+    return tick(broadcast_id)

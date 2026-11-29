@@ -28,6 +28,7 @@ import {
   FiVideo,
   FiLayers,
   FiBookOpen,
+  FiMail,
   FiRepeat,
   FiAperture,
 } from "react-icons/fi";
@@ -49,6 +50,7 @@ const NAV = [
   { href: "/admin-new/blog", label: "Блог", icon: FiFileText },
   { href: "/admin-new/academy", label: "Академия", icon: FiBookOpen },
   { href: "/admin-new/promo", label: "Промокоды", icon: FiTag },
+  { href: "/admin-new/mailing", label: "Рассылки", icon: FiMail },
   { href: "/admin-new/creators", label: "Creators", icon: FiAward },
   { href: "/admin-new/openrouter", label: "OpenRouter", icon: FiKey },
   { href: "/admin-new/settings", label: "Настройки", icon: FiSettings },

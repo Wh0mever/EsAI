@@ -463,6 +463,13 @@ EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=False)
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default="support@esai.kg")
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default="EsAI <support@esai.kg>")
+# Без таймаута зависший почтовый сервер держал бы запрос (код входа) и воркер бесконечно.
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=30)
+# Рассылки из новой админки (mails/broadcast.py) идут через тот же ящик хостинга:
+# не быстрее N писем в минуту и не больше M за сутки на все рассылки вместе.
+# Gmail считает отправителя «массовым» от 5000 писем в сутки и тогда требует DKIM и DMARC.
+MAIL_BROADCAST_PER_MINUTE = env.int('MAIL_BROADCAST_PER_MINUTE', default=20)
+MAIL_BROADCAST_PER_DAY = env.int('MAIL_BROADCAST_PER_DAY', default=3000)
 
 # --- Logging ---
 LOG_DIR = Path(os.environ.get("APP_LOG_DIR") or os.environ.get("DJANGO_LOG_DIR") or (BASE_DIR / "logs"))

@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import (academy, blocks, creators, generations, openrouter, prices, retention, studio_scenes,
+from . import (academy, blocks, creators, generations, mailing, openrouter, prices, retention, studio_scenes,
                studio_works, views, vstudio)
 
 app_name = "adminapi"
@@ -42,6 +42,16 @@ urlpatterns = [
     path("promo-codes/<int:pk>/", views.PromoCodeDetailView.as_view(), name="promo-codes-detail"),
     path("config/", views.ConfigView.as_view(), name="config"),
     path("exit-discount/stats/", views.ExitDiscountStatsView.as_view(), name="exit-discount-stats"),
+    # Рассылки: письмо, уведомление на сайте и пуш (mails/broadcast.py). Фиксированные
+    # хвосты — раньше mailing/<int:pk>/.
+    path("mailing/", mailing.MailingListView.as_view(), name="mailing-list"),
+    path("mailing/audience/", mailing.MailingAudienceView.as_view(), name="mailing-audience"),
+    path("mailing/preview/", mailing.MailingPreviewView.as_view(), name="mailing-preview"),
+    path("mailing/<int:pk>/", mailing.MailingDetailView.as_view(), name="mailing-detail"),
+    path("mailing/<int:pk>/test/", mailing.MailingTestView.as_view(), name="mailing-test"),
+    path("mailing/<int:pk>/start/", mailing.MailingStartView.as_view(), name="mailing-start"),
+    path("mailing/<int:pk>/cancel/", mailing.MailingCancelView.as_view(), name="mailing-cancel"),
+    path("mailing/<int:pk>/resume/", mailing.MailingResumeView.as_view(), name="mailing-resume"),
     # Блокировки: домены одноразовой почты, IP, подсети, устройства.
     path("blocks/", blocks.BlocksListView.as_view(), name="blocks-list"),
     path("blocks/suspects/", blocks.BlockSuspectsView.as_view(), name="blocks-suspects"),
