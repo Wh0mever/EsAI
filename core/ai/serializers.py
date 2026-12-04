@@ -112,13 +112,15 @@ class AiModelSerializer(serializers.ModelSerializer):
     locked = serializers.SerializerMethodField()
     estimated_usage = serializers.SerializerMethodField()
     credits_per_image = serializers.SerializerMethodField()
+    # Бесплатная модель OpenRouter («:free»): сообщение без списания кредитов.
+    no_charge = serializers.SerializerMethodField()
 
     class Meta:
         model = GPTModels
         fields = (
             "id", "name", "openrouter_id", "description", "short_label", "sort_order",
             "is_free", "markup_coefficient", "locked", "supports_vision",
-            "category", "recommended", "estimated_usage", "credits_per_image",
+            "category", "recommended", "estimated_usage", "credits_per_image", "no_charge",
         )
 
     def get_is_free(self, obj) -> bool:
@@ -146,12 +148,22 @@ class AiModelSerializer(serializers.ModelSerializer):
             # открыть премиум-модель при сбое проверки тира.
             return True
 
+    def get_no_charge(self, obj) -> bool:
+        from .model_billing import is_openrouter_free
+
+        return is_openrouter_free(obj)
+
     def get_estimated_usage(self, obj) -> dict | None:
         # Каталог AI-моделей (Этап 4): "что получит пользователь за один пакет
         # 'Старт' на этой модели" — {count, unit_label, package_name} либо None,
         # если оценить нечего (нет активных пакетов/тарифа). Не должно ронять
         # список моделей — публичный эндпоинт обязан пережить любую ошибку оценки.
         from plans.credit_value import estimate_model_usage_cost
+
+        from .model_billing import is_openrouter_free
+
+        if is_openrouter_free(obj):
+            return None  # кредиты не тратятся — «хватит на N запросов» не про неё
         try:
             return estimate_model_usage_cost(obj)
         except Exception:

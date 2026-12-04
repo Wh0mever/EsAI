@@ -1811,7 +1811,8 @@
 		"cost_from_package": "On the \"{{name}}\" plan",
 		"try_button": "Try it",
 		"empty_hint": "Nothing found. Try a different search or category.",
-		"load_error": "Couldn't load the model catalog. Please refresh the page."
+		"load_error": "Couldn't load the model catalog. Please refresh the page.",
+		"no_charge": "No credits charged"
 	},
 	"pkg_picker": {
 		"title": "Choose a credit package",

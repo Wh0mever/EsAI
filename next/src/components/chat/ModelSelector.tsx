@@ -19,6 +19,8 @@ export type AiModel = {
   sort_order?: number;
   /** free for the current tier (selectable by everyone) */
   is_free?: boolean;
+  /** Бесплатная модель OpenRouter («:free»): сообщение без списания кредитов. */
+  no_charge?: boolean;
   /** premium model the current user cannot use on their tier */
   locked?: boolean;
   /** per-model price multiplier (informational) */

@@ -36,6 +36,7 @@ from .model_billing import (
     is_flux_image_model as _is_flux_image_model,
     flux_charge_credits as _flux_charge_credits,
     flux_ref_count as _flux_ref_count,
+    is_openrouter_free,
 )
 
 # No hard message count limit; we'll include full history.
@@ -600,6 +601,11 @@ def _compute_charge(usage_meta: dict, messages: List[dict], answer: str,
         # coeff_dec = тариф за 1000 токенов → /TOKEN_CREDIT_DIVISOR (нормализация).
         charged = max(1, math.ceil(total_int * float(coeff_dec) / _token_credit_divisor()))
 
+    # Бесплатная модель OpenRouter («:free») — сообщение без списания (клиент 04.12.2026):
+    # провайдер за неё не берёт. Раньше max(1, …) всё равно брал 1 кредит.
+    if is_openrouter_free(usage_meta.get("openrouter_id") or usage_meta.get("model")):
+        charged = 0
+
     # Надбавка за веб-поиск (отдельная плата провайдера, не в токенах).
     # Perplexity — поиск встроен → надбавка всегда, даже без ручного флага.
     if web_search or _is_perplexity(usage_meta.get("openrouter_id") or usage_meta.get("model")):
@@ -841,6 +847,11 @@ def _precise_balance_gate(user, model_obj, messages: List[dict], *, limited: boo
     surch = _web_search_surcharge() if (web_search or _is_perplexity(getattr(model_obj, "openrouter_id", ""))) else 0
 
     need = max(1, math.ceil((est_in + est_out) * coeff_f) + surch)
+    if is_openrouter_free(model_obj):
+        # Бесплатная модель OpenRouter: сообщение не стоит ничего — только веб-поиск, если включён.
+        need = surch
+        if need <= 0:
+            return None
 
     try:
         bal = available_tokens(user, int(getattr(user, "token_balance", 0) or 0))

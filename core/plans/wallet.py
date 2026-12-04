@@ -240,6 +240,11 @@ def estimated_min_charge(model_obj) -> int:
     import math
     from django.conf import settings as dj_settings
 
+    from ai.model_billing import is_openrouter_free
+
+    if is_openrouter_free(model_obj):
+        # Бесплатная модель OpenRouter («:free») — без списания: писать можно и с нулём.
+        return 0
     base = int(getattr(dj_settings, "MIN_REQUEST_ESTIMATE_TOKENS", 600) or 600)
     coeff = getattr(model_obj, "markup_coefficient", None)
     try:

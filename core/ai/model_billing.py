@@ -22,6 +22,16 @@ from __future__ import annotations
 from typing import Any
 
 
+def is_openrouter_free(model_ref: Any) -> bool:
+    """Бесплатная модель OpenRouter (идентификатор с суффиксом «:free»,
+    напр. google/gemma-4-26b-a4b-it:free): провайдер за неё не берёт — и EsAI
+    кредиты за сообщение не списывает (просьба клиента 04.12.2026). Принимает
+    строку openrouter_id или объект модели.
+    """
+    ref = getattr(model_ref, "openrouter_id", model_ref)
+    return str(ref or "").strip().lower().endswith(":free")
+
+
 def is_flux_image_model(model_ref: Any) -> bool:
     """FLUX (Black Forest Labs) image-модель — доступна ТОЛЬКО через images-API
     (POST /api/v1/images), в /v1/models и chat-modalities её нет.

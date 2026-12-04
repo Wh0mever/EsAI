@@ -321,7 +321,11 @@ export default function ModelsCatalogPage() {
                   </div>
 
                   <div className="mt-auto flex items-center justify-between gap-3 pt-1">
-                    {usage ? (
+                    {m.no_charge ? (
+                      <span className="text-xs font-medium text-emerald-500 [[data-theme=light]_&]:text-emerald-700 truncate">
+                        {t("models_catalog.no_charge", { defaultValue: "Без списания кредитов" })}
+                      </span>
+                    ) : usage ? (
                       <span
                         className="text-xs text-muted-2 truncate"
                         title={
