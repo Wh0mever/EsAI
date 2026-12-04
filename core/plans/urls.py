@@ -1,6 +1,7 @@
 from django.urls import path
 from .views import (
     LowBalanceSeenView,
+    CreditNoticeEventView,
     PlanListView, PlanRetrieveView,
     MeSubscriptionView, MeUsageView, MeAddonsView,
     ActivatePlanView, UnsubscribeView, ResumeSubscriptionView,
@@ -21,6 +22,8 @@ urlpatterns = [
     # Token system (pay-as-you-go). Объявлены ДО "<int:pk>/", чтобы не перехватывались.
     path("balance/", TokenBalanceView.as_view(), name="token-balance"),
     path("balance/low-seen/", LowBalanceSeenView.as_view(), name="token-balance-low-seen"),
+    # Напоминания о кредитах: показ / закрытие / кнопка + аналитика (ТЗ 04.12.2026).
+    path("balance/notice-event/", CreditNoticeEventView.as_view(), name="credit-notice-event"),
     path("packages/", TokenPackageListView.as_view(), name="token-packages"),
     path("packages/value/", TokenPackageValueListView.as_view(), name="token-packages-value"),
     path("currency-rate/", CurrencyRateView.as_view(), name="currency-rate"),

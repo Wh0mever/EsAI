@@ -2369,7 +2369,9 @@
 		"soft_cta": "Top up balance",
 		"urgent_text": "You have very few credits left! Top up and keep creating content with EsAI.",
 		"urgent_cta": "Choose a plan",
-		"close": "Close"
+		"close": "Close",
+		"first_text": "You've already tried what EsAI can do. Top up your balance and keep creating images, videos and cartoons with AI.",
+		"first_cta": "See prices"
 	},
 	"discountBanner": {
 		"promo": "🎁 {{percent}}% off one package with code {{code}} · {{time}} left",

@@ -16,6 +16,7 @@ import { parseNeed } from "@/lib/packagePick";
 import type { PackageNeed } from "@/lib/packagePick";
 import { fetchData } from "@/tools/fetchData";
 import { trackFunnel } from "@/tools/funnel";
+import { safeReturnPath } from "@/tools/returnPath";
 
 /**
  * Тарифы Cartoon Studio — отдельная витрина тех же разовых пакетов.
@@ -72,6 +73,12 @@ export default function StudioPricing() {
 	// Скидка (по промокоду или «при уходе»): раньше здесь цены шли без неё, а платёжка
 	// в сомах просила меньше — витрина обещала одну сумму, банк списывал другую.
 	const { discount, secondsLeft } = useActiveDiscount();
+	// Пришли по напоминанию о кредитах (?from=/studio/…) — после оплаты вернуть туда же.
+	const [fromPath] = useState<string | undefined>(() =>
+		typeof window === "undefined"
+			? undefined
+			: safeReturnPath(new URLSearchParams(window.location.search).get("from")) || undefined,
+	);
 	const [pricing, setPricing] = useState<StudioPricing | null>(null);
 	const [need, setNeed] = useState<PackageNeed | null>(null);
 	const { balance } = useBalance();
@@ -127,7 +134,7 @@ export default function StudioPricing() {
 					currency={currency}
 					convert={convert}
 					format={format}
-					returnTo="/studio"
+					returnTo={fromPath || "/studio"}
 					layout="carousel"
 					need={need}
 					valueOverride={(p) => {

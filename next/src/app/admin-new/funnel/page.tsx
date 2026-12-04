@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchData } from "@/tools/fetchData";
+import CreditNoticesCard from "./CreditNoticesCard";
 import { FiAlertCircle } from "react-icons/fi";
 
 /**
@@ -131,6 +132,9 @@ export default function AdminFunnelPage() {
           ))}
         </div>
       </div>
+
+      {/* Напоминания о кредитах (20 % / 10 % и первая покупка) и покупки после них. */}
+      <CreditNoticesCard days={days} />
 
       {/* Студия: гость проходит путь до входа и оплаты. Доля — от открывших
           студию, а не от прошлого шага: примерку и оплату можно пропустить. */}

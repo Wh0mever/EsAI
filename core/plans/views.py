@@ -300,7 +300,9 @@ class TokenBalanceView(APIView):
                 "tier": "unlimited" if unlimited else user_tier(request.user),
                 "is_paid": bool(getattr(request.user, "is_paid", False)),
                 "is_unlimited": unlimited,
-                # Напоминание «кредиты заканчиваются»: {"level", "cycle", "base"} или null.
+                # Напоминание о кредитах: {"kind": "low", "level", "cycle", "base", "shown"} —
+                # 20 %/10 % покупателю; {"kind": "first", "cycle", "new"} — предложение первой
+                # покупки; null — ничего (plans/low_balance.py).
                 "low_balance": pending_notice(request.user),
             },
             status=200,
@@ -324,6 +326,37 @@ class LowBalanceSeenView(APIView):
         except (TypeError, ValueError):
             return Response({"detail": "level и cycle — числа"}, status=400)
         return Response({"ok": mark_shown(request.user, level, cycle)}, status=200)
+
+
+class CreditNoticeEventView(APIView):
+    """POST /api/plans/balance/notice-event/ — действие с напоминанием о кредитах.
+
+    Тело: {"event": "credits_warning_20_shown" | … | "credits_first_purchase_prompt_click",
+    "level": 20|10 (для topup_click), "cycle": id цикла, "section": путь страницы,
+    "source": откуда нажали}. Показ отмечает напоминание показанным, закрытие и
+    кнопка — закрытым; всё пишется в аналитику (CreditNoticeEvent) с балансом.
+    """
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .low_balance import EVENT_KIND, record
+
+        data = request.data if hasattr(request.data, "get") else {}
+        event = str(data.get("event") or "")
+        if event not in EVENT_KIND:
+            return Response({"detail": "unknown_event"}, status=400)
+
+        def _int(value):
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return None
+
+        return Response(record(
+            request.user, event, level=_int(data.get("level")), cycle=_int(data.get("cycle")),
+            section=str(data.get("section") or "")[:120], source=str(data.get("source") or "")[:40],
+        ), status=200)
 
 
 class TokenPackageListView(generics.ListAPIView):

@@ -679,12 +679,14 @@ class ExitDiscountOffer(models.Model):
 
 
 class LowBalanceNotice(models.Model):
-    """Какое напоминание об остатке человек уже видел в текущем цикле.
+    """Состояние напоминаний о кредитах человека (plans/low_balance.py).
 
-    Цикл — от одной покупки пакета до следующей: cycle_tx_id — id той
-    TokenTransaction(reason="purchase"). Новая покупка = другой id = цикл
-    начинается заново, отдельно сбрасывать ничего не нужно.
-    shown_level — самый низкий показанный порог (20 или 10), null — ничего.
+    Покупатель: цикл — от одной покупки пакета до следующей, cycle_tx_id — id той
+    TokenTransaction(reason="purchase"); новая покупка = другой id = цикл заново.
+    shown_level — самый низкий показанный порог (20 или 10), closed_level —
+    самый низкий закрытый: показанное держится на экране, пока не закроют.
+    Ещё не покупал (cycle_tx_id = 0): first_round_at — когда последний раз
+    показано предложение первой покупки, first_round_closed — его закрыли.
     """
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -692,8 +694,12 @@ class LowBalanceNotice(models.Model):
         related_name="low_balance_notice",
         verbose_name="Пользователь",
     )
-    cycle_tx_id = models.BigIntegerField(verbose_name="Покупка, с которой идёт цикл")
+    cycle_tx_id = models.BigIntegerField(default=0, verbose_name="Покупка, с которой идёт цикл")
     shown_level = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Показан порог, %")
+    closed_level = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Закрыт порог, %")
+    first_round_at = models.DateTimeField(null=True, blank=True,
+                                          verbose_name="Предложение первой покупки показано")
+    first_round_closed = models.BooleanField(default=False, verbose_name="Предложение первой покупки закрыто")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
 
     class Meta:
@@ -702,3 +708,31 @@ class LowBalanceNotice(models.Model):
 
     def __str__(self):
         return f"LowBalanceNotice user={self.user_id} cycle={self.cycle_tx_id} shown={self.shown_level}"
+
+
+class CreditNoticeEvent(models.Model):
+    """Аналитика напоминаний о кредитах: показ, закрытие, переход к пополнению.
+
+    Имена событий — из ТЗ клиента (credits_warning_20_shown и т. д.). Баланс
+    берётся на сервере в момент события; cycle_id — id покупки, с которой идёт
+    цикл (20 %/10 %), или номер показа предложения первой покупки. С оплатами
+    связывается в отчёте админки по пользователю и времени (adminapi credit_notices).
+    """
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="credit_notice_events", verbose_name="Пользователь")
+    event = models.CharField(max_length=48, db_index=True, verbose_name="Событие")
+    kind = models.CharField(max_length=8, verbose_name="Напоминание")  # "20" | "10" | "first"
+    balance = models.BigIntegerField(default=0, verbose_name="Баланс")
+    section = models.CharField(max_length=120, blank=True, default="", verbose_name="Раздел")
+    source = models.CharField(max_length=40, blank=True, default="", verbose_name="Источник")
+    cycle_id = models.BigIntegerField(default=0, verbose_name="Цикл")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Когда")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["user", "created_at"], name="plans_cne_user_time")]
+        verbose_name = "Событие напоминания о кредитах"
+        verbose_name_plural = "События напоминаний о кредитах"
+
+    def __str__(self):
+        return f"{self.event} user={self.user_id} balance={self.balance}"

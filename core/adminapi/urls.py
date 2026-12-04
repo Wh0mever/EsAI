@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.urls import path
 
-from . import (academy, blocks, creators, generations, mailing, openrouter, prices, retention, studio_scenes,
+from . import (academy, blocks, credit_notices, creators, generations, mailing, openrouter, prices, retention, studio_scenes,
                studio_works, views, vstudio)
 
 app_name = "adminapi"
@@ -65,6 +65,8 @@ urlpatterns = [
     path("openrouter/<int:pk>/refresh/", openrouter.AccountRefreshView.as_view(), name="openrouter-refresh"),
     # Воронка оплаты: на каком шаге отваливаются.
     path("funnel/", views.FunnelView.as_view(), name="funnel"),
+    # Напоминания о кредитах: показы, закрытия, переходы и покупки после них.
+    path("credit-notices/", credit_notices.CreditNoticesReportView.as_view(), name="credit-notices"),
     # «Возвраты»: возвращаются ли люди после регистрации (DAU/WAU/MAU, когорты).
     # Без ATOMIC_REQUESTS: досинхронизация перед отчётом пишет дни активности, и в
     # общей транзакции они держали бы ключи (user, day), на которых ждёт живой учёт.

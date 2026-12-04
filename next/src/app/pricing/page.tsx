@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useExitDiscount } from "@/hooks/useExitDiscount";
 import { useCurrency } from "@/hooks/useCurrency";
 import { trackFunnel } from "@/tools/funnel";
+import { safeReturnPath } from "@/tools/returnPath";
 
 export default function Pricing() {
 
@@ -24,6 +25,13 @@ export default function Pricing() {
 	}, []);
 	const { t } = useTranslation("common");
 	const [paymentInProgress, setPaymentInProgress] = useState(false);
+	// Пришли из раздела по напоминанию о кредитах (?from=/chat) — после оплаты вернуть туда.
+	// Читаем один раз при создании: на сервере адреса нет, а нужен он только по нажатию «Купить».
+	const [fromPath] = useState<string | undefined>(() =>
+		typeof window === "undefined"
+			? undefined
+			: safeReturnPath(new URLSearchParams(window.location.search).get("from")) || undefined,
+	);
 	const [claiming, setClaiming] = useState(false);
 	// Переключатель валют KGS/RUB (задача клиента: показ цен для ЮKassa) —
 	// приоритет: ручной выбор > авто-детект по геолокации IP > KGS. См.
@@ -94,6 +102,7 @@ export default function Pricing() {
 				/>
 
 				<TokenPackages
+					returnTo={fromPath}
 					discountPercent={active && secondsLeft > 0 ? active.percent : null}
 					deviceKey={deviceKey}
 					currency={currency}
