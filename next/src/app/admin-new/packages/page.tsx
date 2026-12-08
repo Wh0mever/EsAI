@@ -52,27 +52,65 @@ type Editable = Pick<
 /** Больше сервер не примет (core/plans/sale.py, SALE_MAX_PERCENT). */
 const SALE_MAX_PERCENT = 90;
 
+/** Модель со своей наценкой ниже общей: у неё предел скидки свой, меньше. */
+type BreakEvenException = {
+  id: number;
+  name: string;
+  markup_pct: number;
+  percent: number;
+  by_package: Record<string, number>;
+};
+
 /**
  * До какой скидки генерации ещё окупаются (core/plans/sale.py, break_even):
- * percent — для акции на все пакеты сразу, by_package — для каждого пакета.
+ * percent — для акции на все пакеты сразу, by_package — для каждого пакета;
+ * считается по общей наценке, а модели с наценкой ниже — в exceptions.
  */
 type BreakEven = {
   percent: number;
   by_package: Record<string, number>;
   markup_pct: number;
   source: "video_floor" | "markup";
+  exceptions?: BreakEvenException[];
+  exceptions_more?: number;
 };
 
 function breakEvenBasis(limit: BreakEven): string {
   return limit.source === "markup"
-    ? `самая низкая наценка у моделей — ${limit.markup_pct}%`
+    ? `общая наценка ${limit.markup_pct}%`
     : `видео продаётся не дешевле себестоимости +${limit.markup_pct}%`;
+}
+
+/** «Nano Banana (наценка 10%) — при скидке больше 9%; …» для подсказки. */
+function exceptionsList(limit: BreakEven): string | null {
+  const list = limit.exceptions ?? [];
+  if (!list.length) return null;
+  const rows = list.map((e) => `${e.name} (наценка ${e.markup_pct}%) — при скидке больше ${e.percent}%`);
+  const more = limit.exceptions_more ? `; и ещё ${limit.exceptions_more}` : "";
+  return `${rows.join("; ")}${more}`;
 }
 
 /** Предупреждение, если скидка больше безубыточной; null — всё в порядке. */
 function overLimitText(percent: number, safe: number | undefined): string | null {
   if (safe === undefined || !(percent > safe)) return null;
-  return `Скидка ${percent}% больше безубыточной (${safe}%): самые дешёвые по наценке генерации пойдут в минус.`;
+  return `Скидка ${percent}% больше безубыточной (${safe}%): почти все генерации пойдут в минус.`;
+}
+
+/**
+ * Модели-исключения, которые при этой скидке уйдут в минус (packageId — предел пакета,
+ * без него — акции на все пакеты). null — таких нет или уже горит общее предупреждение.
+ */
+function exceptionsHitText(percent: number, limit: BreakEven | null, packageId?: number): string | null {
+  if (!limit?.exceptions?.length || !(percent > 0)) return null;
+  const main = packageId === undefined ? limit.percent : limit.by_package[String(packageId)];
+  if (main !== undefined && percent > main) return null;
+  const hit = limit.exceptions.filter((e) => {
+    const safe = packageId === undefined ? e.percent : e.by_package[String(packageId)];
+    return safe !== undefined && percent > safe;
+  });
+  if (!hit.length) return null;
+  const names = hit.map((e) => `${e.name} (наценка ${e.markup_pct}%)`).join(", ");
+  return `При скидке ${percent}% в минус уйдут генерации: ${names}. Остальные окупаются.`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -153,7 +191,7 @@ function BulkSale({
         setMsg({ ok: false, text: "Укажите дату и время окончания акции." });
         return;
       }
-      const over = overLimitText(pct, limit?.percent);
+      const over = overLimitText(pct, limit?.percent) ?? exceptionsHitText(pct, limit);
       if (
         !window.confirm(
           `Скидка ${pct}% на все пакеты до ${whenText(ends)}? Покупатели увидят её сразу.${over ? `\n\n${over}` : ""}`
@@ -198,8 +236,9 @@ function BulkSale({
       </p>
       {limit && (
         <p className="mt-1 text-xs text-muted-2">
-          Без убытка — скидка до {limit.percent}% на все пакеты ({breakEvenBasis(limit)}). Комиссии банка и
-          OpenRouter сюда не входят: настоящий запас на несколько процентов меньше.
+          Без убытка — скидка до {limit.percent}% на все пакеты ({breakEvenBasis(limit)}).
+          {exceptionsList(limit) && <> Своя наценка ниже, в минус раньше: {exceptionsList(limit)}.</>} Комиссии
+          банка и OpenRouter сюда не входят: настоящий запас на несколько процентов меньше.
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -243,8 +282,10 @@ function BulkSale({
           </button>
         )}
       </div>
-      {overLimitText(Number(percent), limit?.percent) && (
-        <p className="mt-3 text-sm text-status-wait">{overLimitText(Number(percent), limit?.percent)}</p>
+      {(overLimitText(Number(percent), limit?.percent) ?? exceptionsHitText(Number(percent), limit)) && (
+        <p className="mt-3 text-sm text-status-wait">
+          {overLimitText(Number(percent), limit?.percent) ?? exceptionsHitText(Number(percent), limit)}
+        </p>
       )}
       {msg && (
         <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-emerald-400" : "text-status-fail"}`}>
@@ -407,7 +448,9 @@ export default function AdminPackagesPage() {
           const dirty = Boolean(edits[p.id]);
           const saved = packages.find((x) => x.id === p.id) ?? p;
           const status = saleStatus(saved);
-          const over = overLimitText(p.sale_percent, limit?.by_package[String(p.id)]);
+          const over =
+            overLimitText(p.sale_percent, limit?.by_package[String(p.id)]) ??
+            exceptionsHitText(p.sale_percent, limit, p.id);
           return (
             <div
               key={p.id}

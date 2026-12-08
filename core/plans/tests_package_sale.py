@@ -545,26 +545,102 @@ class BreakEvenTests(TestCase):
         self.assertEqual(limit["by_package"], {self.small.pk: 52, self.big.pk: 40})
         self.assertEqual(limit["percent"], 40)
 
-    def test_markup_mode_takes_the_thinnest_model(self):
-        from ai import pricing
+    def _model(self, name, **kw):
         from ai.models import GPTModels
+
+        kw.setdefault("openrouter_id", f"t/{name}")
+        kw.setdefault("is_active", True)
+        kw.setdefault("category", "chat")
+        return GPTModels.objects.create(name=name, max_tokens=100, markup_coefficient=1, **kw)
+
+    def test_markup_mode_main_limit_by_common_markup(self):
+        from ai import pricing
         from plans.sale import break_even
 
-        GPTModels.objects.create(name="a", openrouter_id="t/a", max_tokens=100, markup_coefficient=1,
-                                 category="chat", is_active=True)
-        # Своя наценка 10 % ниже порога 25 % — действует порог.
-        GPTModels.objects.create(name="b", openrouter_id="t/b", max_tokens=100, markup_coefficient=1,
-                                 category="chat", is_active=True, markup_pct=Decimal("10"))
-        # Выключенная модель с наценкой 0 % предел не трогает.
-        GPTModels.objects.create(name="c", openrouter_id="t/c", max_tokens=100, markup_coefficient=1,
-                                 category="chat", is_active=False, markup_pct=Decimal("0"))
+        self._model("a")
+        # Своя наценка выше общей — запас больше, не исключение.
+        self._model("rich", markup_pct=Decimal("90"))
+        # Выключенная модель с наценкой 0 % ничего не трогает.
+        self._model("off", is_active=False, markup_pct=Decimal("0"))
         with pricing.override_config(mode="markup", markup_pct=Decimal("30"), floor_pct=Decimal("25"),
                                      kgs_per_usd=Decimal("87.5")):
             limit = break_even()
-        self.assertEqual((limit["source"], limit["markup_pct"]), ("markup", 25))
-        # Себестоимость кредита ≤ 0,8 / 1,25 = 0,64 сом: «Макс» — 20 %, «Старт» — 36 %.
-        self.assertEqual(limit["by_package"], {self.small.pk: 36, self.big.pk: 20})
-        self.assertEqual(limit["percent"], 20)
+        self.assertEqual((limit["source"], limit["markup_pct"]), ("markup", 30))
+        # Себестоимость кредита ≤ 0,8 / 1,3 ≈ 0,615 сом: «Макс» — 23 %, «Старт» — 38 %.
+        self.assertEqual(limit["by_package"], {self.small.pk: 38, self.big.pk: 23})
+        self.assertEqual(limit["percent"], 23)
+        self.assertEqual((limit["exceptions"], limit["exceptions_more"]), ([], 0))
+
+    def test_thin_model_is_an_exception_not_the_limit(self):
+        """Одна модель со своей низкой наценкой (на проде — Nano Banana, 10 %) не опускает предел
+        для всех, а идёт отдельной строкой со своим пределом."""
+        from ai import pricing
+        from plans.sale import break_even
+
+        self._model("a")
+        # Своя наценка 10 % ниже порога 25 % — действует порог: 25 %.
+        thin = self._model("Nano", markup_pct=Decimal("10"))
+        with pricing.override_config(mode="markup", markup_pct=Decimal("30"), floor_pct=Decimal("25"),
+                                     kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        self.assertEqual(limit["percent"], 23)
+        # 0,8 / 1,25 = 0,64 сом: «Макс» — 20 %, «Старт» — 36 %.
+        self.assertEqual(limit["exceptions"], [{
+            "id": thin.pk, "name": "Nano", "markup_pct": 25, "percent": 20,
+            "by_package": {self.small.pk: 36, self.big.pk: 20},
+        }])
+
+    def test_free_models_do_not_count(self):
+        """«:free» у OpenRouter стоит 0 — со скидкой в минус не уходит (на проде так предел был 0 %)."""
+        from ai import pricing
+        from plans.sale import break_even
+
+        self._model("a")
+        self._model("free", openrouter_id="t/free:free", markup_pct=Decimal("0"))
+        with pricing.override_config(mode="markup", markup_pct=Decimal("70"), floor_pct=Decimal("0"),
+                                     kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        # 0,8 / 1,7 ≈ 0,47 сом: «Макс» — 41 % (как на проде), «Старт» — 52 %.
+        self.assertEqual((limit["percent"], limit["markup_pct"]), (41, 70))
+        self.assertEqual(limit["by_package"], {self.small.pk: 52, self.big.pk: 41})
+        self.assertEqual(limit["exceptions"], [])
+
+    def test_exceptions_are_sorted_and_capped(self):
+        from ai import pricing
+        from plans import sale
+
+        for i in range(sale.BREAK_EVEN_EXCEPTIONS_SHOWN + 2):
+            self._model(f"m{i}", markup_pct=Decimal(str(60 - i)))
+        with pricing.override_config(mode="markup", markup_pct=Decimal("70"), floor_pct=Decimal("0"),
+                                     kgs_per_usd=Decimal("87.5")):
+            limit = sale.break_even()
+        shown = limit["exceptions"]
+        self.assertEqual(len(shown), sale.BREAK_EVEN_EXCEPTIONS_SHOWN)
+        self.assertEqual(limit["exceptions_more"], 2)
+        # Самые «тонкие» — первыми.
+        self.assertEqual([row["markup_pct"] for row in shown], [54, 55, 56, 57, 58])
+        self.assertTrue(all(row["percent"] < limit["percent"] for row in shown))
+
+    def test_video_model_gone_from_openrouter_is_not_an_exception(self):
+        from ai import pricing
+        from plans.sale import break_even
+
+        self._model("gone", openrouter_id="v/gone", category="video", markup_pct=Decimal("5"))
+        listed = frozenset(f"v/m{i}" for i in range(6))
+        with patch("ai.video_listing.listed_video_ids", return_value=listed), \
+                pricing.override_config(mode="markup", markup_pct=Decimal("70"), floor_pct=Decimal("0"),
+                                        kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        self.assertEqual(limit["exceptions"], [])
+
+    def test_legacy_mode_has_no_exceptions(self):
+        from ai import pricing
+        from plans.sale import break_even
+
+        self._model("thin", markup_pct=Decimal("1"))
+        with pricing.override_config(mode="legacy", kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        self.assertEqual((limit["source"], limit["exceptions"]), ("video_floor", []))
 
     def test_no_packages_no_hint(self):
         from ai import pricing

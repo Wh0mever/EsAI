@@ -194,15 +194,63 @@ def _package_usd_per_credit(package, cfg) -> Decimal | None:
     return price * usd_per_kgs / credits if usd_per_kgs > 0 else None
 
 
+#: Сколько моделей-исключений показывать в подсказке (остальные — числом).
+BREAK_EVEN_EXCEPTIONS_SHOWN = 5
+
+
+def _floor_int(value: Decimal) -> int:
+    return int(value.to_integral_value(rounding=ROUND_FLOOR))
+
+
+def _safe_discounts(share: Decimal, basis_usd: Decimal, prices: dict) -> dict:
+    """Предел скидки по пакетам, если себестоимость кредита — доля share от самого дешёвого."""
+    cost = share * basis_usd
+    return {
+        pk: min(max(_floor_int((Decimal(1) - cost / usd) * 100), 0), SALE_MAX_PERCENT)
+        for pk, usd in prices.items()
+    }
+
+
+def _markup_share(markup: Decimal) -> Decimal:
+    return Decimal(100) / (Decimal(100) + markup)
+
+
+def _thin_models(cfg, markup: Decimal) -> list:
+    """Модели, у которых наценка ниже общей (своя ниже, а порог её не поднял) — (модель, наценка).
+
+    Бесплатные у OpenRouter (:free) не в счёт: себестоимость 0, скидка в минус не уведёт.
+    Видеомодели, снятые у OpenRouter, тоже: запустить их всё равно нельзя.
+    """
+    from ai import pricing
+    from ai.model_billing import is_openrouter_free
+    from ai.models import GPTModels
+    from ai.video_listing import visible
+
+    thin = []
+    for model in visible(GPTModels.objects.filter(is_active=True).order_by("sort_order", "id")):
+        if is_openrouter_free(model):
+            continue
+        own = pricing.effective_markup_pct(model, cfg)
+        if own < markup:
+            thin.append((model, own))
+    thin.sort(key=lambda row: (row[1], row[0].name or "", row[0].pk))
+    return thin
+
+
 def break_even() -> dict | None:
     """До какой скидки покупка кредитов ещё окупает генерации — подсказка для админки.
 
     Цены генераций в кредитах считаются от самого дешёвого кредита (ai/pricing.credit_basis)
     и не опускаются ниже наценки: в режиме legacy видео не дешевле себестоимости
-    / (1 − VIDEO_MIN_MARGIN), в режиме markup — не ниже наценки модели или порога.
-    Значит, в самой «тонкой» генерации себестоимость кредита — доля share от
-    самого дешёвого кредита. Пакет со скидкой s окупает её, пока
+    / (1 − VIDEO_MIN_MARGIN), в режиме markup — с наценкой модели (общей или своей),
+    но не ниже порога. Значит, себестоимость кредита — доля share от самого дешёвого
+    кредита. Пакет со скидкой s окупает её, пока
     кредит пакета × (1 − s) ≥ share × самый дешёвый кредит.
+
+    Предел percent / by_package — по общей наценке: так продаётся почти всё.
+    Модели, у которых наценка ниже общей (своя наценка, например Nano Banana 10 %),
+    идут отдельным списком exceptions — каждая со своим пределом: иначе одна такая
+    модель опускала бы подсказку для всех до нуля. Бесплатные (:free) не в счёт.
 
     Комиссии банка и OpenRouter (5,5 % при пополнении картой) сюда не входят: настоящий
     запас меньше на несколько процентов. None — посчитать не из чего (нет пакетов с ценой).
@@ -215,13 +263,19 @@ def break_even() -> dict | None:
     basis = pricing.credit_basis(cfg)
     if basis is None or basis.usd <= 0:
         return None
+    prices = {}
+    for package in TokenPackage.objects.filter(is_active=True).order_by("sort_order", "id"):
+        usd = _package_usd_per_credit(package, cfg)
+        if usd is not None and usd > 0:
+            prices[package.pk] = usd
+    if not prices:
+        return None
+    thin = []
     if cfg.markup:
-        from ai.models import GPTModels
-
-        marks = [pricing.effective_markup_pct(m, cfg) for m in GPTModels.objects.filter(is_active=True)]
-        markup = min(marks) if marks else max(cfg.markup_pct, cfg.floor_pct)
-        share = Decimal(100) / (Decimal(100) + markup)
+        markup = max(cfg.markup_pct, cfg.floor_pct)
+        share = _markup_share(markup)
         source = "markup"
+        thin = _thin_models(cfg, markup)
     else:
         from ai.video_cost import min_margin
 
@@ -229,20 +283,23 @@ def break_even() -> dict | None:
         share = Decimal(1) - margin
         markup = (Decimal(1) / share - 1) * 100 if share > 0 else Decimal(0)
         source = "video_floor"
-    cost = share * basis.usd
-    by_package = {}
-    for package in TokenPackage.objects.filter(is_active=True).order_by("sort_order", "id"):
-        usd = _package_usd_per_credit(package, cfg)
-        if usd is None or usd <= 0:
-            continue
-        pct = ((Decimal(1) - cost / usd) * 100).to_integral_value(rounding=ROUND_FLOOR)
-        by_package[package.pk] = int(min(max(pct, Decimal(0)), Decimal(SALE_MAX_PERCENT)))
-    if not by_package:
-        return None
+    by_package = _safe_discounts(share, basis.usd, prices)
+    exceptions = []
+    for model, own in thin[:BREAK_EVEN_EXCEPTIONS_SHOWN]:
+        limits = _safe_discounts(_markup_share(own), basis.usd, prices)
+        exceptions.append({
+            "id": model.pk,
+            "name": model.name,
+            "markup_pct": _floor_int(own),
+            "percent": min(limits.values()),
+            "by_package": limits,
+        })
     return {
         # Скидка на все пакеты сразу: предел — самый «тонкий» пакет.
         "percent": min(by_package.values()),
         "by_package": by_package,
-        "markup_pct": int(markup.to_integral_value(rounding=ROUND_FLOOR)),
+        "markup_pct": _floor_int(markup),
         "source": source,
+        "exceptions": exceptions,
+        "exceptions_more": max(0, len(thin) - BREAK_EVEN_EXCEPTIONS_SHOWN),
     }
