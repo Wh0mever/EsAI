@@ -644,6 +644,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": timedelta(minutes=2),
         "options": {"expire_seconds": 110},
     },
+    # Автонапоминание тем, кто зарегистрировался и ничего не создал (просьба Fara
+    # 05.12.2026). Пока его не включат в админке («Рассылки»), задача ничего не делает;
+    # ночью (21:00–10:00) не шлёт.
+    "mails:auto_idle_newcomers": {
+        "task": "mails.auto_idle_newcomers",
+        "schedule": crontab(minute=5),
+        "options": {"expire_seconds": 50 * 60},
+    },
     "payments:reconcile_token_payments": {
         "task": "payments.tasks.reconcile_pending_token_payments",
         "schedule": timedelta(minutes=2),

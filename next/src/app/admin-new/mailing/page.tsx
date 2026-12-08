@@ -14,12 +14,14 @@ import {
   FiTrash2,
 } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
+import AutoNudgeCard from "./AutoNudgeCard";
 
 /**
  * «Рассылки»: письмо на почту, уведомление на сайте (в профиле — «Уведомления») и пуш
  * в браузер/на телефон — одним окном. Сервер: /api/manage/mailing/ (mails/broadcast.py).
  * Запускает рассылку только главный администратор; письма уходят порциями (лимиты почты
- * хостинга), уведомления на сайте — всем сразу.
+ * хостинга), уведомления на сайте — всем сразу. Сверху — автонапоминание новичкам (AutoNudgeCard):
+ * его запуски живут в своей карточке, в общий список не попадают.
  */
 
 type Channel = "email" | "site" | "push";
@@ -379,6 +381,8 @@ export default function AdminMailingPage() {
           {notice.text}
         </div>
       )}
+
+      <AutoNudgeCard />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Список */}

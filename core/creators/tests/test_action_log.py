@@ -26,6 +26,8 @@ SPEC_ACTIONS = {
     "level.edit", "settings.edit", "payment.mark_refunded",
     # Рассылки из новой админки (29.11.2026): запуск, отмена, продолжение.
     "broadcast.start", "broadcast.cancel", "broadcast.resume",
+    # Автонапоминание новичкам (08.12.2026): правка настроек.
+    "broadcast.auto_edit",
 }
 
 

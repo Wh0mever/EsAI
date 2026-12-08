@@ -11,6 +11,9 @@
   POST   mailing/<id>/start/      запустить — только главный администратор
   POST   mailing/<id>/cancel/     остановить отправку писем и пушей
   POST   mailing/<id>/resume/     продолжить после паузы — только главный администратор
+  GET    mailing/auto/            автонапоминание новичкам: настройки, сводка, последние запуски
+  PATCH  mailing/auto/            поменять (включить, текст, задержку) — только главный администратор
+  POST   mailing/auto/test/       пробная отправка себе текущего текста автонапоминания {email}
 
 Логика — mails/broadcast.py; здесь разбор запроса и ответ.
 """
@@ -20,6 +23,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 
+from mails import auto
 from mails import broadcast as bc
 from mails.models import Broadcast
 
@@ -38,7 +42,8 @@ def _error(exc: bc.BroadcastError, code=status.HTTP_400_BAD_REQUEST) -> Response
 
 class MailingListView(StaffAPIView):
     def get(self, request):
-        items = Broadcast.objects.select_related("created_by", "started_by")[:100]
+        # Запуски автонапоминания — в его карточке, не в общем списке.
+        items = Broadcast.objects.filter(automation__isnull=True).select_related("created_by", "started_by")[:100]
         return Response({
             "items": [bc.row(b) for b in items],
             "limits": bc.limits_payload(),
@@ -155,3 +160,33 @@ class MailingResumeView(StaffAPIView):
         except bc.BroadcastError as exc:
             return _error(exc, status.HTTP_409_CONFLICT)
         return Response(bc.row(b))
+
+
+class MailingAutoView(StaffAPIView):
+    """Автонапоминание новичкам (mails/auto.py): смотреть могут все сотрудники, менять — главный."""
+
+    def get(self, request):
+        return Response(auto.payload(auto.config(), request.user))
+
+    def patch(self, request):
+        if not request.user.is_superuser:
+            return Response({"error": "forbidden", "detail": "Менять автонапоминание может только главный администратор"},
+                            status=status.HTTP_403_FORBIDDEN)
+        try:
+            cfg = auto.update(auto.config(), _body(request), request.user, request=request)
+        except bc.BroadcastError as exc:
+            return _error(exc)
+        return Response(auto.payload(cfg, request.user))
+
+
+class MailingAutoTestView(StaffAPIView):
+    def post(self, request):
+        email = str(_body(request).get("email") or getattr(request.user, "email", "") or "")
+        try:
+            result = auto.send_test(auto.config(), request.user, email)
+        except bc.BroadcastError as exc:
+            return _error(exc)
+        except Exception as exc:  # noqa: BLE001 — показать человеку, что ответила почта
+            return Response({"error": "send_failed", "detail": f"Почта не приняла письмо: {exc}"[:300]},
+                            status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"ok": True, "result": result})

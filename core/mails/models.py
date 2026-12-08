@@ -100,6 +100,10 @@ class Broadcast(models.Model):
     notification = models.ForeignKey("users.Notification", null=True, blank=True, on_delete=models.SET_NULL,
                                      related_name="broadcasts", verbose_name="Уведомление на сайте")
     site_total = models.PositiveIntegerField(default=0, verbose_name="Уведомлений на сайте")
+    # Запуск автоматической рассылки (AutoMailing): в общем списке рассылок такие не
+    # показываются, сводка по ним — в карточке автонапоминания.
+    automation = models.ForeignKey("mails.AutoMailing", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="broadcasts", verbose_name="Автоматическая рассылка")
     last_error = models.TextField(blank=True, default="", verbose_name="Последняя ошибка")
     fail_streak = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -158,3 +162,52 @@ class MailUnsubscribe(models.Model):
 
     def __str__(self):
         return self.email
+
+
+# ===== Автоматические рассылки (admin-new → «Рассылки» → «Автонапоминание новичкам») =====
+#
+# Пока одна: человек зарегистрировался, прошло N часов, а он ещё ничего не создал
+# (просьба Fara 05.12.2026 — уведомления, которые вовлекают). Задача раз в час
+# собирает таких людей и запускает обычную Broadcast с automation=…: те же лимиты
+# почты, отписка и пуши. Кому ушло — AutoMailingSent, каждому один раз.
+# Логика — mails/auto.py. По умолчанию выключено: включает главный администратор.
+
+class AutoMailing(models.Model):
+    KIND_IDLE_NEWCOMER = "idle_newcomer"
+    KIND_CHOICES = ((KIND_IDLE_NEWCOMER, "Новичок ещё ничего не создал"),)
+
+    kind = models.CharField(max_length=32, unique=True, choices=KIND_CHOICES, verbose_name="Что за рассылка")
+    is_enabled = models.BooleanField(default=False, verbose_name="Включена")
+    delay_hours = models.PositiveSmallIntegerField(default=24, verbose_name="Через сколько часов после регистрации")
+    channels = models.JSONField(default=list, blank=True, verbose_name="Каналы")
+    subject = models.CharField(max_length=200, blank=True, default="", verbose_name="Тема / заголовок")
+    body = models.TextField(blank=True, default="", verbose_name="Текст")
+    button_text = models.CharField(max_length=60, blank=True, default="", verbose_name="Текст кнопки")
+    button_url = models.CharField(max_length=500, blank=True, default="", verbose_name="Ссылка кнопки")
+    last_run_at = models.DateTimeField(null=True, blank=True, verbose_name="Последний запуск с получателями")
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                   verbose_name="Кто менял")
+
+    class Meta:
+        verbose_name = "Автоматическая рассылка"
+        verbose_name_plural = "Автоматические рассылки"
+
+    def __str__(self):
+        return self.get_kind_display()
+
+
+class AutoMailingSent(models.Model):
+    """Человеку ушла автоматическая рассылка — второй раз та же не придёт."""
+
+    automation = models.ForeignKey(AutoMailing, on_delete=models.CASCADE, related_name="sent")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    broadcast = models.ForeignKey(Broadcast, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    sent_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        verbose_name = "Получатель автоматической рассылки"
+        verbose_name_plural = "Получатели автоматических рассылок"
+        constraints = [
+            models.UniqueConstraint(fields=["automation", "user"], name="mails_autosent_once"),
+        ]

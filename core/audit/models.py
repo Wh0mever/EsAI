@@ -192,6 +192,8 @@ ADMIN_ACTIONS = frozenset({
     "payment.mark_refunded",
     # Рассылки из новой админки (письмо / уведомление на сайте / пуш).
     "broadcast.start", "broadcast.cancel", "broadcast.resume",
+    # Автонапоминание новичкам: включение, выключение, текст, задержка.
+    "broadcast.auto_edit",
 })
 
 

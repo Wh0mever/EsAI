@@ -19,3 +19,11 @@ def broadcast_tick(broadcast_id: int) -> str:
     from .broadcast import tick
 
     return tick(broadcast_id)
+
+
+@app.task(name="mails.auto_idle_newcomers", ignore_result=True)
+def auto_idle_newcomers() -> dict:
+    """Автонапоминание новичкам, которые ещё ничего не создали (mails/auto.py). Раз в час."""
+    from .auto import run
+
+    return run()

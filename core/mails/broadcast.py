@@ -124,6 +124,19 @@ def _parse_list(text: str) -> tuple[list[int], list[str]]:
     return ids, emails
 
 
+def exclude_creators(qs):
+    """Оставить тех, кто ещё ничего не создал: ни одного списания кредитов за генерацию.
+
+    Любая генерация стоит не меньше 1 кредита, поэтому списание есть у каждого, кто
+    что-то сделал. Перевод другому, сгорание нормы подписки и возврат — не в счёт.
+    """
+    from plans.models import TokenTransaction
+
+    spent = (TokenTransaction.objects.filter(user=OuterRef("pk"), delta__lt=0)
+             .exclude(reason__in=NOT_CREATING))
+    return qs.exclude(Exists(spent))
+
+
 def audience_users(audience: dict):
     """Пользователи аудитории (только активные аккаунты)."""
     qs = User.objects.filter(is_active=True)
@@ -138,14 +151,9 @@ def audience_users(audience: dict):
     elif kind == "old":
         qs = qs.filter(date_joined__lt=now - timedelta(days=audience["days"]))
     elif kind == "idle":
-        # Зарегистрировались за последние N дней и ещё ничего не создали: ни одного
-        # списания кредитов за генерацию (просьба Fara 05.12.2026 — вовлекать тех,
-        # кто получил бесплатные кредиты и не начал пользоваться).
-        from plans.models import TokenTransaction
-
-        spent = (TokenTransaction.objects.filter(user=OuterRef("pk"), delta__lt=0)
-                 .exclude(reason__in=NOT_CREATING))
-        qs = qs.filter(date_joined__gte=now - timedelta(days=audience["days"])).exclude(Exists(spent))
+        # Зарегистрировались за последние N дней и ещё ничего не создали (просьба
+        # Fara 05.12.2026 — вовлекать тех, кто получил бесплатные кредиты и не начал).
+        qs = exclude_creators(qs.filter(date_joined__gte=now - timedelta(days=audience["days"])))
     elif kind == "list":
         ids, emails = _parse_list(audience.get("list", ""))
         if not ids and not emails:
@@ -372,54 +380,65 @@ def progress(b: Broadcast) -> dict:
 
 # ---------------------------------------------------------------- запуск ---
 
+def launch(b: Broadcast, users) -> dict:
+    """Заморозить получателей рассылки b среди users и поставить отправку.
+
+    Строки писем и пушей — BroadcastRecipient, уведомление на сайте — всем сразу;
+    статус «идёт отправка» (или «завершена», если остался только сайт). Вызывать
+    внутри транзакции; b сохраняет вызывающий. Никого не нашлось — BroadcastError("empty").
+    Возвращает, сколько получателей по каждому каналу.
+    """
+    from users.models import Notification, NotificationDelivery
+
+    now = timezone.now()
+    email_rows = _email_rows(users) if "email" in b.channels else []
+    push_ids = _push_user_ids(users) if "push" in b.channels else []
+    site_ids = list(users.values_list("pk", flat=True)) if "site" in b.channels else []
+    if not (email_rows or push_ids or site_ids):
+        raise BroadcastError("empty", "Под выбранные условия не попал ни один получатель")
+
+    BroadcastRecipient.objects.bulk_create(
+        [BroadcastRecipient(broadcast=b, channel="email", user_id=uid, email=e) for uid, e in email_rows],
+        batch_size=1000,
+    )
+    BroadcastRecipient.objects.bulk_create(
+        [BroadcastRecipient(broadcast=b, channel="push", user_id=uid) for uid in push_ids],
+        batch_size=1000,
+    )
+    if site_ids:
+        note = Notification.objects.create(title=b.subject[:200], body=_site_body(b))
+        NotificationDelivery.objects.bulk_create(
+            [NotificationDelivery(notification=note, recipient_id=uid) for uid in site_ids],
+            batch_size=1000, ignore_conflicts=True,
+        )
+        b.notification = note
+        b.site_total = len(site_ids)
+
+    b.status = Broadcast.Status.SENDING if (email_rows or push_ids) else Broadcast.Status.DONE
+    b.started_at = now
+    b.finished_at = None if b.status == Broadcast.Status.SENDING else now
+    if b.status == Broadcast.Status.SENDING:
+        bid = b.pk
+        transaction.on_commit(lambda: _queue_tick(bid, 0))
+    return {"email": len(email_rows), "push": len(push_ids), "site": len(site_ids)}
+
+
 def start(b: Broadcast, actor, *, request=None) -> Broadcast:
     """Заморозить получателей, создать уведомление на сайте и поставить отправку."""
     from audit.services import log_admin_action
-    from users.models import Notification, NotificationDelivery
 
     with transaction.atomic():
         b = Broadcast.objects.select_for_update().get(pk=b.pk)
         if b.status != Broadcast.Status.DRAFT:
             raise BroadcastError("not_draft", "Эта рассылка уже запущена")
         check_ready(b)
-        users = audience_users(clean_audience(b.audience))
-        now = timezone.now()
-        email_rows = _email_rows(users) if "email" in b.channels else []
-        push_ids = _push_user_ids(users) if "push" in b.channels else []
-        site_ids = list(users.values_list("pk", flat=True)) if "site" in b.channels else []
-        if not (email_rows or push_ids or site_ids):
-            raise BroadcastError("empty", "Под выбранные условия не попал ни один получатель")
-
-        BroadcastRecipient.objects.bulk_create(
-            [BroadcastRecipient(broadcast=b, channel="email", user_id=uid, email=e) for uid, e in email_rows],
-            batch_size=1000,
-        )
-        BroadcastRecipient.objects.bulk_create(
-            [BroadcastRecipient(broadcast=b, channel="push", user_id=uid) for uid in push_ids],
-            batch_size=1000,
-        )
-        if site_ids:
-            note = Notification.objects.create(title=b.subject[:200], body=_site_body(b))
-            NotificationDelivery.objects.bulk_create(
-                [NotificationDelivery(notification=note, recipient_id=uid) for uid in site_ids],
-                batch_size=1000, ignore_conflicts=True,
-            )
-            b.notification = note
-            b.site_total = len(site_ids)
-
-        b.status = Broadcast.Status.SENDING if (email_rows or push_ids) else Broadcast.Status.DONE
-        b.started_at = now
+        counts = launch(b, audience_users(clean_audience(b.audience)))
         b.started_by = actor
-        b.finished_at = None if b.status == Broadcast.Status.SENDING else now
         b.save()
         log_admin_action(
             actor, "broadcast.start", target=b, request=request,
-            after={"channels": b.channels, "email": len(email_rows), "push": len(push_ids),
-                   "site": len(site_ids), "audience": b.audience, "subject": b.subject},
+            after={"channels": b.channels, **counts, "audience": b.audience, "subject": b.subject},
         )
-        if b.status == Broadcast.Status.SENDING:
-            bid = b.pk
-            transaction.on_commit(lambda: _queue_tick(bid, 0))
     return b
 
 
@@ -670,6 +689,6 @@ def row(b: Broadcast) -> dict:
 
 
 __all__: Iterable[str] = (
-    "BroadcastError", "audience_counts", "clean_content", "start", "cancel", "resume", "tick",
+    "BroadcastError", "audience_counts", "clean_content", "launch", "start", "cancel", "resume", "tick",
     "send_test", "render_email", "row", "limits_payload", "unsubscribe", "email_from_token",
 )
