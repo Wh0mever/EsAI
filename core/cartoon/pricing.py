@@ -856,7 +856,8 @@ def reference_preset(memo: dict | None = None):
         return memo["reference_preset"]
     qs = CartoonPreset.objects.select_related("image_model", "video_model")
     preset = (qs.filter(slug=CUSTOM_PRESET_SLUG).first()
-              or qs.filter(is_active=True).exclude(preview_video="").order_by("id").first())
+              or qs.filter(is_active=True, archived_at__isnull=True).exclude(preview_video="")
+              .order_by("id").first())
     if memo is not None:
         memo["reference_preset"] = preset
     return preset

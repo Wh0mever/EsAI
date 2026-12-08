@@ -83,6 +83,18 @@ import {
   type Shortfall,
   type TimelineCharacter,
 } from "./cartoonTypes";
+import type { CatalogFacets } from "./library/CatalogFilters";
+import {
+  EMPTY_TAXONOMY,
+  NO_FILTER,
+  facetCounts,
+  filterPresets,
+  hasTaxonomy,
+  parseTaxonomy,
+  pruneFilter,
+  type CatalogFilter,
+  type Taxonomy,
+} from "./library/catalogFilter";
 
 /**
  * useCartoonStudio — всё состояние студии мультфильмов: витрина, герои,
@@ -164,6 +176,14 @@ export type CartoonStudioModel = {
     hasPicks: boolean;
     /** "" — все, "__popular", "__pick" или slug раздела. */
     activeCat: string;
+    /** Каталог по ТЗ «300 сцен»; null — рубрик ещё нет, витрина показывает прежние разделы. */
+    catalog: {
+      taxonomy: Taxonomy;
+      filter: CatalogFilter;
+      facets: CatalogFacets;
+      /** Сколько сцен в выдаче при нынешних фильтрах. */
+      found: number;
+    } | null;
     /** Кадры выбранного героя в сценах (по id сцены библиотеки). */
     frames: Record<number, string>;
     /** Ролики пар «выбранный герой + сцена» (по id сцены библиотеки). */
@@ -242,6 +262,8 @@ export type CartoonStudioModel = {
     heroCreated: (c: StudioCharacter) => void;
     heroDeleted: (id: number) => void;
     pickCategory: (slug: string) => void;
+    /** Каталог: поиск, подборки, форматы и темы — показ снова с первой горсти. */
+    filterCatalog: (f: CatalogFilter) => void;
     showMore: () => void;
     addScene: (p: Preset) => Promise<void>;
     tryOnScene: (p: Preset) => Promise<void>;
@@ -291,6 +313,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   // реальным добавлениям, «Выбор EsAI» помечен у самих сцен в админке.
   const [popular, setPopular] = useState<string[]>([]);
   const [activeCat, setActiveCat] = useState("");
+  // ТЗ «300 сцен»: форматы и темы с подтемами. Пустое дерево — прежние разделы (activeCat).
+  const [taxonomy, setTaxonomy] = useState<Taxonomy>(EMPTY_TAXONOMY);
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>(NO_FILTER);
   // Показываем по горсти карточек, остальное — по кнопке. У многих в Кыргызстане
   // медленный мобильный интернет, а сразу полторы сотни превью — это и запросы,
   // и память телефона на ровном месте.
@@ -637,14 +662,29 @@ export function useCartoonStudio(): CartoonStudioModel {
       ? characters
       : characters.filter((c) => c.is_mine || c.audience === audience);
 
-  const allPresets =
-    activeCat === "__pick"
-      ? picks
-      : activeCat === "__popular"
-      ? popularPresets
-      : activeCat
-      ? presets.filter((p) => p.category === activeCat && byAudience(p))
-      : presets.filter(byAudience);
+  // Каталог: сцены под выбранную аудиторию → подборка, форматы И темы, поиск.
+  const catalogOn = hasTaxonomy(taxonomy);
+  const catalog = useMemo(() => {
+    if (!catalogOn) return null;
+    const pool = presets.filter((p) => audience === "all" || p.audience === audience);
+    return {
+      list: filterPresets(pool, catalogFilter, popular),
+      facets: {
+        formats: facetCounts(pool, catalogFilter, popular, "formats"),
+        themes: facetCounts(pool, catalogFilter, popular, "themes"),
+      },
+    };
+  }, [catalogOn, presets, audience, catalogFilter, popular]);
+
+  const allPresets = catalog
+    ? catalog.list
+    : activeCat === "__pick"
+    ? picks
+    : activeCat === "__popular"
+    ? popularPresets
+    : activeCat
+    ? presets.filter((p) => p.category === activeCat && byAudience(p))
+    : presets.filter(byAudience);
 
   const visiblePresets = allPresets.slice(0, shown);
   const restCount = Math.max(0, allPresets.length - visiblePresets.length);
@@ -691,7 +731,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       // чуть позже (модели, мультфильм), и витрина перезапросится под них сама.
       const first = presetsQuery({ lang, aspect: DEFAULT_ASPECT });
       const [p, c, mine] = await Promise.all([
-        fetchData<{ categories: Category[]; presets: Preset[]; popular: string[] }>(
+        fetchData<{ categories: Category[]; presets: Preset[]; popular: string[]; taxonomy?: unknown }>(
           `cartoon/presets/?${first.query}`, "GET", null, true),
         fetchData<StudioCharacter[]>(`cartoon/characters/?lang=${lang}`, "GET", null, true),
         fetchData<Project[]>(`cartoon/projects/?lang=${lang}`, "GET", null, true),
@@ -702,6 +742,9 @@ export function useCartoonStudio(): CartoonStudioModel {
         setPricedKey(first.key);
         setCategories(p.data.categories || []);
         setPopular(p.data.popular || []);
+        const tax = parseTaxonomy(p.data.taxonomy);
+        setTaxonomy(tax);
+        setCatalogFilter((f) => pruneFilter(f, tax));
       }
       const chars = c.ok && Array.isArray(c.data) ? c.data : [];
       setCharacters(chars);
@@ -1924,6 +1967,9 @@ export function useCartoonStudio(): CartoonStudioModel {
       hasPopular: popularPresets.length > 0,
       hasPicks: picks.length > 0,
       activeCat,
+      catalog: catalog
+        ? { taxonomy, filter: catalogFilter, facets: catalog.facets, found: catalog.list.length }
+        : null,
       frames: tryOn,
       heroVideos,
       adding,
@@ -2027,6 +2073,10 @@ export function useCartoonStudio(): CartoonStudioModel {
       pickCategory: (slug) => {
         setShown(PAGE_SIZE);
         setActiveCat(slug);
+      },
+      filterCatalog: (f) => {
+        setShown(PAGE_SIZE);
+        setCatalogFilter(f);
       },
       showMore: () => setShown((n) => n + PAGE_SIZE),
       addScene,

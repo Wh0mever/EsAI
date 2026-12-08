@@ -18,14 +18,14 @@ from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import DatabaseError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from ai.pricing import PriceUnavailable
 from plans.wallet import InsufficientTokens
 
 from .audio import line_ready
-from .models import CartoonProject, CartoonScene
+from .models import CartoonPreset, CartoonProject, CartoonScene
 from .director import ensure_video_prompt
 from .pricing import shot_config, shot_video_credits
 from .services import (CustomSceneRejected, assemble_project, charge, draw_custom_keyframe,
@@ -319,6 +319,9 @@ def render_scene(self, scene_id: int) -> dict:
             scene.credits_spent += video_price
             scene.status = CartoonScene.STATUS_READY
             scene.error = ""
+            # «Популярное» — по успешным запускам (ТЗ «300 сцен»): сцена снята и списана.
+            if scene.preset_id:
+                CartoonPreset.objects.filter(pk=scene.preset_id).update(usage_count=F("usage_count") + 1)
             # Прошлое сведение относилось к прошлому ролику: если его не сбросить,
             # после пересъёмки в ленте продолжал бы играть старый вариант.
             scene.mixed_video = ""

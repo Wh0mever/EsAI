@@ -420,6 +420,15 @@ class TokenPackage(models.Model):
     stars_bonus_tokens = models.PositiveIntegerField(
         default=0, verbose_name="Бонус за оплату в боте, кредитов",
         help_text="Дополнительно к пакету при оплате Stars — вместо скидки.")
+    # Акция (ТЗ Fara 06.12.2026): процент и срок. Цена выше при этом не
+    # меняется — она остаётся обычной ценой и основой цен генераций; цену по
+    # акции считает plans/sale.py. На оплату Stars в боте акция не влияет.
+    sale_percent = models.PositiveSmallIntegerField(
+        default=0, verbose_name="Скидка по акции, %",
+        help_text="0 — без акции. На витрине старая цена зачёркнута и идёт обратный отсчёт до конца акции.")
+    sale_ends_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Акция до",
+        help_text="Дата и время окончания скидки. Без даты скидка не действует.")
 
     class Meta:
         ordering = ["sort_order", "id"]
@@ -428,6 +437,36 @@ class TokenPackage(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.tokens}+{self.bonus_tokens} = {self.price} {self.currency})"
+
+    def clean(self):
+        """Те же правила акции, что в новой админке (adminapi TokenPackageAdminSerializer).
+
+        Срок и процент проверяем, только если их меняли: правка названия у пакета
+        с давно кончившейся акцией не должна упираться в «время прошло». Новую
+        акцию с прошедшим сроком не сохранить — как и в новой админке.
+        """
+        super().clean()
+        from django.utils import timezone
+
+        from .sale import sale_errors, sale_price
+
+        percent = int(self.sale_percent or 0)
+        if not percent:
+            return
+        before = None
+        if self.pk:
+            before = (type(self).objects.filter(pk=self.pk)
+                      .values("sale_percent", "sale_ends_at").first())
+        touched = (before is None or before["sale_percent"] != self.sale_percent
+                   or before["sale_ends_at"] != self.sale_ends_at)
+        if touched:
+            errors = sale_errors(percent, self.sale_ends_at, self.price)
+            if errors:
+                raise ValidationError(errors)
+        elif (self.price is not None and self.sale_ends_at is not None
+              and self.sale_ends_at > timezone.now() and sale_price(self.price, percent) is None):
+            raise ValidationError(
+                {"price": "С этой ценой скидка по акции цену не изменит — поправьте процент или снимите акцию."})
 
 
 class TokenTransactionReason(models.TextChoices):

@@ -211,6 +211,16 @@ class TokenPackageSerializer(serializers.ModelSerializer):
     def get_badge(self, obj) -> str:
         return tr(obj, "badge", self._lang())
 
+    def to_representation(self, obj):
+        # price — цена сейчас (с акцией, если она идёт), list_price — обычная,
+        # sale — процент и отсчёт до конца акции (plans/sale.py). Время одно
+        # на весь ответ: иначе пакеты одной акции разошлись бы на секунду.
+        from .sale import showcase_fields
+
+        data = super().to_representation(obj)
+        data.update(showcase_fields(obj, self.context.get("now")))
+        return data
+
 
 class TokenTransactionSerializer(serializers.ModelSerializer):
     class Meta:

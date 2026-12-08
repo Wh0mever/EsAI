@@ -849,6 +849,12 @@ def invoice_json(invoice, *, resumed: bool = False) -> dict:
 
     original_amount = discount_percent = None
     discount = request.get("exit_discount")
+    if not (isinstance(discount, dict) and discount):
+        # Цена по акции (plans/sale.py): на экране QR, как и на карточке, —
+        # обычная цена зачёркнута. Личная скидка, если сработала она, важнее.
+        sale = request.get("sale")
+        discount = ({"original_amount": sale.get("list_amount"), "percent": sale.get("percent")}
+                    if isinstance(sale, dict) and sale else None)
     if isinstance(discount, dict) and discount:
         try:
             original_amount = _money(str(discount.get("original_amount")))

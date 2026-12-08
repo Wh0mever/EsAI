@@ -231,7 +231,9 @@ class CreateTests(PurchaseCase):
                          ("gopay", "KGS", Decimal("490.00"), False))
         self.assertEqual(payment.user_id, self.user.id)
         self.assertEqual(set(payment.request),
-                         {"provider", "pay_method", "token_purchase", "return_to", "gopay"})
+                         {"provider", "pay_method", "token_purchase", "return_to", "gopay", "base_amount"})
+        # Цена пакета до личной скидки — по ней решают, можно ли вернуться к счёту (plans/sale.py).
+        self.assertEqual(payment.request["base_amount"], "490.00")
         self.assertEqual((payment.request["provider"], payment.request["pay_method"]),
                          ("gopay", "elqr"))
         self.assertEqual(payment.request["token_purchase"],
@@ -1204,7 +1206,9 @@ class CardPathUnchangedTests(PurchaseCase):
         expected_request = {
             "token_purchase": {"package_id": self.pkg.id, "tokens": 500, "bonus_tokens": 20,
                                "payload": {**sent, "pg_salt": salt, "pg_sig": signature}},
-            "return_to": "/profile"}
+            "return_to": "/profile",
+            # Наша пометка о цене пакета (plans/sale.py): в FreedomPay не уходит.
+            "base_amount": "490.00"}
         if method:
             expected_request["pay_method"] = method
         self.assertEqual(payment.request, expected_request)

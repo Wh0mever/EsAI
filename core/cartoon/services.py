@@ -599,7 +599,7 @@ def custom_base_preset():
         "image_model", "video_model").first()
     if base:
         return base
-    donor = (CartoonPreset.objects.filter(is_active=True).exclude(preview_video="")
+    donor = (CartoonPreset.objects.filter(is_active=True, archived_at__isnull=True).exclude(preview_video="")
              .select_related("image_model", "video_model").order_by("id").first())
     if not donor:
         raise RuntimeError("В библиотеке нет ни одной готовой сцены — своей не на что опереться")

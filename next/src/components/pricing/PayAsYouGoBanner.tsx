@@ -37,27 +37,46 @@ type Props = {
 };
 
 /**
- * Самый дешёвый активный пакет, в сомах. Один запрос на вкладку: баннер стоит
- * сразу в нескольких местах. Раньше «от 190» было вписано в текст и осталось на
+ * Самый дешёвый активный пакет, в сомах. Один запрос на все баннеры вкладки: баннер
+ * стоит сразу в нескольких местах. Раньше «от 190» было вписано в текст и осталось на
  * витрине, когда пакет за 190 сом сняли с продажи.
+ *
+ * Цена по акции (core/plans/sale.py) годится до конца акции: потом сервер отдаёт
+ * обычную, и «Старт от» перечитывается. Без акции — раз в 15 минут (цену могли
+ * поменять в админке). Раньше запрос был один на всю жизнь вкладки.
  */
-let cheapestPromise: Promise<number | null> | null = null;
-function fetchCheapest(): Promise<number | null> {
-  if (!cheapestPromise) {
-    cheapestPromise = fetchData<{ price: number }[]>("plans/packages/", "GET", null, false)
+type Cheapest = { price: number; until: number };
+const PLAIN_TTL_MS = 15 * 60_000;
+let cheapestCache: { promise: Promise<Cheapest | null>; until: number } | null = null;
+function fetchCheapest(): Promise<Cheapest | null> {
+  if (!cheapestCache || Date.now() >= cheapestCache.until) {
+    // Пока запрос идёт, его ждут все баннеры вкладки.
+    const entry: { promise: Promise<Cheapest | null>; until: number } = {
+      promise: Promise.resolve(null),
+      until: Number.POSITIVE_INFINITY,
+    };
+    entry.promise = fetchData<{ price: number; sale?: { seconds_left?: number } | null }[]>(
+      "plans/packages/", "GET", null, false
+    )
       .then((res) => {
-        const prices = (Array.isArray(res.data) ? res.data : [])
-          .map((p) => Number(p.price))
-          .filter((n) => Number.isFinite(n) && n > 0);
+        const rows = Array.isArray(res.data) ? res.data : [];
+        const prices = rows.map((p) => Number(p.price)).filter((n) => Number.isFinite(n) && n > 0);
         if (!prices.length) throw new Error("no packages");
-        return Math.min(...prices);
+        const received = Date.now();
+        const saleEnds = rows
+          .map((p) => Number(p.sale?.seconds_left))
+          .filter((s) => Number.isFinite(s) && s > 0)
+          .map((s) => received + s * 1000);
+        entry.until = Math.min(received + PLAIN_TTL_MS, ...saleEnds);
+        return { price: Math.min(...prices), until: entry.until };
       })
       .catch(() => {
-        cheapestPromise = null; // следующий баннер попробует снова
+        if (cheapestCache === entry) cheapestCache = null; // следующий баннер попробует снова
         return null;
       });
+    cheapestCache = entry;
   }
-  return cheapestPromise;
+  return cheapestCache.promise;
 }
 
 export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false, format: parentFormat }: Props) {
@@ -66,16 +85,26 @@ export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false,
   const format = parentFormat ?? ownFormat;
   const Heading = headingLevel;
   const [cheapest, setCheapest] = useState<number | null>(null);
+  // Перечитать «Старт от», когда цена устарела (конец акции или 15 минут).
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    void fetchCheapest().then((price) => {
-      if (alive) setCheapest(price);
+    let timer: number | undefined;
+    void fetchCheapest().then((got) => {
+      if (!alive) return;
+      // Сбой при перечитывании прежнюю цену не стирает.
+      if (got) setCheapest(got.price);
+      else if (refresh === 0) setCheapest(null);
+      // setTimeout дольше ~24,8 сут срабатывает сразу — дальние сроки дробим; сбой — повтор через минуту.
+      const wait = got ? Math.min(Math.max(0, got.until - Date.now()) + 500, 6 * 3600_000) : 60_000;
+      timer = window.setTimeout(() => setRefresh((n) => n + 1), wait);
     });
     return () => {
       alive = false;
+      if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, []);
+  }, [refresh]);
 
   const usdt =
     cheapest !== null

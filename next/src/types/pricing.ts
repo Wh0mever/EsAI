@@ -29,7 +29,12 @@ export type PackageValue = {
 export type PkgWithValue = {
   id: number | string;
   name: string;
+  /** цена сейчас — с акцией, если она идёт (core/plans/sale.py) */
   price: number | string;
+  /** обычная цена */
+  list_price?: number | string;
+  /** акция на пакет: процент и сколько секунд до конца на момент ответа */
+  sale?: { percent: number; ends_at: string; seconds_left: number } | null;
   currency: string;
   badge?: string;
   sort_order?: number;

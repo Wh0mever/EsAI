@@ -1,0 +1,4629 @@
+{
+ "source": "ТЗ «300 сцен» (Fara, 08.12.2026). Сцены прода размечены по их настоящим промптам; концепции 155–300 — по таблице клиента. Сверка: vstudio2-notes/dec08/b3/check_outputs.py",
+ "existing": [
+  {
+   "slug": "hero-appears",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-epicheskiy",
+    "t-adventure"
+   ],
+   "technique": "s-intrigue-opening",
+   "description": "Герой гордо стоит на крыше на рассвете на фоне городских высоток, ветер треплет плащ и волосы.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "takes-off",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-epicheskiy",
+    "t-adventure"
+   ],
+   "technique": null,
+   "description": "Герой приседает и мощным прыжком взмывает с городской улицы в небо, внизу клубится пыль.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "flying",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-adventure"
+   ],
+   "technique": null,
+   "description": "Герой летит высоко над облаками, плащ развевается за спиной, а далеко внизу виден город.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "magic-world",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-fantasy",
+    "t-fantasy-volshebnye-miry",
+    "t-fantasy-lesa"
+   ],
+   "technique": null,
+   "description": "Герой входит в светящийся волшебный лес с огромными грибами, вокруг парят огоньки.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "space",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-space-kosmicheskie-puteshestviya"
+   ],
+   "technique": null,
+   "description": "Герой невесомо парит в открытом космосе у яркой туманности, вдали видны планеты.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "dino-meets",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-animals",
+    "t-animals-dikie-zhivotnye"
+   ],
+   "technique": null,
+   "description": "Герой знакомится с огромным добрым динозавром, который склоняет к нему голову в солнечной доисторической долине.",
+   "cast": "Герой и динозавр",
+   "note": ""
+  },
+  {
+   "slug": "funny-fall",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-1-personazh",
+    "f-sketches-nelovkie-situatsii",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "t-city",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": null,
+   "description": "Герой поскальзывается на банановой кожуре в парке, кувыркается и с улыбкой вскакивает на ноги.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "chase",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-adventure-pogoni"
+   ],
+   "technique": null,
+   "description": "Герой со всех ног мчится по яркой городской улице, прохожие сливаются в размытый фон.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "battle",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-epicheskiy",
+    "t-adventure",
+    "t-space",
+    "t-adventure-shvatki",
+    "t-space-roboty"
+   ],
+   "technique": null,
+   "description": "Герой решительно поднимает кулаки перед огромным роботом на городской площади.",
+   "cast": "Герой и робот",
+   "note": ""
+  },
+  {
+   "slug": "goes-home",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-trailers-multfilma",
+    "t-city"
+   ],
+   "technique": "s-emotional-resolution",
+   "description": "Герой идёт домой по тихой улице на закате и удаляется от камеры, отбрасывая длинную тень.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "wakes-up",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-iz-zhizni",
+    "f-trailers-multfilma",
+    "t-city",
+    "t-city-utro-doma"
+   ],
+   "technique": null,
+   "description": "Герой просыпается в уютной солнечной спальне, сладко потягивается и зевает.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "door-opens",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-fantasy",
+    "t-adventure",
+    "t-fantasy-portaly",
+    "t-adventure-otkrytiya"
+   ],
+   "technique": "s-intrigue-opening",
+   "description": "Герой открывает высокую светящуюся дверь, из неё льётся яркий свет, и он шагает вперёд.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-walk",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-iz-zhizni",
+    "f-trailers-multfilma",
+    "t-city",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой бодро шагает по солнечной утренней улице мимо витрин и деревьев.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "jungle",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-travel",
+    "t-adventure-ekspeditsii",
+    "t-travel-ekzoticheskie-strany"
+   ],
+   "technique": null,
+   "description": "Герой раздвигает огромные листья и пробирается сквозь солнечные джунгли с лианами и попугаями.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "pirate-ship",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-travel",
+    "t-travel-more"
+   ],
+   "technique": null,
+   "description": "Герой стоит на палубе качающегося на волнах пиратского корабля, над ним надуваются паруса.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "desert",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-travel",
+    "t-adventure",
+    "t-travel-pustynya",
+    "t-adventure-ekspeditsii"
+   ],
+   "technique": null,
+   "description": "Герой идёт по золотым барханам на закате, ветер поднимает песок, вокруг открывается бескрайняя пустыня.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "underwater",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-travel",
+    "t-adventure",
+    "t-animals",
+    "t-travel-more",
+    "t-animals-dikie-zhivotnye"
+   ],
+   "technique": null,
+   "description": "Герой плывёт под водой среди ярких кораллов и тропических рыб, вверх поднимаются пузырьки.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mountain-top",
+   "tags": [
+    "f-trailers",
+    "f-stories",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "f-stories-motivatsionnye",
+    "t-adventure",
+    "t-travel",
+    "t-motivation",
+    "t-adventure-ekspeditsii",
+    "t-travel-gory",
+    "t-motivation-preodolenie-trudnostey"
+   ],
+   "technique": "s-climax",
+   "description": "Герой добирается до заснеженной вершины с флагом и победно вскидывает руки над облаками.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "spell-cast",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "t-fantasy",
+    "t-fantasy-zaklinaniya"
+   ],
+   "technique": null,
+   "description": "Герой творит заклинание: между ладонями закручивается светящаяся магия и вспыхивает вокруг.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "floating-island",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-epicheskiy",
+    "t-fantasy",
+    "t-fantasy-volshebnye-miry"
+   ],
+   "technique": null,
+   "description": "Герой стоит на парящем в небе острове, с его краёв льются водопады, вокруг плывут облака.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "potion",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "t-fantasy",
+    "t-fantasy-magicheskie-predmety"
+   ],
+   "technique": null,
+   "description": "Герой помешивает в большом котле бурлящее светящееся зелье, вверх летят искры.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "moon-walk",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-space-kosmicheskie-puteshestviya",
+    "t-space-planety"
+   ],
+   "technique": null,
+   "description": "Герой медленно прыгает по лунной поверхности, поднимая пыль, а над горизонтом встаёт Земля.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "spaceship",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-space-kosmicheskie-puteshestviya"
+   ],
+   "technique": null,
+   "description": "Герой сидит за штурвалом звездолёта, мигают огни панели, а за окном всё быстрее мчатся звёзды.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "alien-meet",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-space-inoplanetyane",
+    "t-space-planety"
+   ],
+   "technique": null,
+   "description": "Герой знакомится с маленьким светящимся инопланетянином, который машет ему на фиолетовой планете под двумя лунами.",
+   "cast": "Герой и инопланетянин",
+   "note": ""
+  },
+  {
+   "slug": "dance",
+   "tags": [
+    "f-music",
+    "f-music-tanets",
+    "t-holidays"
+   ],
+   "technique": null,
+   "description": "Герой зажигательно танцует на яркой сцене, а диско-огни мигают в такт музыке.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "cake-face",
+   "tags": [
+    "f-sketches",
+    "f-memes",
+    "f-sketches-1-personazh",
+    "f-sketches-nelovkie-situatsii",
+    "f-memes-reaktsiya",
+    "t-friends",
+    "t-friends-rozygryshi"
+   ],
+   "technique": "s-comic-resolution",
+   "description": "На кухне в лицо герою прилетает кремовый торт, а он моргает и медленно расплывается в улыбке.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sleepy",
+   "tags": [
+    "f-sketches",
+    "f-memes",
+    "f-sketches-1-personazh",
+    "f-sketches-bytovye",
+    "f-memes-povsednevnaya-zhizn",
+    "t-city",
+    "t-city-vecher-doma"
+   ],
+   "technique": null,
+   "description": "Герой широко зевает, покачивается и плюхается спиной в гору мягких подушек, взметая перья.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "football",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "t-sport",
+    "t-sport-futbol",
+    "t-sport-sorevnovaniya"
+   ],
+   "technique": "s-climax",
+   "description": "Герой бьёт по мячу на ярком стадионе, и мяч летит в ворота под шум трибун.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "skate",
+   "tags": [
+    "f-trailers",
+    "f-trailers-multfilma",
+    "t-sport",
+    "t-sport-skeytbording"
+   ],
+   "technique": null,
+   "description": "Герой на скейте взлетает с рампы, крутит доску в воздухе, приземляется и катится дальше.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "finish-line",
+   "tags": [
+    "f-trailers",
+    "f-stories",
+    "f-trailers-multfilma",
+    "f-stories-uspeha",
+    "t-sport",
+    "t-motivation",
+    "t-sport-beg",
+    "t-sport-sorevnovaniya",
+    "t-sport-pobedy",
+    "t-motivation-istoriya-uspeha"
+   ],
+   "technique": "s-climax",
+   "description": "Герой грудью рвёт финишную ленту и победно вскидывает руки под дождём конфетти.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "group-hug",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-o-druzhbe",
+    "f-stories-trogatelnye",
+    "f-trailers-multfilma",
+    "t-friends",
+    "t-friends-detskaya-druzhba"
+   ],
+   "technique": "s-emotional-resolution",
+   "description": "Герой обнимается с весёлыми мультяшными друзьями на лугу в лучах заката, и все смеются.",
+   "cast": "Герой и друзья",
+   "note": ""
+  },
+  {
+   "slug": "stars-wish",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-trogatelnye",
+    "f-trailers-multfilma",
+    "t-motivation",
+    "t-motivation-mechta"
+   ],
+   "technique": "s-open-ending",
+   "description": "Ночью герой сидит на холме, видит падающую звезду, закрывает глаза и с улыбкой загадывает желание.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "the-end",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-trailers-multfilma"
+   ],
+   "technique": "s-emotional-resolution",
+   "description": "Герой машет зрителю на прощание на фоне мягкого светящегося заката.",
+   "cast": "Один герой",
+   "note": "Название — на согласование с клиентом (разметка 08.12.2026): В кадре нет титров, только прощальный взмах рукой; понятнее «Прощание» или «До встречи!»."
+  },
+  {
+   "slug": "city-night-walk",
+   "tags": [
+    "f-stories",
+    "f-music",
+    "f-stories-iz-zhizni",
+    "f-music-muzykalnyy-klip",
+    "t-city",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой в одиночестве идёт по мокрой ночной улице, неоновые вывески отражаются в лужах, моросит дождь.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-cafe",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-kafe"
+   ],
+   "technique": null,
+   "description": "Герой сидит один за столиком у окна кафе с чашкой кофе и смотрит на дождливую улицу.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-metro",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-transport",
+    "t-city-doroga-na-rabotu"
+   ],
+   "technique": null,
+   "description": "Герой едет в покачивающемся вагоне метро среди уставших пассажиров, в тёмном стекле видно его отражение.",
+   "cast": "Герой среди пассажиров",
+   "note": ""
+  },
+  {
+   "slug": "city-rooftop",
+   "tags": [
+    "f-trailers",
+    "f-stories",
+    "f-trailers-filma",
+    "f-stories-iz-zhizni",
+    "t-city"
+   ],
+   "technique": null,
+   "description": "Вечером герой стоит на краю крыши и смотрит на сияющий огнями город, ветер треплет одежду.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "office-pitch",
+   "tags": [
+    "f-ads",
+    "f-trailers",
+    "f-ads-biznes",
+    "f-trailers-biznesa",
+    "t-work",
+    "t-work-ofis",
+    "t-work-startapy"
+   ],
+   "technique": null,
+   "description": "Герой выступает перед командой в стеклянной переговорной и показывает на графики на экране.",
+   "cast": "Герой и коллеги",
+   "note": "Название — на согласование с клиентом (разметка 08.12.2026): Питч — жаргонное слово, а в кадре выступление перед коллегами; понятнее «Презентация»."
+  },
+  {
+   "slug": "office-late",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "f-stories-motivatsionnye",
+    "t-work",
+    "t-work-ofis"
+   ],
+   "technique": null,
+   "description": "Поздней ночью герой один работает за ноутбуком в тёмном офисе и устало трёт глаза.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "office-handshake",
+   "tags": [
+    "f-ads",
+    "f-stories",
+    "f-ads-biznes",
+    "f-stories-uspeha",
+    "t-work",
+    "t-work-peregovory"
+   ],
+   "technique": null,
+   "description": "Герой пожимает руку деловому партнёру над столом с подписанными документами.",
+   "cast": "Герой и деловой партнёр",
+   "note": ""
+  },
+  {
+   "slug": "office-quit",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-work",
+    "t-motivation",
+    "t-work-karera",
+    "t-motivation-novyy-etap"
+   ],
+   "technique": null,
+   "description": "Герой с коробкой личных вещей уходит через опенспейс, а коллеги провожают его взглядами.",
+   "cast": "Герой и коллеги",
+   "note": ""
+  },
+  {
+   "slug": "rel-first-date",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-love-svidanie"
+   ],
+   "technique": null,
+   "description": "Герой на первом свидании за столиком при свечах: оба немного волнуются, улыбаются и тихо смеются.",
+   "cast": "Герой и спутник",
+   "note": ""
+  },
+  {
+   "slug": "rel-argument",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-stories-lyubovnye",
+    "f-series-drama",
+    "t-love",
+    "t-love-ssora"
+   ],
+   "technique": null,
+   "description": "После ссоры герой стоит отвернувшись в полутёмной комнате, тяжело вздыхает и поворачивает голову.",
+   "cast": "Герой и партнёр на фоне",
+   "note": ""
+  },
+  {
+   "slug": "rel-reunion",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-travel",
+    "t-love-rasstoyanie",
+    "t-travel-aeroporty"
+   ],
+   "technique": "s-emotional-resolution",
+   "description": "Герой бросает чемодан и крепко обнимает близкого человека в зале прилёта аэропорта.",
+   "cast": "Герой и близкий человек",
+   "note": ""
+  },
+  {
+   "slug": "rel-goodbye",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-travel",
+    "t-love-rasstoyanie",
+    "t-love-rasstavanie",
+    "t-travel-vokzaly",
+    "t-travel-poezda"
+   ],
+   "technique": "s-open-ending",
+   "description": "Герой один стоит на пустом перроне, машет вслед уходящему поезду и медленно опускает руку.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fam-dinner",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "t-family",
+    "t-family-semeynye-istorii"
+   ],
+   "technique": null,
+   "description": "Герой сидит за большим семейным столом, смеётся с родными и передаёт блюдо.",
+   "cast": "Герой и родные",
+   "note": ""
+  },
+  {
+   "slug": "fam-morning",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-family",
+    "t-city-utro-doma"
+   ],
+   "technique": null,
+   "description": "Солнечным утром герой готовит завтрак на домашней кухне, на плите шкворчит сковорода и варится кофе.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fam-park",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-city",
+    "t-family-roditeli-i-deti",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой неспешно идёт по осеннему парку, держа за руку маленького ребёнка, вокруг падают золотые листья.",
+   "cast": "Герой и ребёнок",
+   "note": ""
+  },
+  {
+   "slug": "fam-old-photos",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-family-semeynye-istorii"
+   ],
+   "technique": null,
+   "description": "Герой сидит на диване, листает старый семейный альбом и чуть заметно улыбается.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-airport",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-travel-aeroporty"
+   ],
+   "technique": null,
+   "description": "Герой с чемоданом стоит в оживлённом аэропорту и смотрит на табло вылетов, мимо спешат пассажиры.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-road",
+   "tags": [
+    "f-trailers",
+    "f-music",
+    "f-trailers-filma",
+    "f-music-muzykalnyy-klip",
+    "t-travel"
+   ],
+   "technique": null,
+   "description": "Герой едет на машине по пустой трассе на закате, за окном проносятся пейзажи под оранжевым небом.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-mountains",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "t-travel",
+    "t-travel-gory"
+   ],
+   "technique": null,
+   "description": "Герой с рюкзаком стоит на горном хребте и смотрит на бескрайние вершины, внизу плывут облака.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-market",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-city",
+    "t-travel-ekzoticheskie-strany",
+    "t-city-magaziny"
+   ],
+   "technique": null,
+   "description": "Герой идёт по шумному восточному базару вдоль прилавков со специями и тканями.",
+   "cast": "Герой среди торговцев",
+   "note": ""
+  },
+  {
+   "slug": "det-board",
+   "tags": [
+    "f-series",
+    "f-trailers",
+    "f-series-detektiv",
+    "f-trailers-filma",
+    "t-detective",
+    "t-detective-rassledovanie",
+    "t-detective-uliki"
+   ],
+   "technique": null,
+   "description": "Герой изучает доску с фотографиями и красными нитями и прикалывает ещё один снимок.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "det-rain-street",
+   "tags": [
+    "f-series",
+    "f-trailers",
+    "f-series-detektiv",
+    "f-trailers-filma",
+    "t-detective",
+    "t-detective-rassledovanie"
+   ],
+   "technique": null,
+   "description": "Герой с поднятым воротником стоит под фонарём в дождь и следит за освещённой дверью через улицу.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "det-interrogation",
+   "tags": [
+    "f-series",
+    "f-trailers",
+    "f-series-detektiv",
+    "f-trailers-filma",
+    "t-detective",
+    "t-detective-dopros"
+   ],
+   "technique": null,
+   "description": "Герой сидит за пустым столом в комнате для допросов и подаётся вперёд, в круг света от лампы.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "det-clue",
+   "tags": [
+    "f-series",
+    "f-trailers",
+    "f-series-detektiv",
+    "f-trailers-filma",
+    "t-detective",
+    "t-detective-uliki",
+    "t-detective-rassledovanie"
+   ],
+   "technique": null,
+   "description": "Герой в перчатках рассматривает маленькую находку в луче фонарика в тёмной комнате.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "dra-rain-window",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-stories-iz-zhizni",
+    "f-series-drama",
+    "t-city"
+   ],
+   "technique": null,
+   "description": "Герой стоит у окна в полутёмной комнате и смотрит, как по стеклу стекают капли дождя.",
+   "cast": "Один герой",
+   "note": "Название — на согласование с клиентом (разметка 08.12.2026): Герой в комнате, а не под дождём; точнее «Дождь за окном» или «У окна в дождь»."
+  },
+  {
+   "slug": "dra-empty-room",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-stories-iz-zhizni",
+    "f-series-drama",
+    "t-motivation",
+    "t-city",
+    "t-motivation-novyy-etap"
+   ],
+   "technique": null,
+   "description": "Герой сидит на полу почти пустой квартиры среди коробок для переезда, вокруг голые стены.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "dra-confession",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-stories-lyubovnye",
+    "f-stories-o-sebe",
+    "f-series-drama",
+    "t-love",
+    "t-motivation",
+    "t-motivation-moya-istoriya"
+   ],
+   "technique": null,
+   "description": "Герой крупным планом тихо и искренне говорит с кем-то за кадром, сглатывает и продолжает.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "dra-hospital",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-stories-iz-zhizni",
+    "f-series-drama",
+    "t-family",
+    "t-motivation",
+    "t-motivation-preodolenie-trudnostey"
+   ],
+   "technique": null,
+   "description": "Ночью герой один ждёт на скамейке в длинном больничном коридоре, где-то вдали открывается дверь.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "cri-alley",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-detektiv",
+    "f-series-mistika",
+    "t-detective",
+    "t-mystic"
+   ],
+   "technique": "s-intrigue-opening",
+   "description": "Герой идёт по тёмному туманному переулку, мигает фонарь, а впереди мелькает чья-то тень.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "cri-briefcase",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-detektiv",
+    "t-detective"
+   ],
+   "technique": null,
+   "description": "Герой передаёт металлический чемодан незнакомцу на пустой подземной парковке, оба оглядываются.",
+   "cast": "Герой и незнакомец",
+   "note": ""
+  },
+  {
+   "slug": "cri-police-lights",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-detektiv",
+    "t-detective"
+   ],
+   "technique": null,
+   "description": "Ночью герой неподвижно стоит в мигающем красно-синем свете полицейских машин и медленно поднимает голову.",
+   "cast": "Герой и полицейские",
+   "note": ""
+  },
+  {
+   "slug": "cri-escape",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-detektiv",
+    "t-adventure",
+    "t-detective",
+    "t-adventure-pobegi",
+    "t-adventure-pogoni",
+    "t-detective-presledovanie"
+   ],
+   "technique": null,
+   "description": "Ночью герой быстро взбирается по ржавой пожарной лестнице и оглядывается через плечо.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "thr-car-chase",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-adventure",
+    "t-adventure-pogoni"
+   ],
+   "technique": null,
+   "description": "Герой на предельной скорости мчит на машине по ночному городу, машину заносит, по лицу мелькают огни.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "thr-rooftop-run",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-adventure"
+   ],
+   "technique": null,
+   "description": "Герой несётся по крышам в сумерках и в длинном прыжке перелетает пролёт между домами.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "thr-standoff",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-adventure",
+    "t-adventure-geroy-i-zlodey",
+    "t-adventure-shvatki"
+   ],
+   "technique": "s-climax",
+   "description": "Герой замер напротив противника на пустом складе, сквозь высокие окна падают лучи света.",
+   "cast": "Герой и противник",
+   "note": ""
+  },
+  {
+   "slug": "thr-explosion",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "t-adventure"
+   ],
+   "technique": null,
+   "description": "Герой спокойно идёт на камеру прочь от горящих обломков, не оглядываясь на огонь.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fan-throne",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "f-series-fentezi",
+    "t-fantasy",
+    "t-fantasy-korolevstva"
+   ],
+   "technique": null,
+   "description": "Герой входит в огромный древний тронный зал с каменными колоннами и знамёнами.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fan-sword",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "f-series-fentezi",
+    "t-fantasy",
+    "t-adventure",
+    "t-adventure-shvatki"
+   ],
+   "technique": null,
+   "description": "Герой обнажает меч в густом утреннем тумане посреди поля, клинок вспыхивает бликом.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fan-ancient-forest",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "f-series-fentezi",
+    "t-fantasy",
+    "t-fantasy-lesa"
+   ],
+   "technique": null,
+   "description": "Герой идёт по узкой тропе между исполинскими замшелыми деревьями, сверху льётся зелёный свет.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fan-portal",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "f-series-fentezi",
+    "t-fantasy",
+    "t-fantasy-portaly"
+   ],
+   "technique": null,
+   "description": "Герой стоит в каменном зале перед парящим кругом светящихся рун и шагает к нему.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sci-neon-city",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "f-series-fantastika",
+    "t-space",
+    "t-space-buduschee"
+   ],
+   "technique": null,
+   "description": "Герой стоит на галерее высоко над неоновым мегаполисом будущего, мимо проносятся летающие машины.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sci-lab",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-fantastika",
+    "t-space",
+    "t-space-buduschee"
+   ],
+   "technique": null,
+   "description": "Герой в высокотехнологичной лаборатории вращает рукой светящуюся голограмму.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sci-station",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-fantastika",
+    "t-space",
+    "t-space-stantsii",
+    "t-space-kosmicheskie-puteshestviya"
+   ],
+   "technique": null,
+   "description": "Герой парит у иллюминатора орбитальной станции и смотрит на медленно вращающуюся Землю.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sci-android",
+   "tags": [
+    "f-trailers",
+    "f-series",
+    "f-trailers-filma",
+    "f-series-fantastika",
+    "t-space",
+    "t-space-androidy"
+   ],
+   "technique": null,
+   "description": "Герой стоит лицом к лицу с андроидом в полутёмном коридоре, андроид склоняет голову, его глаза мягко светятся.",
+   "cast": "Герой и андроид",
+   "note": ""
+  },
+  {
+   "slug": "hol-birthday",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays",
+    "t-friends",
+    "t-holidays-den-rozhdeniya"
+   ],
+   "technique": null,
+   "description": "Герой задувает свечи на праздничном торте, друзья за столом хлопают, вокруг гирлянды и тёплые огни.",
+   "cast": "Герой и друзья",
+   "note": ""
+  },
+  {
+   "slug": "hol-gift",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays",
+    "t-holidays-syurpriz"
+   ],
+   "technique": null,
+   "description": "Герой разворачивает большую подарочную коробку с атласной лентой, крышка поднимается, изнутри льётся тёплый свет.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "hol-toast",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays"
+   ],
+   "technique": null,
+   "description": "Герой встаёт за праздничным столом и поднимает бокал шампанского, гости поднимают бокалы в ответ.",
+   "cast": "Герой и гости",
+   "note": ""
+  },
+  {
+   "slug": "hol-newyear",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays",
+    "t-holidays-novyy-god"
+   ],
+   "technique": null,
+   "description": "Герой с бокалом шампанского стоит у наряженной ёлки в новогоднюю полночь, сверху падает конфетти.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "hol-wedding",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-holidays",
+    "t-love",
+    "t-holidays-svadba",
+    "t-love-svadba"
+   ],
+   "technique": null,
+   "description": "Герой стоит под цветочной свадебной аркой в мягком золотом свете, вокруг кружатся лепестки, позади гости.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "hol-graduation",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "f-stories-uspeha",
+    "t-holidays",
+    "t-motivation",
+    "t-holidays-vypusknoy",
+    "t-motivation-novyy-etap"
+   ],
+   "technique": null,
+   "description": "Герой с дипломом в руке подбрасывает выпускную шапочку, однокурсники ликуют у здания университета.",
+   "cast": "Герой и однокурсники",
+   "note": ""
+  },
+  {
+   "slug": "mys-dark-house",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-tainstvennye-doma"
+   ],
+   "technique": null,
+   "description": "Герой со свечой идёт по тёмному коридору старого дома, пламя дрожит, по стенам ползут тени.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mys-night-forest",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-nochnye-lesa"
+   ],
+   "technique": null,
+   "description": "Герой с фонарём пробирается через ночной лес, луч света скользит между голых стволов и выхватывает туман.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mys-abandoned",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-zabroshennye-zdaniya"
+   ],
+   "technique": null,
+   "description": "Герой медленно входит в разрушенный заброшенный зал, в лучах серого света кружится пыль.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mys-door",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-tainstvennye-doma"
+   ],
+   "technique": "s-intrigue-opening",
+   "description": "Герой нерешительно тянется к старой скрипучей двери, она приоткрывается, и полоса света падает ему на лицо.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mys-escape",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-adventure",
+    "t-adventure-pobegi"
+   ],
+   "technique": null,
+   "description": "Герой в панике бежит по тёмному коридору с мигающими лампами прочь от светлого дверного проёма.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "day-morning-coffee",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-utro-doma"
+   ],
+   "technique": null,
+   "description": "Герой наливает кофе у залитого солнцем кухонного окна и делает глоток, над чашкой вьётся пар.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "day-breakfast",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-utro-doma"
+   ],
+   "technique": null,
+   "description": "Герой неспешно завтракает за маленьким столиком в мягком утреннем свете, рядом газета и чашка.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "day-shopping",
+   "tags": [
+    "f-stories",
+    "f-ads",
+    "f-stories-iz-zhizni",
+    "f-ads-magazin",
+    "t-city",
+    "t-city-magaziny"
+   ],
+   "technique": null,
+   "description": "Герой с корзинкой выбирает товары в супермаркете, разглядывает упаковку и кладёт её в корзину.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "day-friends",
+   "tags": [
+    "f-stories",
+    "f-stories-o-druzhbe",
+    "t-friends",
+    "t-city",
+    "t-friends-vstrecha-staryh-druzey",
+    "t-city-kafe"
+   ],
+   "technique": null,
+   "description": "Герой смеётся с друзьями за столиком в кафе, на столе чашки и тарелки, за окном тёплый дневной свет.",
+   "cast": "Герой и друзья",
+   "note": ""
+  },
+  {
+   "slug": "day-evening-home",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-vecher-doma"
+   ],
+   "technique": null,
+   "description": "Герой сидит вечером на диване под пледом с книгой при свете лампы, за окном идёт дождь.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "hol-party",
+   "tags": [
+    "f-music",
+    "f-music-tanets",
+    "t-holidays",
+    "t-friends"
+   ],
+   "technique": null,
+   "description": "Герой танцует в толпе друзей на домашней вечеринке под гирляндами, в воздухе летает конфетти.",
+   "cast": "Герой и друзья",
+   "note": ""
+  },
+  {
+   "slug": "hol-anniversary",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-holidays",
+    "t-love-godovschina",
+    "t-holidays-godovschina",
+    "t-holidays-romanticheskiy-prazdnik"
+   ],
+   "technique": null,
+   "description": "Герой и любимый человек чокаются бокалами за столиком при свечах, рядом маленький торт, оба улыбаются.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "hol-jubilee",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays",
+    "t-holidays-yubiley"
+   ],
+   "technique": null,
+   "description": "Герой стоит во главе длинного праздничного стола и с улыбкой принимает поздравления, гости аплодируют.",
+   "cast": "Герой и гости",
+   "note": ""
+  },
+  {
+   "slug": "hol-corporate",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-holidays",
+    "t-work",
+    "t-holidays-korporativ",
+    "t-work-ofis"
+   ],
+   "technique": null,
+   "description": "Герой празднует с коллегами в украшенном офисе, все поднимают бокалы, чокаются и смеются.",
+   "cast": "Герой и коллеги",
+   "note": ""
+  },
+  {
+   "slug": "love-meet",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-city",
+    "t-love-znakomstvo",
+    "t-city-kafe",
+    "t-city-znakomstva"
+   ],
+   "technique": null,
+   "description": "Герой замечает кого-то в другом конце шумного кафе, их взгляды впервые встречаются, на лице удивлённая улыбка.",
+   "cast": "Герой и незнакомый человек",
+   "note": ""
+  },
+  {
+   "slug": "love-walk",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-city",
+    "t-love-svidanie",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой гуляет за руку с любимым человеком по набережной на закате, в воде отражаются огни города.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "love-dinner",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-love-svidanie"
+   ],
+   "technique": null,
+   "description": "Герой ужинает при свечах с любимым человеком, наливает вино, и оба наклоняются ближе друг к другу.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "love-proposal",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-love-predlozhenie"
+   ],
+   "technique": null,
+   "description": "Герой стоит на одном колене в вечернем парке и открывает коробочку с кольцом перед изумлённым любимым человеком.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "love-kiss",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-stories-lyubovnye",
+    "f-trailers-lyubovnoy-istorii",
+    "t-love",
+    "t-love-pervyy-potseluy"
+   ],
+   "technique": null,
+   "description": "Герой целует любимого человека под уличным фонарём в лёгкий дождь, над ними медленно поворачивается зонт.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "love-makeup",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-primirenie"
+   ],
+   "technique": "s-emotional-resolution",
+   "description": "После ссоры герой протягивает руку любимому человеку, тот медленно берёт её, и они делают шаг навстречу.",
+   "cast": "Герой и любимый человек",
+   "note": ""
+  },
+  {
+   "slug": "fam-parents",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-family-roditeli-i-deti"
+   ],
+   "technique": null,
+   "description": "Герой читает книжку с картинками ребёнку, уложенному в кровать, и малыш постепенно засыпает.",
+   "cast": "Герой и ребёнок",
+   "note": ""
+  },
+  {
+   "slug": "fam-play",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "t-family",
+    "t-family-roditeli-i-deti"
+   ],
+   "technique": null,
+   "description": "Герой подхватывает смеющегося ребёнка и кружит его на руках в солнечной гостиной.",
+   "cast": "Герой и ребёнок",
+   "note": ""
+  },
+  {
+   "slug": "fam-holiday",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "t-family",
+    "t-holidays",
+    "t-family-prazdniki",
+    "t-family-babushki-i-dedushki",
+    "t-holidays-semeynyy-prazdnik"
+   ],
+   "technique": null,
+   "description": "Герой празднует со всей семьёй за накрытым столом: дети, бабушки и дедушки поднимают бокалы и смеются.",
+   "cast": "Герой и вся семья",
+   "note": ""
+  },
+  {
+   "slug": "fam-relatives",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family"
+   ],
+   "technique": null,
+   "description": "Герой встречает родственников на пороге и крепко обнимает их, гости с чемоданами заходят в дом.",
+   "cast": "Герой и родственники",
+   "note": ""
+  },
+  {
+   "slug": "city-restaurant",
+   "tags": [
+    "f-stories",
+    "f-ads",
+    "f-stories-iz-zhizni",
+    "f-ads-restoran",
+    "t-city",
+    "t-city-kafe"
+   ],
+   "technique": null,
+   "description": "Герой ужинает один у окна стильного ресторана и поднимает бокал, внизу сияют огни вечернего города.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-park",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой сидит на скамейке в осеннем парке, вокруг медленно падают листья.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-car",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-transport"
+   ],
+   "technique": null,
+   "description": "Герой ведёт машину по вечерним улицам, по лобовому стеклу и лицу скользят огни вывесок и светофоров.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "city-rain",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": null,
+   "description": "Герой стоит под зонтом на оживлённом перекрёстке в дождь, мимо проезжают машины и спешит толпа.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "work-negotiation",
+   "tags": [
+    "f-trailers",
+    "f-stories",
+    "f-trailers-biznesa",
+    "f-stories-uspeha",
+    "t-work",
+    "t-work-peregovory"
+   ],
+   "technique": null,
+   "description": "Герой ведёт напряжённые переговоры за широким столом и пододвигает документ собеседнику.",
+   "cast": "Герой и партнёр по переговорам",
+   "note": ""
+  },
+  {
+   "slug": "work-meeting",
+   "tags": [
+    "f-trailers",
+    "f-dialogues",
+    "f-trailers-biznesa",
+    "t-work",
+    "t-work-peregovory"
+   ],
+   "technique": null,
+   "description": "Герой обсуждает дела с партнёром за кофе в лобби отеля и увлечённо что-то объясняет жестами.",
+   "cast": "Герой и деловой партнёр",
+   "note": ""
+  },
+  {
+   "slug": "trav-plane",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-travel-samolety"
+   ],
+   "technique": null,
+   "description": "Герой смотрит в иллюминатор самолёта на облака, по лицу скользит солнечный свет.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-train",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-travel-poezda"
+   ],
+   "technique": null,
+   "description": "Герой сидит у окна поезда и смотрит на проносящиеся мимо поля, чашка на столике слегка дрожит.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-hotel",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-travel-oteli"
+   ],
+   "technique": null,
+   "description": "Герой распахивает шторы в гостиничном номере, комнату заливает утренний свет и открывается вид на город или море.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-sea",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel",
+    "t-travel-more"
+   ],
+   "technique": null,
+   "description": "Герой стоит по щиколотку в море на закате с обувью в руке, волны набегают на песок.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "trav-landmark",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-travel"
+   ],
+   "technique": null,
+   "description": "Герой стоит перед знаменитым древним памятником в золотой час, камера поднимается и показывает его целиком.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "adv-forest",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-travel",
+    "t-adventure",
+    "t-travel-les"
+   ],
+   "technique": null,
+   "description": "Герой идёт по узкой лесной тропе между высокими соснами, сквозь кроны пробиваются солнечные лучи.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "adv-cave",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-adventure-ekspeditsii",
+    "t-adventure-otkrytiya"
+   ],
+   "technique": null,
+   "description": "Герой с факелом подходит к краю подземного озера в огромной пещере, свет пляшет на воде и сталактитах.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "adv-island",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-travel",
+    "t-travel-more",
+    "t-travel-ekzoticheskie-strany"
+   ],
+   "technique": null,
+   "description": "Герой выходит из бирюзовых волн на берег необитаемого тропического острова и оглядывается по сторонам.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "adv-treasure",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "f-trailers-multfilma",
+    "t-adventure",
+    "t-adventure-sokrovischa"
+   ],
+   "technique": null,
+   "description": "Герой открывает старый деревянный сундук, и золотой свет сокровищ заливает его лицо.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "adv-rescue",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-adventure",
+    "t-adventure-spasenie"
+   ],
+   "technique": null,
+   "description": "Герой из последних сил втягивает другого человека на скалистый уступ над пропастью.",
+   "cast": "Герой и спасаемый человек",
+   "note": ""
+  },
+  {
+   "slug": "act-rescue",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "t-adventure",
+    "t-adventure-spasenie"
+   ],
+   "technique": null,
+   "description": "Герой выносит человека без сознания из задымлённого дверного проёма, вокруг кружатся искры, лицо в саже.",
+   "cast": "Герой и человек без сознания",
+   "note": ""
+  },
+  {
+   "slug": "act-victory",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "f-trailers-filma",
+    "t-adventure",
+    "t-adventure-shvatki"
+   ],
+   "technique": null,
+   "description": "Герой, тяжело дыша, стоит над поверженным противником среди разрушений, медленно оседает пыль.",
+   "cast": "Герой и поверженный противник",
+   "note": ""
+  },
+  {
+   "slug": "det-solved",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-detective",
+    "t-detective-razgadka",
+    "t-detective-rassledovanie",
+    "t-detective-uliki"
+   ],
+   "technique": null,
+   "description": "Герой протягивает последнюю красную нить на доске с уликами и отступает, перед ним раскрыто всё дело.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "det-arrest",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-detective"
+   ],
+   "technique": null,
+   "description": "Герой ночью ведёт задержанного в наручниках к полицейской машине, вокруг мигают синие огни.",
+   "cast": "Герой, задержанный и полицейские",
+   "note": ""
+  },
+  {
+   "slug": "fun-prank",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-1-personazh",
+    "f-viral-3-sekundy-do",
+    "t-friends",
+    "t-friends-rozygryshi"
+   ],
+   "technique": null,
+   "description": "Герой с ведром прячется за дверью, хитро ухмыляется, выглядывает, хихикает и снова прячется.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fun-awkward",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-nelovkie-situatsii",
+    "f-sketches-2-personazha",
+    "f-viral-kogda-ty",
+    "t-city"
+   ],
+   "technique": null,
+   "description": "Герой сталкивается с человеком в узком коридоре, оба дважды шагают в одну сторону, а потом смеются.",
+   "cast": "Герой и встречный человек",
+   "note": ""
+  },
+  {
+   "slug": "fun-reaction",
+   "tags": [
+    "f-memes",
+    "f-memes-reaktsiya",
+    "t-city"
+   ],
+   "technique": null,
+   "description": "Крупный план: герой в комичном изумлении выпучивает глаза, у него отвисает челюсть.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fun-mess",
+   "tags": [
+    "f-viral",
+    "f-sketches",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "f-sketches-bytovye",
+    "t-city"
+   ],
+   "technique": "s-comic-resolution",
+   "description": "Герой стоит весь в муке посреди разгромленной кухни с крышкой от кастрюли в руке, моргает и пожимает плечами.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sport-basket",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "t-sport",
+    "t-sport-basketbol",
+    "t-sport-sorevnovaniya"
+   ],
+   "technique": null,
+   "description": "Герой в прыжке забивает мяч сверху в кольцо на переполненной арене, сетка дёргается, трибуны взрываются.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sport-box",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "f-trailers-epicheskiy",
+    "t-sport",
+    "t-sport-boks",
+    "t-sport-sorevnovaniya"
+   ],
+   "technique": null,
+   "description": "Герой наносит мощный удар на боксёрском ринге под светом прожекторов, в воздух летят брызги пота.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sport-training",
+   "tags": [
+    "f-stories",
+    "f-stories-motivatsionnye",
+    "t-sport",
+    "t-motivation",
+    "t-sport-trenirovki",
+    "t-motivation-preodolenie-trudnostey"
+   ],
+   "technique": null,
+   "description": "Герой на рассвете тренируется один в пустом зале и упорно отжимается раз за разом.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sport-medal",
+   "tags": [
+    "f-stories",
+    "f-stories-uspeha",
+    "f-stories-motivatsionnye",
+    "t-sport",
+    "t-motivation",
+    "t-sport-nagrazhdeniya",
+    "t-sport-pobedy",
+    "t-motivation-istoriya-uspeha"
+   ],
+   "technique": null,
+   "description": "Герой на пьедестале с медалью на шее поднимает кубок над головой и ликует под дождём конфетти.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "sport-race",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "t-sport",
+    "t-sport-beg",
+    "t-sport-sorevnovaniya"
+   ],
+   "technique": null,
+   "description": "Герой мчится по беговой дорожке стадиона наравне с соперником и вырывается вперёд.",
+   "cast": "Герой и соперник",
+   "note": ""
+  },
+  {
+   "slug": "fan-dragon",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "f-trailers-multfilma",
+    "t-fantasy",
+    "t-adventure",
+    "t-fantasy-drakony"
+   ],
+   "technique": null,
+   "description": "Герой стоит в скалистом каньоне перед огромным драконом, тот опускает к нему голову, из ноздрей вьётся дым.",
+   "cast": "Герой и дракон",
+   "note": ""
+  },
+  {
+   "slug": "fan-artifact",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "f-trailers-multfilma",
+    "t-fantasy",
+    "t-adventure",
+    "t-fantasy-magicheskie-predmety",
+    "t-adventure-sokrovischa"
+   ],
+   "technique": null,
+   "description": "Герой снимает со старинного каменного постамента светящийся магический артефакт, и тот разгорается всё ярче.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "fan-battle",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "f-trailers-multfilma",
+    "t-fantasy",
+    "t-adventure",
+    "t-fantasy-dobro-i-zlo",
+    "t-adventure-shvatki",
+    "t-adventure-geroy-i-zlodey"
+   ],
+   "technique": null,
+   "description": "Герой скрещивает светящийся клинок с тёмной теневой фигурой среди руин, во все стороны летят искры.",
+   "cast": "Герой и тёмная фигура",
+   "note": ""
+  },
+  {
+   "slug": "space-planet",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-space-planety",
+    "t-space-kosmicheskie-puteshestviya"
+   ],
+   "technique": null,
+   "description": "Герой в скафандре ступает на красный песок чужой планеты, в небе висят две луны.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "space-flight",
+   "tags": [
+    "f-trailers",
+    "f-trailers-priklyucheniya",
+    "t-space",
+    "t-adventure",
+    "t-space-kosmicheskie-puteshestviya"
+   ],
+   "technique": null,
+   "description": "Герой ведёт небольшой корабль между кувыркающимися астероидами, в кабине мигают тревожные огни.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "space-battle",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "t-space",
+    "t-adventure",
+    "t-space-bitvy"
+   ],
+   "technique": null,
+   "description": "Герой на своём корабле уворачивается от лазерных залпов между двумя флотами, позади вспыхивают взрывы.",
+   "cast": "Корабль героя и два флота",
+   "note": ""
+  },
+  {
+   "slug": "tech-ai",
+   "tags": [
+    "f-dialogues",
+    "f-trailers",
+    "f-dialogues-chelovek-i-ii",
+    "f-trailers-filma",
+    "t-space",
+    "t-space-ii",
+    "t-space-buduschee"
+   ],
+   "technique": null,
+   "description": "Герой разговаривает с огромным светящимся интерфейсом ИИ в тёмном зале управления, световая волна пульсирует в ответ.",
+   "cast": "Герой и ИИ",
+   "note": ""
+  },
+  {
+   "slug": "tech-cyber",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-space",
+    "t-space-buduschee"
+   ],
+   "technique": null,
+   "description": "Герой парит в цифровом киберпространстве среди светящихся потоков данных и тянется рукой к одному из них.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "tech-gadget",
+   "tags": [
+    "f-ads",
+    "f-ads-tovar",
+    "t-space",
+    "t-space-buduschee"
+   ],
+   "technique": null,
+   "description": "Герой разворачивает прозрачный гибкий экран, тот загорается, и по нему бегут живые данные.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "mys-ghost",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-prizraki"
+   ],
+   "technique": null,
+   "description": "Герой оборачивается и видит в конце тёмной комнаты бледную полупрозрачную фигуру, которая приближается к нему.",
+   "cast": "Герой и призрак",
+   "note": ""
+  },
+  {
+   "slug": "mys-mirror",
+   "tags": [
+    "f-trailers",
+    "f-trailers-filma",
+    "t-mystic",
+    "t-mystic-otrazheniya",
+    "t-mystic-paranormalnye-yavleniya"
+   ],
+   "technique": null,
+   "description": "Герой смотрит в старое треснувшее зеркало, а отражение поворачивает голову с опозданием.",
+   "cast": "Герой и его отражение",
+   "note": ""
+  },
+  {
+   "slug": "day-commute",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-doroga-na-rabotu"
+   ],
+   "technique": null,
+   "description": "Утром герой с кофе в руке идёт в потоке людей к деловому кварталу, смотрит на часы и шагает дальше.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "day-walk",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "f-stories-o-zhivotnyh",
+    "t-animals",
+    "t-city",
+    "t-animals-sobaki",
+    "t-animals-chelovek-i-pitomets",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "description": "Герой вечером гуляет с собакой по тихой улице, пёс бежит впереди и тянет поводок.",
+   "cast": "Герой и собака",
+   "note": ""
+  },
+  {
+   "slug": "arc-twist",
+   "tags": [
+    "f-trailers",
+    "f-viral",
+    "f-trailers-filma",
+    "f-viral-nikto-ne-ozhidal",
+    "t-adventure"
+   ],
+   "technique": "s-twist",
+   "description": "Герой резко оборачивается на грохот за спиной, оттуда вырываются пыль и вспышка света, на лице шок.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "arc-turn",
+   "tags": [
+    "f-stories",
+    "f-viral",
+    "f-viral-povorot",
+    "f-viral-raskrytie-sekreta"
+   ],
+   "technique": "s-twist",
+   "description": "Герой читает письмо, и выражение его лица медленно сменяется недоверием.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "arc-climax",
+   "tags": [
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "f-trailers-filma",
+    "t-adventure"
+   ],
+   "technique": "s-climax",
+   "description": "Герой стоит на краю крыши под проливным дождём, над городом сверкают молнии, и он медленно поднимает голову.",
+   "cast": "Один герой",
+   "note": ""
+  },
+  {
+   "slug": "scene-ef1b1bac",
+   "tags": [
+    "f-music",
+    "f-music-tanets"
+   ],
+   "technique": null,
+   "description": "Герой встаёт в эффектную позу в светлой танцевальной студии и плавно исполняет выразительное танцевальное движение.",
+   "cast": "Один герой",
+   "note": "Название — на согласование с клиентом (разметка 08.12.2026): Слово «могну» похоже на опечатку или сленг и не говорит, что в кадре: герой танцует в светлой студии. Предлагаю «Танец в студии». Подзаголовок и раздел у сцены пустые."
+  }
+ ],
+ "concepts": [
+  {
+   "n": 155,
+   "slug": "soobschenie-ne-tomu",
+   "title": "Сообщение не тому",
+   "description": "Герой отправляет признание не тому адресату; получатель отвечает неожиданно тепло.",
+   "cast": "Два человека",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "t-love"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №155 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Любовь и отношения», подтема «Недоразумения», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 156,
+   "slug": "znakomstvo-pod-dozhdem",
+   "title": "Знакомство под дождём",
+   "description": "Незнакомец делится зонтом, и случайная встреча превращается в начало отношений.",
+   "cast": "Два незнакомца",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-city",
+    "t-love-znakomstvo",
+    "t-city-znakomstva"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №156 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Знакомство», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 157,
+   "slug": "svidanie-vslepuyu",
+   "title": "Свидание вслепую",
+   "description": "Герои приходят на свидание с разными ожиданиями, но находят общий язык.",
+   "cast": "Пара",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "t-love",
+    "t-love-svidanie",
+    "t-love-znakomstvo"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №157 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Любовь и отношения», подтема «Свидания», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 158,
+   "slug": "dva-bileta",
+   "title": "Два билета",
+   "description": "Герой покупает два билета на событие и решается пригласить человека, который ему дорог.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-love-svidanie"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №158 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Приглашение», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 159,
+   "slug": "pismo-cherez-gody",
+   "title": "Письмо через годы",
+   "description": "Старое письмо возвращает героев к истории, которую они не смогли забыть.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-lyubov-skvoz-gody"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №159 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Драма», тема «Любовь и отношения», подтема «Любовь сквозь годы», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 160,
+   "slug": "vstrecha-spustya-desyat-let",
+   "title": "Встреча спустя десять лет",
+   "description": "Бывшие возлюбленные случайно встречаются и понимают, как изменились их чувства.",
+   "cast": "Бывшие возлюбленные",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-love-lyubov-skvoz-gody"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №160 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Повторная встреча», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 161,
+   "slug": "lyubov-na-rasstoyanii",
+   "title": "Любовь на расстоянии",
+   "description": "Два человека поддерживают близость звонками, видеосвязью и маленькими знаками внимания.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-rasstoyanie"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №161 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Любовь и отношения», подтема «Расстояние», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 162,
+   "slug": "posledniy-poezd",
+   "title": "Последний поезд",
+   "description": "Герой успевает на вокзал, чтобы сказать важные слова перед отъездом.",
+   "cast": "Два человека",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-travel",
+    "t-travel-vokzaly",
+    "t-travel-poezda"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №162 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая драма», тема «Любовь и отношения», подтема «Признание», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 163,
+   "slug": "syurpriz-na-godovschinu",
+   "title": "Сюрприз на годовщину",
+   "description": "Один партнёр готовит сюрприз, а второй случайно начинает подозревать неладное.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-holidays",
+    "t-love-godovschina",
+    "t-holidays-godovschina",
+    "t-holidays-syurpriz"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №163 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Годовщина», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 164,
+   "slug": "neozhidannoe-priznanie",
+   "title": "Неожиданное признание",
+   "description": "Друг признаётся в чувствах в самый неожиданный момент.",
+   "cast": "Друзья",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-s-neozhidannym-finalom",
+    "t-love"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №164 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Любовь и отношения», подтема «Признание», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 165,
+   "slug": "revnost-iz-za-layka",
+   "title": "Ревность из-за лайка",
+   "description": "Безобидный лайк в соцсети запускает смешную цепочку подозрений.",
+   "cast": "Пара",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "t-love",
+    "t-love-revnost"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №165 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Любовь и отношения», подтема «Ревность», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 166,
+   "slug": "kto-zabyl-godovschinu",
+   "title": "Кто забыл годовщину?",
+   "description": "Один партнёр пытается скрыть, что забыл важную дату, и придумывает нелепые оправдания.",
+   "cast": "Пара",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "t-love",
+    "t-holidays",
+    "t-love-godovschina",
+    "t-holidays-godovschina"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №166 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Любовь и отношения», подтема «Годовщина», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 167,
+   "slug": "primirenie-bez-slov",
+   "title": "Примирение без слов",
+   "description": "После ссоры герои мирятся небольшим заботливым поступком вместо длинных объяснений.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-primirenie",
+    "t-love-ssora"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №167 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Примирение», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 168,
+   "slug": "sekretnyy-poklonnik",
+   "title": "Секретный поклонник",
+   "description": "Героиня пытается выяснить, кто оставляет ей небольшие подарки.",
+   "cast": "Героиня и поклонник",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-detective",
+    "t-love-taynyy-poklonnik",
+    "t-detective-rassledovanie"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №168 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Детективная романтика», тема «Любовь и отношения», подтема «Тайный поклонник», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 169,
+   "slug": "pyat-sposobov-skazat-lyublyu",
+   "title": "Пять способов сказать «люблю»",
+   "description": "Чувства показаны через пять повседневных поступков, а не через слова.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №169 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Любовь и отношения», подтема «Забота», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 170,
+   "slug": "staroe-foto-v-telefone",
+   "title": "Старое фото в телефоне",
+   "description": "Случайно найденная фотография возвращает героя к важному моменту отношений.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-lyubov-skvoz-gody"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №170 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Драма», тема «Любовь и отношения», подтема «Воспоминания», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 171,
+   "slug": "sosedi-po-lestnichnoy-kletke",
+   "title": "Соседи по лестничной клетке",
+   "description": "Ежедневные случайные встречи постепенно превращаются в симпатию.",
+   "cast": "Два соседа",
+   "tags": [
+    "f-stories",
+    "f-sketches",
+    "f-stories-lyubovnye",
+    "f-sketches-2-personazha",
+    "t-love",
+    "t-city",
+    "t-love-znakomstvo",
+    "t-city-sosedi",
+    "t-city-znakomstva"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №171 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая комедия», тема «Любовь и отношения», подтема «Знакомство», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 172,
+   "slug": "predlozhenie-ne-po-planu",
+   "title": "Предложение не по плану",
+   "description": "Романтическое предложение идёт совсем не по сценарию, но становится ещё более запоминающимся.",
+   "cast": "Пара",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-2-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "t-love",
+    "t-love-predlozhenie"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №172 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Любовь и отношения», подтема «Предложение», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 173,
+   "slug": "para-iz-raznyh-mirov",
+   "title": "Пара из разных миров",
+   "description": "Два человека с разными привычками учатся понимать и принимать друг друга.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №173 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Любовь и отношения», подтема «Разные характеры», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 174,
+   "slug": "lyubov-i-malenkiy-kotenok",
+   "title": "Любовь и маленький котёнок",
+   "description": "Питомец неожиданно помогает двум героям сблизиться.",
+   "cast": "Пара и котёнок",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-o-zhivotnyh",
+    "t-love",
+    "t-animals",
+    "t-animals-koshki",
+    "t-animals-trogatelnye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №174 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Любовь и отношения», подтема «Питомцы и отношения», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 175,
+   "slug": "svidanie-v-virtualnom-mire",
+   "title": "Свидание в виртуальном мире",
+   "description": "Двое знакомятся в виртуальном мире и решаются встретиться в реальности.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-space",
+    "t-love-znakomstvo",
+    "t-love-svidanie"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №175 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастическая романтика», тема «Любовь и технологии», подтема «Виртуальные отношения», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 176,
+   "slug": "nelovkiy-pervyy-potseluy",
+   "title": "Неловкий первый поцелуй",
+   "description": "Герои волнуются перед первым поцелуем, и момент получается трогательным и смешным.",
+   "cast": "Пара",
+   "tags": [
+    "f-sketches",
+    "f-stories",
+    "f-sketches-2-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "f-stories-lyubovnye",
+    "t-love",
+    "t-love-pervyy-potseluy"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №176 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая комедия», тема «Любовь и отношения», подтема «Первый поцелуй», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 177,
+   "slug": "lyubov-posle-ssory",
+   "title": "Любовь после ссоры",
+   "description": "После серьёзного недоразумения один герой делает первый шаг к примирению.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-love",
+    "t-love-primirenie",
+    "t-love-ssora"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №177 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Драма», тема «Любовь и отношения», подтема «Примирение», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 178,
+   "slug": "odin-tanets-na-vsyu-zhizn",
+   "title": "Один танец на всю жизнь",
+   "description": "Танец на празднике становится моментом, который герои вспоминают спустя годы.",
+   "cast": "Пара",
+   "tags": [
+    "f-stories",
+    "f-music",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "f-music-tanets",
+    "f-music-romanticheskoe-video-pod-muzyku",
+    "t-love",
+    "t-holidays",
+    "t-love-svadba",
+    "t-love-lyubov-skvoz-gody",
+    "t-holidays-svadba"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №178 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Романтическая история», тема «Любовь и отношения», подтема «Свадьба и воспоминания», группа «Любовные истории». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 179,
+   "slug": "papa-uchitsya-zapletat-kosichki",
+   "title": "Папа учится заплетать косички",
+   "description": "Отец торопится собрать дочь и осваивает непривычную задачу.",
+   "cast": "Отец и дочь",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-roditeli-i-deti",
+    "t-family",
+    "t-family-roditeli-i-deti",
+    "t-family-papa-i-rebenok"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №179 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья», подтема «Родители и дети», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 180,
+   "slug": "mama-znaet-vse",
+   "title": "Мама знает всё",
+   "description": "Ребёнок пытается скрыть шалость, но мама уже обо всём догадалась.",
+   "cast": "Мама и ребёнок",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-roditeli-i-deti",
+    "t-family",
+    "t-family-roditeli-i-deti",
+    "t-family-mama-i-rebenok"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №180 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Семья», подтема «Родители и дети», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 181,
+   "slug": "pervyy-den-v-shkole",
+   "title": "Первый день в школе",
+   "description": "Волнение ребёнка и родителей перед первым школьным днём.",
+   "cast": "Ребёнок и родители",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-family-roditeli-i-deti"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №181 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Семья», подтема «Школа», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 182,
+   "slug": "semeynoe-foto",
+   "title": "Семейное фото",
+   "description": "Каждый член семьи хочет позировать по-своему, и съёмка превращается в хаос.",
+   "cast": "Семья",
+   "tags": [
+    "f-sketches",
+    "f-sketches-3-personazha",
+    "f-sketches-bytovye",
+    "t-family",
+    "t-family-traditsii",
+    "t-family-yumor-v-seme"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №182 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья», подтема «Семейные традиции», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 183,
+   "slug": "babushkin-sekretnyy-retsept",
+   "title": "Бабушкин секретный рецепт",
+   "description": "Семейный рецепт становится поводом вспомнить близких и семейные традиции.",
+   "cast": "Бабушка и внук",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-family-babushki-i-dedushki",
+    "t-family-traditsii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №183 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Семья», подтема «Бабушки и дедушки», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 184,
+   "slug": "dedushka-i-smartfon",
+   "title": "Дедушка и смартфон",
+   "description": "Дедушка осваивает смартфон и случайно становится звездой семейного чата.",
+   "cast": "Дедушка и внук",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-bytovye",
+    "t-family",
+    "t-city",
+    "t-family-babushki-i-dedushki",
+    "t-family-yumor-v-seme"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №184 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья и технологии», подтема «Бабушки и дедушки», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 185,
+   "slug": "rebenok-pomenyalsya-rolyami-s-papoy",
+   "title": "Ребёнок поменялся ролями с папой",
+   "description": "Ребёнок на один день становится главным в доме и устанавливает свои правила.",
+   "cast": "Отец и ребёнок",
+   "tags": [
+    "f-what-if",
+    "f-what-if-smena-roley",
+    "t-family",
+    "t-family-roditeli-i-deti",
+    "t-family-papa-i-rebenok"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №185 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Семья», подтема «Родители и дети», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 186,
+   "slug": "semeynyy-sovet",
+   "title": "Семейный совет",
+   "description": "Выбор фильма превращается в серьёзное семейное совещание.",
+   "cast": "Семья",
+   "tags": [
+    "f-sketches",
+    "f-sketches-3-personazha",
+    "f-sketches-bytovye",
+    "t-family",
+    "t-family-yumor-v-seme"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №186 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Семья», подтема «Семейный быт», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 187,
+   "slug": "kto-sel-posledniy-kusok",
+   "title": "Кто съел последний кусок?",
+   "description": "Домашнее расследование начинается из-за пропавшего десерта.",
+   "cast": "Семья",
+   "tags": [
+    "f-sketches",
+    "f-sketches-3-personazha",
+    "f-sketches-bytovye",
+    "t-family",
+    "t-detective",
+    "t-family-yumor-v-seme",
+    "t-detective-rassledovanie"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №187 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья», подтема «Бытовой юмор», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 188,
+   "slug": "syurpriz-dlya-roditeley",
+   "title": "Сюрприз для родителей",
+   "description": "Дети готовят родителям маленький праздник и стараются сохранить секрет.",
+   "cast": "Дети и родители",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-holidays",
+    "t-family-roditeli-i-deti",
+    "t-family-prazdniki",
+    "t-holidays-syurpriz",
+    "t-holidays-semeynyy-prazdnik"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №188 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Семья», подтема «Благодарность», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 189,
+   "slug": "brat-i-sestra-komanda",
+   "title": "Брат и сестра — команда",
+   "description": "Дети объединяются, чтобы разгадать домашнюю загадку.",
+   "cast": "Брат и сестра",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "t-family",
+    "t-adventure",
+    "t-family-bratya-i-sestry"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №189 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Семья», подтема «Братья и сёстры», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 190,
+   "slug": "papa-zabiraet-iz-sadika",
+   "title": "Папа забирает из садика",
+   "description": "Отец путает расписание и попадает в забавную ситуацию.",
+   "cast": "Отец и ребёнок",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-roditeli-i-deti",
+    "t-family",
+    "t-family-roditeli-i-deti",
+    "t-family-papa-i-rebenok"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №190 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья», подтема «Родители и дети», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 191,
+   "slug": "vecher-bez-telefonov",
+   "title": "Вечер без телефонов",
+   "description": "Семья откладывает телефоны и заново открывает радость совместного времени.",
+   "cast": "Семья",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-iz-zhizni",
+    "t-family",
+    "t-city",
+    "t-family-traditsii",
+    "t-city-vecher-doma"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №191 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Семья», подтема «Семейные традиции», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 192,
+   "slug": "pereezd-v-novyy-dom",
+   "title": "Переезд в новый дом",
+   "description": "Во время распаковки вещей семья находит неожиданную памятную вещь.",
+   "cast": "Семья",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-motivation",
+    "t-family-semeynye-istorii",
+    "t-motivation-novyy-etap"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №192 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Семья», подтема «Новый этап», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 193,
+   "slug": "pismo-ot-vzroslogo-sebya",
+   "title": "Письмо от взрослого себя",
+   "description": "Герой читает письмо, которое написал себе в детстве.",
+   "cast": "Взрослый герой",
+   "tags": [
+    "f-stories",
+    "f-stories-o-sebe",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-motivation",
+    "t-motivation-detstvo",
+    "t-motivation-moya-istoriya"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №193 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Семья», подтема «Детство и воспоминания», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Название и сюжет расходятся: письмо написано в детстве, а в названии — «от взрослого себя». Варианты: «Письмо из детства», «Письмо от себя маленького» — на согласование с клиентом."
+  },
+  {
+   "n": 194,
+   "slug": "malenkiy-pomoschnik",
+   "title": "Маленький помощник",
+   "description": "Ребёнок хочет помочь по дому, но случайно добавляет взрослым хлопот.",
+   "cast": "Ребёнок и родитель",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-roditeli-i-deti",
+    "t-family",
+    "t-family-roditeli-i-deti",
+    "t-family-yumor-v-seme"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №194 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Семья», подтема «Родители и дети», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 195,
+   "slug": "kogda-skazal-uzhe-vyhozhu",
+   "title": "Когда сказал «уже выхожу»",
+   "description": "Герой ещё дома, хотя всем сообщил, что уже в пути.",
+   "cast": "Один герой",
+   "tags": [
+    "f-memes",
+    "f-viral",
+    "f-memes-ozhidanie-realnost",
+    "f-memes-povsednevnaya-zhizn",
+    "f-viral-kogda-ty",
+    "t-city"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №195 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Повседневная жизнь», подтема «Ожидание и реальность», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 196,
+   "slug": "kogda-internet-propal-na-samom-interesnom",
+   "title": "Когда интернет пропал на самом интересном",
+   "description": "Интернет отключается в самый напряжённый момент просмотра.",
+   "cast": "Один герой",
+   "tags": [
+    "f-memes",
+    "f-viral",
+    "f-memes-tehnologii",
+    "f-memes-reaktsiya",
+    "f-viral-kogda-ty",
+    "t-city"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №196 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Технологии», подтема «Неожиданная ситуация», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 197,
+   "slug": "ozhidanie-i-realnost-sportzal",
+   "title": "Ожидание и реальность: спортзал",
+   "description": "Воодушевлённый план тренировок сталкивается с реальностью первой тренировки.",
+   "cast": "Один герой",
+   "tags": [
+    "f-memes",
+    "f-memes-ozhidanie-realnost",
+    "t-sport",
+    "t-sport-trenirovki"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №197 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Спорт», подтема «Ожидание и реальность», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 198,
+   "slug": "nachalnik-pishet-est-minutka",
+   "title": "Начальник пишет «есть минутка?»",
+   "description": "Обычное сообщение вызывает у сотрудника целую бурю эмоций.",
+   "cast": "Два персонажа",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-nachalnik-i-sotrudnik",
+    "t-work",
+    "t-work-nachalnik-i-sotrudnik",
+    "t-work-ofis"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №198 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Начальник и сотрудник», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 199,
+   "slug": "klient-vsegda-prav",
+   "title": "Клиент всегда прав?",
+   "description": "Клиент и специалист по-разному понимают простую просьбу.",
+   "cast": "Два персонажа",
+   "tags": [
+    "f-dialogues",
+    "f-sketches",
+    "f-dialogues-klient-i-prodavets",
+    "f-sketches-klient-i-spetsialist",
+    "f-sketches-2-personazha",
+    "t-work",
+    "t-work-klienty"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №199 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Диалог», тема «Работа и бизнес», подтема «Клиент и специалист», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 200,
+   "slug": "pyat-minut-do-dedlayna",
+   "title": "Пять минут до дедлайна",
+   "description": "Команда внезапно вспоминает о задаче перед самым сроком.",
+   "cast": "Команда",
+   "tags": [
+    "f-sketches",
+    "f-sketches-3-personazha",
+    "t-work",
+    "t-work-ofis"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №200 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Офисная жизнь», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 201,
+   "slug": "kogda-reshil-ekonomit",
+   "title": "Когда решил экономить",
+   "description": "Попытка сэкономить приводит к ещё большим расходам.",
+   "cast": "Один герой",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-1-personazh",
+    "f-sketches-bytovye",
+    "f-viral-kogda-ty",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "t-city"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №201 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Повседневная жизнь», подтема «Деньги», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 202,
+   "slug": "umnyy-holodilnik-sporit-s-hozyainom",
+   "title": "Умный холодильник спорит с хозяином",
+   "description": "Холодильник комментирует ночные перекусы владельца.",
+   "cast": "Человек и холодильник",
+   "tags": [
+    "f-what-if",
+    "f-what-if-predmety-ozhivayut",
+    "t-city",
+    "t-city-vecher-doma"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №202 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Технологии», подтема «Ожившие предметы», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 203,
+   "slug": "kot-trebuet-zarplatu",
+   "title": "Кот требует зарплату",
+   "description": "Кот считает, что за охрану дома ему полагается зарплата.",
+   "cast": "Кот и хозяин",
+   "tags": [
+    "f-memes",
+    "f-memes-zhivotnye",
+    "t-animals",
+    "t-animals-koshki",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №203 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Животные», подтема «Юмор с питомцами», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 204,
+   "slug": "sobaka-i-kurer",
+   "title": "Собака и курьер",
+   "description": "Пёс воспринимает доставщика как давнего друга и не хочет отпускать.",
+   "cast": "Собака и курьер",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-chelovek-i-zhivotnoe",
+    "t-animals",
+    "t-animals-sobaki",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №204 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Животные», подтема «Человек и животное», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 205,
+   "slug": "kogda-pytaeshsya-vyglyadet-spokoyno",
+   "title": "Когда пытаешься выглядеть спокойно",
+   "description": "Внутренний монолог героя резко отличается от его внешнего спокойствия.",
+   "cast": "Один герой",
+   "tags": [
+    "f-pov",
+    "f-viral",
+    "f-viral-kogda-ty",
+    "t-city"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №205 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Повседневная жизнь», подтема «Внутренний монолог», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 206,
+   "slug": "drug-kotoryy-vsegda-opazdyvaet",
+   "title": "Друг, который всегда опаздывает",
+   "description": "Друзья обсуждают очередное опоздание и слышат абсурдное оправдание.",
+   "cast": "Два друга",
+   "tags": [
+    "f-dialogues",
+    "f-dialogues-dva-druga",
+    "t-friends",
+    "t-friends-smeshnye-situatsii"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №206 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Диалог», тема «Дружба», подтема «Дружеские ситуации», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 207,
+   "slug": "kogda-mama-zvonit-pyat-raz",
+   "title": "Когда мама звонит пять раз",
+   "description": "Герой игнорирует звонки, а затем узнаёт настоящую причину.",
+   "cast": "Мама и взрослый ребёнок",
+   "tags": [
+    "f-memes",
+    "f-viral",
+    "f-memes-semya",
+    "f-viral-kogda-ty",
+    "f-viral-neozhidannyy-final",
+    "t-family",
+    "t-family-mama-i-rebenok",
+    "t-family-roditeli-i-deti"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №207 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Семья», подтема «Родители и дети», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 208,
+   "slug": "pervyy-den-na-novoy-rabote",
+   "title": "Первый день на новой работе",
+   "description": "Новичок пытается запомнить всех коллег и правила офиса.",
+   "cast": "Новый сотрудник и коллеги",
+   "tags": [
+    "f-sketches",
+    "f-sketches-3-personazha",
+    "f-sketches-nelovkie-situatsii",
+    "t-work",
+    "t-work-ofis"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №208 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Офисная жизнь», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 209,
+   "slug": "idealnoe-video-s-pervogo-dublya",
+   "title": "Идеальное видео с первого дубля",
+   "description": "Каждый дубль портит неожиданная мелочь, хотя герой уверен в идеальном результате.",
+   "cast": "Один герой",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-1-personazh",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "t-city"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №209 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Технологии», подтема «Создание контента», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 210,
+   "slug": "chelovek-protiv-budilnika",
+   "title": "Человек против будильника",
+   "description": "Утренний спор героя с будильником становится эпическим противостоянием.",
+   "cast": "Человек и будильник",
+   "tags": [
+    "f-sketches",
+    "f-sketches-1-personazh",
+    "f-sketches-bytovye",
+    "t-city",
+    "t-city-utro-doma"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №210 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Повседневная жизнь», подтема «Утро», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 211,
+   "slug": "zakazal-odno-privezli-drugoe",
+   "title": "Заказал одно, привезли другое",
+   "description": "Герой открывает доставку и видит совершенно неожиданный заказ.",
+   "cast": "Покупатель и курьер",
+   "tags": [
+    "f-memes",
+    "f-memes-ozhidanie-realnost",
+    "f-memes-reaktsiya",
+    "t-city",
+    "t-city-magaziny"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №211 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Повседневная жизнь», подтема «Ожидание и реальность», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 212,
+   "slug": "tri-tipa-gostey",
+   "title": "Три типа гостей",
+   "description": "Три гостя ведут себя совершенно по-разному на одном празднике.",
+   "cast": "Три гостя и хозяин",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-3-personazha",
+    "f-viral-tipichnyy",
+    "t-family",
+    "t-holidays",
+    "t-family-prazdniki",
+    "t-holidays-semeynyy-prazdnik"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №212 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Семья», подтема «Гости и праздники», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 213,
+   "slug": "pitomets-zanyal-vsyu-krovat",
+   "title": "Питомец занял всю кровать",
+   "description": "Хозяин пытается вернуть себе место, но питомец не собирается уступать.",
+   "cast": "Питомец и хозяин",
+   "tags": [
+    "f-memes",
+    "f-memes-zhivotnye",
+    "t-animals",
+    "t-animals-yumor",
+    "t-animals-chelovek-i-pitomets"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №213 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Животные», подтема «Юмор с питомцами», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 214,
+   "slug": "ii-slishkom-bukvalno-ponyal-prosbu",
+   "title": "ИИ слишком буквально понял просьбу",
+   "description": "ИИ выполняет простую просьбу буквально и создаёт комичную ситуацию.",
+   "cast": "Человек и ИИ",
+   "tags": [
+    "f-sketches",
+    "f-sketches-chelovek-i-ii",
+    "t-space",
+    "t-space-ii"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №214 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Технологии», подтема «Человек и ИИ», группа «Юмор, мемы и скетчи». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 215,
+   "slug": "pov-ty-glavnyy-geroy-filma",
+   "title": "POV: ты главный герой фильма",
+   "description": "Обычный поход в магазин показан как эпическая кинематографическая сцена.",
+   "cast": "Один герой",
+   "tags": [
+    "f-pov",
+    "f-pov-glavnyy-geroy",
+    "t-city",
+    "t-city-magaziny"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №215 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Повседневная жизнь», подтема «Главный герой», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 216,
+   "slug": "pov-pitomets-ostalsya-doma-odin",
+   "title": "POV: питомец остался дома один",
+   "description": "Питомец ведёт себя как хозяин, пока никого нет дома.",
+   "cast": "Питомец",
+   "tags": [
+    "f-pov",
+    "f-what-if",
+    "f-pov-zhivotnye",
+    "f-what-if-pitomtsy-upravlyayut-domom",
+    "t-animals",
+    "t-animals-zhivotnye-v-roli-lyudey",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №216 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Животные», подтема «Жизнь питомцев», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 217,
+   "slug": "tri-sekundy-do-provala",
+   "title": "Три секунды до провала",
+   "description": "Зритель видит уверенного героя и понимает, что сейчас произойдёт ошибка.",
+   "cast": "Один или несколько героев",
+   "tags": [
+    "f-viral",
+    "f-viral-3-sekundy-do",
+    "t-city"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №217 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Вирусное видео», тема «Юмор», подтема «Три секунды до…», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 218,
+   "slug": "nikto-ne-ozhidal-takogo-finala",
+   "title": "Никто не ожидал такого финала",
+   "description": "Обычная ситуация заканчивается неожиданным, но логичным поворотом.",
+   "cast": "Персонажи по ситуации",
+   "tags": [
+    "f-viral",
+    "f-viral-nikto-ne-ozhidal",
+    "f-viral-neozhidannyy-final",
+    "t-city"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №218 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Вирусное видео», тема «Юмор», подтема «Неожиданный финал», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 219,
+   "slug": "do-i-posle-otpuska",
+   "title": "До и после отпуска",
+   "description": "Показать состояние героя до поездки и после возвращения.",
+   "cast": "Один герой",
+   "tags": [
+    "f-viral",
+    "f-viral-do-posle",
+    "t-travel"
+   ],
+   "technique": null,
+   "note": "Концепция №219 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «До/после», тема «Путешествия», подтема «Контраст», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 220,
+   "slug": "kogda-dumaesh-chto-tebya-nikto-ne-vidit",
+   "title": "Когда думаешь, что тебя никто не видит",
+   "description": "Герой расслабляется, не замечая, что за ним наблюдают.",
+   "cast": "Один герой и наблюдатель",
+   "tags": [
+    "f-pov",
+    "f-viral",
+    "f-viral-kogda-ty",
+    "t-city"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №220 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Повседневная жизнь», подтема «Неловкая ситуация», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 221,
+   "slug": "odin-den-iz-zhizni-kota",
+   "title": "Один день из жизни кота",
+   "description": "День показан с точки зрения домашнего кота.",
+   "cast": "Кот",
+   "tags": [
+    "f-pov",
+    "f-pov-zhivotnye",
+    "t-animals",
+    "t-animals-koshki"
+   ],
+   "technique": null,
+   "note": "Концепция №221 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Животные», подтема «От лица питомца», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 222,
+   "slug": "esli-by-veschi-mogli-govorit",
+   "title": "Если бы вещи могли говорить",
+   "description": "Предметы дома обсуждают привычки своего владельца.",
+   "cast": "Предметы и хозяин",
+   "tags": [
+    "f-what-if",
+    "f-what-if-predmety-ozhivayut",
+    "t-city"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №222 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Повседневная жизнь», подтема «Ожившие предметы», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 223,
+   "slug": "esli-by-budilnik-mstil",
+   "title": "Если бы будильник мстил",
+   "description": "Будильник решает отомстить человеку за постоянные отключения.",
+   "cast": "Человек и будильник",
+   "tags": [
+    "f-what-if",
+    "f-what-if-predmety-ozhivayut",
+    "t-city",
+    "t-city-utro-doma"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №223 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Юмор», подтема «Ожившие предметы», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 224,
+   "slug": "esli-by-zhivotnye-rabotali-v-ofise",
+   "title": "Если бы животные работали в офисе",
+   "description": "Животные ведут себя как сотрудники на рабочем совещании.",
+   "cast": "Животные-персонажи",
+   "tags": [
+    "f-what-if",
+    "f-what-if-zhivotnye-govoryat",
+    "t-animals",
+    "t-work",
+    "t-animals-zhivotnye-v-roli-lyudey",
+    "t-work-ofis"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №224 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Животные», подтема «Животные в роли людей», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 225,
+   "slug": "mir-naoborot",
+   "title": "Мир наоборот",
+   "description": "Привычные роли и правила внезапно меняются местами.",
+   "cast": "Несколько персонажей",
+   "tags": [
+    "f-what-if",
+    "f-what-if-mir-naoborot",
+    "f-what-if-smena-roley",
+    "t-city"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №225 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Юмор», подтема «Смена ролей», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 226,
+   "slug": "odin-vybor-menyaet-vse",
+   "title": "Один выбор меняет всё",
+   "description": "Маленькое решение приводит героя к неожиданному результату.",
+   "cast": "Один герой",
+   "tags": [
+    "f-viral",
+    "f-viral-povorot",
+    "f-viral-neozhidannyy-final",
+    "t-city"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №226 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Вирусное видео», тема «Повседневная жизнь», подтема «Поворот сюжета», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 227,
+   "slug": "neznakomets-okazalsya-znakomym",
+   "title": "Незнакомец оказался знакомым",
+   "description": "Неожиданная встреча раскрывает общую историю героев.",
+   "cast": "Два персонажа",
+   "tags": [
+    "f-viral",
+    "f-viral-povorot",
+    "f-viral-nikto-ne-ozhidal",
+    "t-city",
+    "t-city-znakomstva",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №227 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Вирусное видео», тема «Городская жизнь», подтема «Неожиданная встреча», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 228,
+   "slug": "kogda-plan-poshel-ne-po-planu",
+   "title": "Когда план пошёл не по плану",
+   "description": "Подготовка выглядит идеально, а исполнение идёт наперекосяк.",
+   "cast": "Один или несколько героев",
+   "tags": [
+    "f-viral",
+    "f-memes",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "f-memes-ozhidanie-realnost",
+    "t-city"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №228 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Ожидание/реальность», тема «Юмор», подтема «Ожидание и реальность», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 229,
+   "slug": "sekunda-do-syurpriza",
+   "title": "Секунда до сюрприза",
+   "description": "Герой почти раскрывает сюрприз, который для него подготовили.",
+   "cast": "Герой и организаторы",
+   "tags": [
+    "f-viral",
+    "f-viral-3-sekundy-do",
+    "t-holidays",
+    "t-holidays-syurpriz"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №229 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Вирусное видео», тема «Праздники», подтема «Сюрприз», группа «POV и вирусные ролики». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 230,
+   "slug": "portal-v-komnatu-detstva",
+   "title": "Портал в комнату детства",
+   "description": "Герой открывает портал и возвращается в комнату своего детства.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-what-if",
+    "f-stories-trogatelnye",
+    "f-what-if-puteshestvie-v-proshloe",
+    "t-fantasy",
+    "t-motivation",
+    "t-fantasy-portaly",
+    "t-motivation-detstvo"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №230 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фэнтези», тема «Фэнтези и магия», подтема «Порталы», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 231,
+   "slug": "gorod-gde-ostanovilos-vremya",
+   "title": "Город, где остановилось время",
+   "description": "Весь город замирает, кроме главного героя.",
+   "cast": "Один герой и город",
+   "tags": [
+    "f-stories",
+    "f-what-if",
+    "t-space"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №231 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Космос и фантастика», подтема «Искажение времени», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Подтемы «Искажение времени» в рубрикаторе нет — при желании заведите её в «Темах»."
+  },
+  {
+   "n": 232,
+   "slug": "posledniy-poezd-na-mars",
+   "title": "Последний поезд на Марс",
+   "description": "Команда спешит на последний рейс к новой колонии.",
+   "cast": "Экипаж",
+   "tags": [
+    "f-stories",
+    "t-space",
+    "t-adventure",
+    "t-space-kosmicheskie-puteshestviya",
+    "t-space-planety"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №232 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Космос и фантастика», подтема «Космическое путешествие», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 233,
+   "slug": "probuzhdenie-drevnego-drakona",
+   "title": "Пробуждение древнего дракона",
+   "description": "Исследователь случайно пробуждает хранителя древнего мира.",
+   "cast": "Исследователь и дракон",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "t-fantasy",
+    "t-fantasy-drakony"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №233 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фэнтези», тема «Фэнтези и магия», подтема «Драконы», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 234,
+   "slug": "robot-ischet-druga",
+   "title": "Робот ищет друга",
+   "description": "Робот отправляется на поиски того, кто поймёт его чувства.",
+   "cast": "Робот и человек",
+   "tags": [
+    "f-stories",
+    "f-stories-o-druzhbe",
+    "f-stories-trogatelnye",
+    "t-space",
+    "t-friends",
+    "t-space-roboty",
+    "t-space-ii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №234 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Космос и фантастика», подтема «Роботы и ИИ», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 235,
+   "slug": "puteshestvie-skvoz-zerkalo",
+   "title": "Путешествие сквозь зеркало",
+   "description": "Отражение ведёт героя в параллельный мир.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-fantasy",
+    "t-mystic-otrazheniya",
+    "t-fantasy-portaly"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №235 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фэнтези», тема «Мистика и хоррор», подтема «Параллельные миры», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 236,
+   "slug": "ostrov-kotorogo-net-na-karte",
+   "title": "Остров, которого нет на карте",
+   "description": "Путешественники находят неизвестный остров с загадкой.",
+   "cast": "Группа путешественников",
+   "tags": [
+    "f-stories",
+    "t-travel",
+    "t-adventure",
+    "t-travel-neobychnye-puteshestviya",
+    "t-adventure-otkrytiya"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №236 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Путешествия», подтема «Тайные места», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 237,
+   "slug": "posledniy-zaschitnik-goroda",
+   "title": "Последний защитник города",
+   "description": "Герой встаёт на защиту города перед решающим испытанием.",
+   "cast": "Главный герой и противники",
+   "tags": [
+    "f-stories",
+    "f-trailers",
+    "f-trailers-epicheskiy",
+    "t-adventure",
+    "t-adventure-ispytaniya",
+    "t-adventure-geroy-i-zlodey"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №237 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Экшен», тема «Приключения и экшен», подтема «Защита города», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 238,
+   "slug": "pogonya-za-pohischennym-artefaktom",
+   "title": "Погоня за похищенным артефактом",
+   "description": "Команда преследует похитителя древнего предмета.",
+   "cast": "Команда и похититель",
+   "tags": [
+    "f-stories",
+    "t-adventure",
+    "t-adventure-pogoni",
+    "t-adventure-sokrovischa"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №238 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Экшен», тема «Приключения и экшен», подтема «Поиск артефакта», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 239,
+   "slug": "taynaya-baza-pod-zemley",
+   "title": "Тайная база под землёй",
+   "description": "Герой обнаруживает скрытый вход в секретный комплекс.",
+   "cast": "Исследователь",
+   "tags": [
+    "f-stories",
+    "t-detective",
+    "t-adventure",
+    "t-detective-rassledovanie",
+    "t-adventure-otkrytiya"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №239 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Триллер», тема «Детектив и криминал», подтема «Секретные объекты», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 240,
+   "slug": "pismo-iz-buduschego",
+   "title": "Письмо из будущего",
+   "description": "Герой получает предупреждение от самого себя из будущего.",
+   "cast": "Герой и его будущая версия",
+   "tags": [
+    "f-what-if",
+    "f-stories",
+    "f-what-if-vstrecha-s-soboy-iz-buduschego",
+    "t-space",
+    "t-space-buduschee"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №240 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Космос и фантастика», подтема «Путешествие во времени», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 241,
+   "slug": "dinozavr-v-sovremennom-gorode",
+   "title": "Динозавр в современном городе",
+   "description": "Появление динозавра вызывает удивление и контролируемый хаос.",
+   "cast": "Динозавр и горожане",
+   "tags": [
+    "f-what-if",
+    "t-adventure",
+    "t-city",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №241 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Приключения и экшен», подтема «Доисторические существа», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Подтемы «Доисторические существа» в рубрикаторе нет — при желании заведите её в «Темах»."
+  },
+  {
+   "n": 242,
+   "slug": "les-svetyaschihsya-suschestv",
+   "title": "Лес светящихся существ",
+   "description": "Путешественник встречает загадочных обитателей ночного леса.",
+   "cast": "Путешественник и существа",
+   "tags": [
+    "f-stories",
+    "t-fantasy",
+    "t-fantasy-suschestva",
+    "t-fantasy-lesa"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №242 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фэнтези», тема «Фэнтези и магия», подтема «Волшебные существа», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 243,
+   "slug": "podvodnyy-gorod",
+   "title": "Подводный город",
+   "description": "Исследователь обнаруживает город на морском дне.",
+   "cast": "Исследователь",
+   "tags": [
+    "f-stories",
+    "t-adventure",
+    "t-adventure-otkrytiya",
+    "t-adventure-ekspeditsii"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №243 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Приключения и экшен», подтема «Подводный мир», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Подтемы «Подводный мир» в рубрикаторе нет — при желании заведите её в «Темах»."
+  },
+  {
+   "n": 244,
+   "slug": "pobeg-iz-virtualnoy-realnosti",
+   "title": "Побег из виртуальной реальности",
+   "description": "Герой понимает, что окружающий мир является симуляцией.",
+   "cast": "Главный герой",
+   "tags": [
+    "f-stories",
+    "t-space",
+    "t-adventure",
+    "t-space-parallelnye-miry",
+    "t-adventure-pobegi"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №244 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Экшен», тема «Космос и фантастика», подтема «Виртуальные миры», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 245,
+   "slug": "ohota-za-severnym-siyaniem",
+   "title": "Охота за северным сиянием",
+   "description": "Путешественники отправляются за редким природным явлением.",
+   "cast": "Два путешественника",
+   "tags": [
+    "f-stories",
+    "t-travel",
+    "t-adventure",
+    "t-travel-neobychnye-puteshestviya",
+    "t-adventure-ekspeditsii"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №245 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Путешествия», подтема «Природные явления», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 246,
+   "slug": "nevidimyy-pomoschnik",
+   "title": "Невидимый помощник",
+   "description": "Герой получает помощь от существа, которого никто не видит.",
+   "cast": "Один герой и невидимый помощник",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-mystic-paranormalnye-yavleniya",
+    "t-mystic-neobyasnimye-sobytiya"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №246 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мистика», тема «Мистика и хоррор», подтема «Невидимые существа», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 247,
+   "slug": "tayna-zabroshennoy-stantsii",
+   "title": "Тайна заброшенной станции",
+   "description": "Исследователи находят странные следы на заброшенной станции.",
+   "cast": "Группа исследователей",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-series-detektiv",
+    "f-series-mistika",
+    "t-mystic",
+    "t-detective",
+    "t-mystic-zabroshennye-zdaniya",
+    "t-detective-uliki"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №247 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Детектив», тема «Мистика и хоррор», подтема «Заброшенные места», группа «Приключения, фэнтези и фантастика». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 248,
+   "slug": "startap-za-odin-den",
+   "title": "Стартап за один день",
+   "description": "Друзья пытаются запустить бизнес за один день.",
+   "cast": "Два друга",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "t-work",
+    "t-friends",
+    "t-work-startapy",
+    "t-work-predprinimatelstvo",
+    "t-friends-smeshnye-situatsii"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №248 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Стартапы», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 249,
+   "slug": "peregovory-s-robotom",
+   "title": "Переговоры с роботом",
+   "description": "Предприниматель ведёт переговоры с необычным ИИ-партнёром.",
+   "cast": "Предприниматель и робот",
+   "tags": [
+    "f-dialogues",
+    "f-dialogues-chelovek-i-ii",
+    "t-space",
+    "t-work",
+    "t-space-ii",
+    "t-space-roboty",
+    "t-work-peregovory"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №249 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Диалог», тема «Космос и фантастика», подтема «Человек и ИИ», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 250,
+   "slug": "sobesedovanie-mechty",
+   "title": "Собеседование мечты",
+   "description": "Кандидат проходит необычное собеседование.",
+   "cast": "Кандидат и работодатель",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "f-sketches-nachalnik-i-sotrudnik",
+    "t-work",
+    "t-work-karera"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №250 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Собеседования», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 251,
+   "slug": "pervyy-million",
+   "title": "Первый миллион",
+   "description": "Герой вспоминает путь от первой идеи до важного финансового достижения.",
+   "cast": "Предприниматель",
+   "tags": [
+    "f-stories",
+    "f-stories-uspeha",
+    "f-stories-motivatsionnye",
+    "t-work",
+    "t-motivation",
+    "t-work-predprinimatelstvo",
+    "t-motivation-istoriya-uspeha"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №251 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Работа и бизнес», подтема «История успеха», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 252,
+   "slug": "klient-iz-buduschego",
+   "title": "Клиент из будущего",
+   "description": "В офис приходит клиент, который знает будущие результаты компании.",
+   "cast": "Клиент и команда",
+   "tags": [
+    "f-what-if",
+    "f-stories",
+    "t-work",
+    "t-space",
+    "t-work-klienty",
+    "t-space-buduschee"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №252 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Работа и бизнес», подтема «Клиенты», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 253,
+   "slug": "ofis-bez-nachalnika",
+   "title": "Офис без начальника",
+   "description": "Сотрудники сами устанавливают правила работы.",
+   "cast": "Команда",
+   "tags": [
+    "f-what-if",
+    "f-what-if-smena-roley",
+    "t-work",
+    "t-work-ofis"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №253 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Работа и бизнес», подтема «Смена ролей», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 254,
+   "slug": "kogda-soveschanie-moglo-byt-pismom",
+   "title": "Когда совещание могло быть письмом",
+   "description": "Бесконечное совещание превращается в комедию.",
+   "cast": "Коллеги",
+   "tags": [
+    "f-memes",
+    "f-memes-rabota",
+    "t-work",
+    "t-work-ofis"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №254 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мем», тема «Работа и бизнес», подтема «Офисный юмор», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 255,
+   "slug": "reklama-poshla-ne-tak",
+   "title": "Реклама пошла не так",
+   "description": "Команда пытается снять рекламный ролик, но всё идёт не по плану.",
+   "cast": "Съёмочная команда",
+   "tags": [
+    "f-sketches",
+    "f-viral",
+    "f-sketches-3-personazha",
+    "f-viral-vse-poshlo-ne-po-planu",
+    "t-work",
+    "t-work-reklama-i-marketing"
+   ],
+   "technique": "s-expectation-reality",
+   "note": "Концепция №255 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Скетч», тема «Работа и бизнес», подтема «Реклама и маркетинг», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 256,
+   "slug": "magazin-buduschego",
+   "title": "Магазин будущего",
+   "description": "Покупатель тестирует магазин, где всё обслуживают роботы.",
+   "cast": "Покупатель и роботы",
+   "tags": [
+    "f-stories",
+    "t-space",
+    "t-city",
+    "t-space-roboty",
+    "t-space-buduschee",
+    "t-city-magaziny"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №256 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Фантастика», тема «Космос и фантастика», подтема «Технологии будущего», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 257,
+   "slug": "ii-zamenil-nachalnika",
+   "title": "ИИ заменил начальника",
+   "description": "ИИ руководит командой и слишком буквально следует регламенту.",
+   "cast": "ИИ и сотрудники",
+   "tags": [
+    "f-what-if",
+    "f-sketches",
+    "f-what-if-ii-stal-chelovekom",
+    "f-sketches-chelovek-i-ii",
+    "f-sketches-nachalnik-i-sotrudnik",
+    "t-work",
+    "t-space",
+    "t-work-nachalnik-i-sotrudnik",
+    "t-space-ii"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №257 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Работа и бизнес», подтема «Искусственный интеллект», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 258,
+   "slug": "den-predprinimatelya",
+   "title": "День предпринимателя",
+   "description": "Короткие эпизоды насыщенного дня владельца бизнеса.",
+   "cast": "Предприниматель",
+   "tags": [
+    "f-pov",
+    "f-pov-rabota",
+    "t-work",
+    "t-work-predprinimatelstvo"
+   ],
+   "technique": null,
+   "note": "Концепция №258 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Работа и бизнес», подтема «Повседневная работа», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 259,
+   "slug": "ideya-na-salfetke",
+   "title": "Идея на салфетке",
+   "description": "Простая заметка становится началом большого проекта.",
+   "cast": "Два партнёра",
+   "tags": [
+    "f-stories",
+    "f-stories-uspeha",
+    "t-work",
+    "t-motivation",
+    "t-work-predprinimatelstvo",
+    "t-work-startapy",
+    "t-motivation-pervyy-shag"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №259 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Работа и бизнес», подтема «Рождение идеи», группа «Работа, бизнес и технологии». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 260,
+   "slug": "noch-v-neznakomom-gorode",
+   "title": "Ночь в незнакомом городе",
+   "description": "Герой исследует незнакомый город и находит неожиданное место.",
+   "cast": "Один путешественник",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "f-stories-s-neozhidannym-finalom",
+    "t-travel",
+    "t-city",
+    "t-travel-goroda",
+    "t-city-progulki"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №260 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Путешествия», подтема «Городские прогулки», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 261,
+   "slug": "poteryannyy-chemodan",
+   "title": "Потерянный чемодан",
+   "description": "Путешественник ищет чемодан с необычным содержимым.",
+   "cast": "Путешественник и сотрудник аэропорта",
+   "tags": [
+    "f-sketches",
+    "f-sketches-klient-i-spetsialist",
+    "f-sketches-2-personazha",
+    "t-travel",
+    "t-travel-aeroporty"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №261 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Путешествия», подтема «Аэропорты», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 262,
+   "slug": "utro-v-stambule",
+   "title": "Утро в Стамбуле",
+   "description": "Атмосферная прогулка по городу ранним утром.",
+   "cast": "Один путешественник",
+   "tags": [
+    "f-pov",
+    "f-pov-puteshestviya",
+    "t-travel",
+    "t-city",
+    "t-travel-goroda",
+    "t-city-progulki"
+   ],
+   "technique": null,
+   "note": "Концепция №262 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Путешествия», подтема «Города мира», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 263,
+   "slug": "poezdka-bez-marshruta",
+   "title": "Поездка без маршрута",
+   "description": "Друзья отправляются в путь без заранее выбранного направления.",
+   "cast": "Друзья",
+   "tags": [
+    "f-stories",
+    "f-stories-o-druzhbe",
+    "t-travel",
+    "t-friends",
+    "t-travel-neobychnye-puteshestviya",
+    "t-friends-priklyucheniya"
+   ],
+   "technique": "s-open-ending",
+   "note": "Концепция №263 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Путешествия», подтема «Дорожное путешествие», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 264,
+   "slug": "posledniy-avtobus-domoy",
+   "title": "Последний автобус домой",
+   "description": "Герой успевает на последний автобус после важного события.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-transport"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №264 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Городская жизнь», подтема «Общественный транспорт», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 265,
+   "slug": "gorod-prosypaetsya",
+   "title": "Город просыпается",
+   "description": "Утренний город показан через короткие выразительные эпизоды.",
+   "cast": "Городские жители",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-doroga-na-rabotu",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №265 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Кинематографичная история», тема «Городская жизнь», подтема «Утро в городе», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 266,
+   "slug": "sekretnyy-dvorik-starogo-goroda",
+   "title": "Секретный дворик старого города",
+   "description": "Герой находит уютное место, скрытое от туристов.",
+   "cast": "Путешественник",
+   "tags": [
+    "f-stories",
+    "t-travel",
+    "t-travel-goroda"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №266 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Путешествия», подтема «Тайные места», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 267,
+   "slug": "puteshestvie-na-vozdushnom-share",
+   "title": "Путешествие на воздушном шаре",
+   "description": "Герои встречают рассвет с высоты воздушного шара.",
+   "cast": "Два путешественника",
+   "tags": [
+    "f-stories",
+    "t-travel",
+    "t-travel-neobychnye-puteshestviya"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №267 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Приключение», тема «Путешествия», подтема «Необычный транспорт», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 268,
+   "slug": "nepravilnyy-povorot",
+   "title": "Неправильный поворот",
+   "description": "Ошибка навигатора приводит к неожиданному приключению.",
+   "cast": "Водитель и пассажир",
+   "tags": [
+    "f-sketches",
+    "f-sketches-2-personazha",
+    "t-travel",
+    "t-travel-neobychnye-puteshestviya"
+   ],
+   "technique": "s-unexpected-ending",
+   "note": "Концепция №268 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Путешествия», подтема «Дорожные ситуации», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 269,
+   "slug": "vstrecha-na-vokzale",
+   "title": "Встреча на вокзале",
+   "description": "Долгожданная встреча происходит среди суеты вокзала.",
+   "cast": "Два человека",
+   "tags": [
+    "f-stories",
+    "f-stories-trogatelnye",
+    "t-city",
+    "t-travel",
+    "t-travel-vokzaly"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №269 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Городская жизнь», подтема «Встречи», группа «Путешествия и город». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 270,
+   "slug": "kot-spasaet-hozyaina-ot-grusti",
+   "title": "Кот спасает хозяина от грусти",
+   "description": "Питомец замечает плохое настроение хозяина и пытается его развеселить.",
+   "cast": "Кот и хозяин",
+   "tags": [
+    "f-stories",
+    "f-stories-o-zhivotnyh",
+    "f-stories-trogatelnye",
+    "t-animals",
+    "t-animals-koshki",
+    "t-animals-trogatelnye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №270 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Животные и питомцы», подтема «Эмоции и забота», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 271,
+   "slug": "sobaka-zhdet-u-dveri",
+   "title": "Собака ждёт у двери",
+   "description": "Пёс с нетерпением ждёт возвращения хозяина после долгого дня.",
+   "cast": "Собака и хозяин",
+   "tags": [
+    "f-stories",
+    "f-stories-o-zhivotnyh",
+    "f-stories-trogatelnye",
+    "t-animals",
+    "t-animals-sobaki",
+    "t-animals-trogatelnye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №271 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Животные и питомцы», подтема «Верность», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 272,
+   "slug": "kot-i-zerkalo",
+   "title": "Кот и зеркало",
+   "description": "Кот принимает отражение за нового соперника.",
+   "cast": "Кот",
+   "tags": [
+    "f-sketches",
+    "f-sketches-1-personazh",
+    "t-animals",
+    "t-animals-koshki",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №272 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Животные и питомцы», подтема «Забавное поведение», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 273,
+   "slug": "pitomets-vybiraet-hozyaina",
+   "title": "Питомец выбирает хозяина",
+   "description": "Животное само выбирает человека, с которым хочет отправиться домой.",
+   "cast": "Животное и семья",
+   "tags": [
+    "f-stories",
+    "f-stories-o-zhivotnyh",
+    "f-stories-trogatelnye",
+    "t-animals",
+    "t-animals-chelovek-i-pitomets",
+    "t-animals-trogatelnye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №273 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Животные и питомцы», подтема «Знакомство с питомцем», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 274,
+   "slug": "esli-by-kot-umel-govorit",
+   "title": "Если бы кот умел говорить",
+   "description": "Кот вслух комментирует повседневные действия семьи.",
+   "cast": "Кот и хозяин",
+   "tags": [
+    "f-what-if",
+    "f-what-if-zhivotnye-govoryat",
+    "t-animals",
+    "t-family",
+    "t-animals-koshki",
+    "t-animals-yumor",
+    "t-family-yumor-v-seme"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №274 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Животные и питомцы», подтема «Животные говорят», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 275,
+   "slug": "sobaka-zaschitnik-malysha",
+   "title": "Собака — защитник малыша",
+   "description": "Пёс внимательно и бережно наблюдает за маленьким членом семьи.",
+   "cast": "Собака и ребёнок",
+   "tags": [
+    "f-stories",
+    "f-stories-o-zhivotnyh",
+    "f-stories-trogatelnye",
+    "t-animals",
+    "t-family",
+    "t-animals-sobaki",
+    "t-animals-trogatelnye-istorii",
+    "t-family-semeynye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №275 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Животные и питомцы», подтема «Забота о семье», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 276,
+   "slug": "taynaya-zhizn-domashnih-zhivotnyh",
+   "title": "Тайная жизнь домашних животных",
+   "description": "Питомцы устраивают собственное собрание, когда хозяева уходят.",
+   "cast": "Домашние животные",
+   "tags": [
+    "f-pov",
+    "f-what-if",
+    "f-pov-zhivotnye",
+    "f-what-if-pitomtsy-upravlyayut-domom",
+    "t-animals",
+    "t-animals-zhivotnye-v-roli-lyudey",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №276 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «POV», тема «Животные и питомцы», подтема «Жизнь питомцев», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 277,
+   "slug": "kot-protiv-robota-pylesosa",
+   "title": "Кот против робота-пылесоса",
+   "description": "Кот воспринимает робот-пылесос как незваного гостя.",
+   "cast": "Кот и робот-пылесос",
+   "tags": [
+    "f-sketches",
+    "f-sketches-bytovye",
+    "f-sketches-2-personazha",
+    "t-animals",
+    "t-animals-koshki",
+    "t-animals-yumor"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №277 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Комедия», тема «Животные и питомцы», подтема «Животные и технологии», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 278,
+   "slug": "poteryavshiysya-schenok",
+   "title": "Потерявшийся щенок",
+   "description": "Герои помогают щенку найти дорогу домой.",
+   "cast": "Щенок и прохожие",
+   "tags": [
+    "f-stories",
+    "f-stories-o-zhivotnyh",
+    "f-stories-trogatelnye",
+    "t-animals",
+    "t-animals-sobaki",
+    "t-animals-spasenie"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №278 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Животные и питомцы», подтема «Спасение животных», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 279,
+   "slug": "zhivotnye-otkryli-kafe",
+   "title": "Животные открыли кафе",
+   "description": "Звери управляют уютным кафе и обслуживают необычных гостей.",
+   "cast": "Животные-персонал и гости",
+   "tags": [
+    "f-what-if",
+    "f-what-if-smena-roley",
+    "t-animals",
+    "t-city",
+    "t-animals-zhivotnye-v-roli-lyudey",
+    "t-city-kafe"
+   ],
+   "technique": "s-comic-resolution",
+   "note": "Концепция №279 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Что если», тема «Животные и питомцы», подтема «Животные в роли людей», группа «Животные и питомцы». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 280,
+   "slug": "kto-ostavil-zapisku",
+   "title": "Кто оставил записку?",
+   "description": "Герой ищет автора загадочной записки.",
+   "cast": "Один герой и неизвестный автор",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-series-detektiv",
+    "t-detective",
+    "t-detective-rassledovanie",
+    "t-detective-razgadka"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №280 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Детектив», тема «Детектив и криминал», подтема «Загадочные послания», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 281,
+   "slug": "chasy-ostanovilis-v-polnoch",
+   "title": "Часы остановились в полночь",
+   "description": "Остановка старых часов совпадает с загадочным событием.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-mystic-neobyasnimye-sobytiya"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №281 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мистика», тема «Мистика и хоррор», подтема «Необъяснимые явления», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 282,
+   "slug": "zvonok-iz-pustoy-kvartiry",
+   "title": "Звонок из пустой квартиры",
+   "description": "Герой получает звонок из квартиры, где никого не должно быть.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-mystic-neobyasnimye-sobytiya",
+    "t-mystic-tainstvennye-doma"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №282 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Триллер», тема «Мистика и хоррор», подтема «Таинственные звонки», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 283,
+   "slug": "ten-povtoryaet-dvizheniya-s-opozdaniem",
+   "title": "Тень повторяет движения с опозданием",
+   "description": "Герой замечает, что его тень ведёт себя не так, как должна.",
+   "cast": "Один герой и его тень",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-mystic-otrazheniya",
+    "t-mystic-paranormalnye-yavleniya"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №283 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мистика», тема «Мистика и хоррор», подтема «Странные отражения», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 284,
+   "slug": "ischeznuvshiy-svidetel",
+   "title": "Исчезнувший свидетель",
+   "description": "Перед важным разговором исчезает единственный свидетель.",
+   "cast": "Детектив и свидетель",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-series-detektiv",
+    "t-detective",
+    "t-detective-svidetel",
+    "t-detective-ischeznovenie"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №284 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Детектив», тема «Детектив и криминал», подтема «Расследование», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 285,
+   "slug": "sekret-staroy-fotografii",
+   "title": "Секрет старой фотографии",
+   "description": "На старом снимке обнаруживается деталь, меняющая ход расследования.",
+   "cast": "Детектив",
+   "tags": [
+    "f-stories",
+    "f-series",
+    "f-series-detektiv",
+    "t-detective",
+    "t-detective-uliki",
+    "t-detective-rassledovanie"
+   ],
+   "technique": "s-twist",
+   "note": "Концепция №285 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Детектив», тема «Детектив и криминал», подтема «Улики», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 286,
+   "slug": "poslednyaya-zapis-diktofona",
+   "title": "Последняя запись диктофона",
+   "description": "Запись помогает раскрыть загадку исчезновения.",
+   "cast": "Следователь",
+   "tags": [
+    "f-stories",
+    "t-detective",
+    "t-detective-uliki",
+    "t-detective-razgadka"
+   ],
+   "technique": "s-gradual-reveal",
+   "note": "Концепция №286 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Триллер», тема «Детектив и криминал», подтема «Аудиоулики», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 287,
+   "slug": "komnata-kotoroy-ne-bylo",
+   "title": "Комната, которой не было",
+   "description": "В знакомом здании появляется дверь в комнату, которой раньше не существовало.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "t-mystic",
+    "t-mystic-tainstvennye-doma",
+    "t-mystic-neobyasnimye-sobytiya"
+   ],
+   "technique": "s-intrigue-opening",
+   "note": "Концепция №287 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мистика», тема «Мистика и хоррор», подтема «Таинственные места», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 288,
+   "slug": "odin-den-do-peremen",
+   "title": "Один день до перемен",
+   "description": "Герой решается на важный шаг после обычного дня.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-iz-zhizni",
+    "f-stories-motivatsionnye",
+    "t-city",
+    "t-motivation",
+    "t-motivation-novyy-etap"
+   ],
+   "technique": "s-open-ending",
+   "note": "Концепция №288 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Драма», тема «Повседневная жизнь», подтема «Личный выбор», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 289,
+   "slug": "neznakomets-pomog-molcha",
+   "title": "Незнакомец помог молча",
+   "description": "Небольшой поступок незнакомца меняет чей-то день.",
+   "cast": "Два незнакомца",
+   "tags": [
+    "f-stories",
+    "f-stories-trogatelnye",
+    "f-stories-iz-zhizni",
+    "t-city",
+    "t-city-gorodskie-situatsii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №289 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Повседневная жизнь», подтема «Доброта», группа «Детектив, мистика и драма». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 290,
+   "slug": "podarok-kotoryy-vse-obyasnil",
+   "title": "Подарок, который всё объяснил",
+   "description": "Подарок раскрывает настоящие чувства дарителя.",
+   "cast": "Два близких человека",
+   "tags": [
+    "f-stories",
+    "f-stories-lyubovnye",
+    "f-stories-trogatelnye",
+    "t-holidays",
+    "t-love",
+    "t-holidays-syurpriz",
+    "t-love-taynyy-poklonnik"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №290 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Праздники и события», подтема «Подарки», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 291,
+   "slug": "novyy-god-v-raznyh-stranah",
+   "title": "Новый год в разных странах",
+   "description": "Несколько праздничных традиций показаны в одном ролике.",
+   "cast": "Люди из разных стран",
+   "tags": [
+    "f-stories",
+    "t-holidays",
+    "t-holidays-novyy-god"
+   ],
+   "technique": null,
+   "note": "Концепция №291 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Монтаж», тема «Праздники и события», подтема «Новый год», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Формата «Монтаж» в рубрикаторе нет — пока отнесено к «Историям»."
+  },
+  {
+   "n": 292,
+   "slug": "posledniy-ryvok-do-finisha",
+   "title": "Последний рывок до финиша",
+   "description": "Спортсмен преодолевает усталость и завершает дистанцию.",
+   "cast": "Спортсмены",
+   "tags": [
+    "f-stories",
+    "f-stories-motivatsionnye",
+    "t-sport",
+    "t-motivation",
+    "t-sport-sorevnovaniya",
+    "t-sport-beg",
+    "t-motivation-preodolenie-trudnostey"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №292 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Спорт», тема «Спорт», подтема «Соревнования», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация. Формата «Спорт» в рубрикаторе нет — отнесено к «Историям / Мотивационные»."
+  },
+  {
+   "n": 293,
+   "slug": "trener-verit-v-tebya",
+   "title": "Тренер верит в тебя",
+   "description": "Поддержка тренера помогает герою не сдаться.",
+   "cast": "Тренер и спортсмен",
+   "tags": [
+    "f-stories",
+    "f-stories-motivatsionnye",
+    "t-sport",
+    "t-motivation",
+    "t-sport-trenirovki",
+    "t-motivation-preodolenie-trudnostey"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №293 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Спорт», подтема «Поддержка», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 294,
+   "slug": "malenkaya-pobeda",
+   "title": "Маленькая победа",
+   "description": "Герой отмечает личное достижение, незаметное для окружающих.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-o-sebe",
+    "f-stories-motivatsionnye",
+    "t-motivation",
+    "t-motivation-moya-istoriya",
+    "t-motivation-istoriya-uspeha"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №294 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Мотивация и личные истории», подтема «Личные достижения», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 295,
+   "slug": "nachni-segodnya",
+   "title": "Начни сегодня",
+   "description": "Короткая история о первом шаге к большой цели.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-motivatsionnye",
+    "t-motivation",
+    "t-motivation-pervyy-shag",
+    "t-motivation-mechta"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №295 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Мотивационный ролик», тема «Мотивация и личные истории», подтема «Первый шаг», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 296,
+   "slug": "mechta-stala-realnostyu",
+   "title": "Мечта стала реальностью",
+   "description": "Герой сравнивает свою давнюю мечту с тем, чего достиг.",
+   "cast": "Один герой",
+   "tags": [
+    "f-stories",
+    "f-stories-uspeha",
+    "f-stories-motivatsionnye",
+    "t-motivation",
+    "t-motivation-mechta",
+    "t-motivation-istoriya-uspeha"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №296 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Мотивация и личные истории», подтема «Исполнение мечты», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 297,
+   "slug": "syurpriz-na-vypusknoy",
+   "title": "Сюрприз на выпускной",
+   "description": "Друзья готовят неожиданное поздравление выпускнику.",
+   "cast": "Друзья и выпускник",
+   "tags": [
+    "f-stories",
+    "f-stories-o-druzhbe",
+    "t-holidays",
+    "t-friends",
+    "t-holidays-vypusknoy",
+    "t-holidays-syurpriz"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №297 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «История», тема «Праздники и события», подтема «Выпускной», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 298,
+   "slug": "prazdnik-dlya-odnogo-cheloveka",
+   "title": "Праздник для одного человека",
+   "description": "Компания устраивает праздник человеку, который не ожидал внимания.",
+   "cast": "Компания друзей",
+   "tags": [
+    "f-stories",
+    "f-stories-trogatelnye",
+    "f-stories-o-druzhbe",
+    "t-holidays",
+    "t-friends",
+    "t-holidays-syurpriz",
+    "t-friends-podderzhka"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №298 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Праздники и события», подтема «Неожиданный сюрприз», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 299,
+   "slug": "tanets-pokoleniy",
+   "title": "Танец поколений",
+   "description": "Представители разных поколений объединяются в одном танце.",
+   "cast": "Несколько поколений одной семьи",
+   "tags": [
+    "f-music",
+    "f-music-semeynyy-tanets",
+    "f-music-tanets",
+    "t-family",
+    "t-family-traditsii",
+    "t-family-babushki-i-dedushki"
+   ],
+   "technique": "s-climax",
+   "note": "Концепция №299 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Музыкальный ролик», тема «Семья», подтема «Семейные традиции», группа «Праздники, спорт и мотивация». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  },
+  {
+   "n": 300,
+   "slug": "vstrecha-posle-dolgoy-razluki",
+   "title": "Встреча после долгой разлуки",
+   "description": "Родные встречаются после долгой разлуки; главное действие — узнаваемая эмоциональная реакция и объятие.",
+   "cast": "Родные люди",
+   "tags": [
+    "f-stories",
+    "f-stories-semeynye",
+    "f-stories-trogatelnye",
+    "t-family",
+    "t-family-semeynye-istorii"
+   ],
+   "technique": "s-emotional-resolution",
+   "note": "Концепция №300 из ТЗ «300 сцен» (Fara, 08.12.2026). У клиента: формат «Трогательная история», тема «Семья», подтема «Встречи и воссоединение», группа «Семья и близкие». До публикации нужны промпт сцены, превью и проверенная тестовая генерация."
+  }
+ ]
+}

@@ -2,16 +2,33 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FiExternalLink, FiPlus, FiRefreshCw } from "react-icons/fi";
+import { FiExternalLink, FiPlus, FiRefreshCw, FiUpload } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
-import { CARD, INPUT, Notices, Skeleton, btn, chip, useNotices } from "../vstudio-showcase/parts";
+import { CARD, Notices, Skeleton, btn, useNotices } from "../vstudio-showcase/parts";
+import BulkBar from "./BulkBar";
+import BulkDialog from "./BulkDialog";
+import ExportButtons from "./ExportButtons";
+import ImportDialog from "./ImportDialog";
 import SceneDialog, { type Saved } from "./SceneDialog";
+import SceneFilters from "./SceneFilters";
 import SceneRow from "./SceneRow";
 import SectionDialog from "./SectionDialog";
 import SectionsPanel from "./SectionsPanel";
+import TagsPanel from "./TagsPanel";
 import {
+  indexTags,
+  keepShown,
+  replaceTag,
+  selectionOf,
+  tagCounts,
+  toggleIds,
+  type BulkResult,
+} from "./catalogAdmin";
+import {
+  ALL_SCENES_PATH,
   NO_FILTERS,
   SCENES_PATH,
+  SCENE_SORTS,
   afterPoll,
   SECTIONS_PATH,
   buildingIds,
@@ -21,6 +38,7 @@ import {
   formFromScene,
   groupScenes,
   newSceneForm,
+  notArchived,
   parseList,
   parseScene,
   parseSection,
@@ -38,18 +56,22 @@ import {
   sectionCounts,
   sectionWith,
   sectionName,
-  sectionOption,
   sectionPath,
   sortError,
+  sortScenes,
   sortSections,
+  stageCounts,
+  stageNote,
   typedSort,
+  type BulkAction,
   type Filters,
   type PollResult,
   type Scene,
   type SceneForm,
   type SceneList,
+  type SceneSort,
   type Section,
-  type Tri,
+  type Tag,
 } from "./scenesAdmin";
 
 /**
@@ -63,6 +85,13 @@ import {
  * сервер сам делает лёгкие копии. Сцену, которую уже взяли в мультфильмы, не
  * удаляют — снимают с публикации. ?scene=<id> открывает сцену сразу: туда
  * ведёт «Опубликовать как новую сцену» из «Работ».
+ *
+ * ТЗ «300 сцен» (Fara, 08.12.2026): этапы (черновик → готова → опубликована,
+ * архив вместо удаления), рубрики — форматы и темы с подтемами и сценарный
+ * приём, описание и персонажи, предупреждение о похожих названиях, массовые
+ * действия над отмеченными сценами, выгрузка в CSV/JSON и загрузка правок
+ * обратно. Список берётся вместе с архивом (?stage=all); что показать —
+ * решают фильтры здесь же.
  *
  * useSearchParams требует границы Suspense (иначе сборка не сможет
  * пререндерить страницу).
@@ -98,17 +127,8 @@ const POLL_ONE_BY_ONE = 3;
 
 type SceneDialogState = { id: number | null; seq: number; initial: SceneForm };
 type SectionDialogState = { section: Section | null; seq: number };
-
-const TRI_PUBLISHED: { key: Tri; label: string }[] = [
-  { key: "all", label: "Все" },
-  { key: "yes", label: "Опубликованы" },
-  { key: "no", label: "Не опубликованы" },
-];
-const TRI_PICK: { key: Tri; label: string }[] = [
-  { key: "all", label: "Все" },
-  { key: "yes", label: "«Выбор EsAI»" },
-  { key: "no", label: "Без «Выбора»" },
-];
+/** Массовое действие: сцены — те, что были отмечены, когда окно открыли. */
+type BulkDialogState = { seq: number; action: BulkAction; scenes: Scene[] };
 
 function ScenesPage() {
   // Адрес читаем у роутера: при переходе по ссылке из «Работ» адрес в самом
@@ -120,10 +140,14 @@ function ScenesPage() {
   const [board, setBoard] = useState<SceneList | null>(null);
   const [loaded, setLoaded] = useState<{ tick: number; error: string | null } | null>(null);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [sort, setSort] = useState<SceneSort>("order");
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const [sectionBusy, setSectionBusy] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<SceneDialogState | null>(null);
   const [sectionDialog, setSectionDialog] = useState<SectionDialogState | null>(null);
+  const [bulkDialog, setBulkDialog] = useState<BulkDialogState | null>(null);
+  const [importDialog, setImportDialog] = useState<number | null>(null);
   const [poll, setPoll] = useState(0);
   const seq = useRef(0);
   // Какую ссылку ?scene= уже открывали: перечитка списка не должна открывать окно снова.
@@ -136,7 +160,8 @@ function ScenesPage() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const res = await fetchData<unknown>(SCENES_PATH, "GET", undefined, true);
+      // Вместе с архивом: фильтры — на странице, а без stage сервер архив прячет.
+      const res = await fetchData<unknown>(ALL_SCENES_PATH, "GET", undefined, true);
       if (!alive) return;
       const data = res.ok ? parseList(res.data) : null;
       if (!data) {
@@ -181,7 +206,8 @@ function ScenesPage() {
           const answers = await Promise.all(ids.map((id) => fetchData<unknown>(scenePath(id), "GET", undefined, true)));
           result = pollEach(ids, answers);
         } else {
-          const res = await fetchData<unknown>(SCENES_PATH, "GET", undefined, true);
+          // Тоже с архивом: иначе сцена, ушедшая в архив, сочлась бы удалённой.
+          const res = await fetchData<unknown>(ALL_SCENES_PATH, "GET", undefined, true);
           const data = res.ok ? parseList(res.data) : null;
           if (data) result = pollList(ids, data);
         }
@@ -264,6 +290,31 @@ function ScenesPage() {
   const pick = (scene: Scene, value: boolean) =>
     void patchScene(scene, { is_pick: value }, { pick: value }, { pick: scene.pick });
 
+  /** Архив вместо удаления: сцена пропадает из библиотеки, статистика и мультфильмы остаются. */
+  const archive = async (scene: Scene, archived: boolean) => {
+    if (
+      archived &&
+      !confirm(
+        `Убрать сцену «${scene.title}» в архив? Она пропадёт из библиотеки и снимется с публикации. Статистика и готовые мультфильмы сохранятся, вернуть сцену можно в любой момент — фильтр «Архив».`,
+      )
+    ) {
+      return;
+    }
+    const saved = await patchScene(
+      scene,
+      { archived },
+      archived ? { stage: "archived", published: false } : {},
+      archived ? { stage: scene.stage, published: scene.published } : {},
+    );
+    if (!saved) return;
+    notify(
+      "ok",
+      archived
+        ? `Сцена в архиве: «${saved.title}». Найти её — фильтр «Архив».`
+        : [`Сцена вернулась из архива: «${saved.title}».`, stageNote(saved)].filter(Boolean).join(" "),
+    );
+  };
+
   /** false — набрано не число: строка вернёт в поле прежний порядок. */
   const sortScene = (scene: Scene, typed: string): boolean => {
     if (!board) return false;
@@ -280,7 +331,7 @@ function ScenesPage() {
     if (!scene.canDelete) {
       notify(
         "fail",
-        `Сцену «${scene.title}» уже взяли в мультфильмы (${scene.usedIn}) — удалить нельзя. Снимите её с публикации: из библиотеки она пропадёт, а готовые мультфильмы останутся целы.`,
+        `Сцену «${scene.title}» уже взяли в мультфильмы (${scene.usedIn}) — удалить нельзя. Уберите её в архив: из библиотеки она пропадёт, а статистика и готовые мультфильмы останутся целы.`,
       );
       return;
     }
@@ -297,6 +348,7 @@ function ScenesPage() {
       return;
     }
     editScenes((scenes) => scenes.filter((s) => s.id !== scene.id));
+    setSelected((prev) => toggleIds(prev, [scene.id], false));
     notify("ok", `Сцена удалена: «${scene.title}».`);
   };
 
@@ -385,7 +437,9 @@ function ScenesPage() {
     return saved;
   };
 
-  const counts = useMemo(() => sectionCounts(board?.scenes ?? []), [board]);
+  // Карточки и счётчики разделов и рубрик — без архива, как считает сервер.
+  const live = useMemo(() => notArchived(board?.scenes ?? []), [board]);
+  const counts = useMemo(() => sectionCounts(live), [live]);
 
   const toggleSection = async (section: Section, visible: boolean) => {
     const shown = counts.get(section.id)?.published ?? 0;
@@ -421,6 +475,8 @@ function ScenesPage() {
   // Ссылки постоянные: окна вешают на них Escape и не должны перевешивать на каждый рендер.
   const closeDialog = useCallback(() => setDialog(null), []);
   const closeSectionDialog = useCallback(() => setSectionDialog(null), []);
+  const closeBulkDialog = useCallback(() => setBulkDialog(null), []);
+  const closeImportDialog = useCallback(() => setImportDialog(null), []);
   const finishDialog = useCallback(
     (note: string | null) => {
       setDialog(null);
@@ -429,18 +485,103 @@ function ScenesPage() {
     [notify],
   );
 
+  const index = useMemo(() => indexTags(board?.tags ?? []), [board]);
+  const rubricCounts = useMemo(() => tagCounts(board?.scenes ?? []), [board]);
+  const stages = useMemo(() => stageCounts(board?.scenes ?? []), [board]);
+  const sections = useMemo(() => sortSections(board?.sections ?? []), [board]);
+  const shown = useMemo(
+    () => (board ? filterScenes(board.scenes, filters, index.family) : []),
+    [board, filters, index],
+  );
+  const groups = useMemo(() => groupScenes(shown, sections), [shown, sections]);
+  const ordered = useMemo(() => sortScenes(shown, sort), [shown, sort]);
+  const stats = useMemo(() => sceneStats(live), [live]);
+  const dialogScene = dialog && dialog.id !== null ? (board?.scenes.find((s) => s.id === dialog.id) ?? null) : null;
+  const narrowed = filtersActive(filters);
+  // Действие — только над отмеченными среди показанных: спрятанную фильтром сцену случайно не задеть.
+  const selection = selectionOf(selected, shown);
+
+  /**
+   * Новые фильтры. Отметка остаётся у сцен, которые видны и до, и после:
+   * сцена, ушедшая из списка (скажем, в архив), не всплывёт отмеченной на другом фильтре.
+   */
+  const changeFilters = (patch: Partial<Filters>) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    if (board) setSelected(keepShown(new Set(selection.ids), filterScenes(board.scenes, next, index.family)));
+  };
+
   const openNew = () => {
     if (!board) return;
-    setDialog({ id: null, seq: ++seq.current, initial: newSceneForm(board.limits, filters) });
+    setDialog({ id: null, seq: ++seq.current, initial: newSceneForm(board.limits, filters, index.parents) });
   };
   const openEdit = (scene: Scene) => setDialog({ id: scene.id, seq: ++seq.current, initial: formFromScene(scene) });
 
-  const sections = useMemo(() => sortSections(board?.sections ?? []), [board]);
-  const shown = useMemo(() => (board ? filterScenes(board.scenes, filters) : []), [board, filters]);
-  const groups = useMemo(() => groupScenes(shown, sections), [shown, sections]);
-  const stats = useMemo(() => sceneStats(board?.scenes ?? []), [board]);
-  const dialogScene = dialog && dialog.id !== null ? (board?.scenes.find((s) => s.id === dialog.id) ?? null) : null;
-  const narrowed = filtersActive(filters);
+  const selectScene = (scene: Scene, on: boolean) => setSelected((prev) => toggleIds(prev, [scene.id], on));
+  const selectShown = (on: boolean) => {
+    const ids = shown.map((s) => s.id);
+    setSelected((prev) => toggleIds(prev, ids, on));
+  };
+
+  const openBulk = (action: BulkAction) =>
+    setBulkDialog({ seq: ++seq.current, action, scenes: shown.filter((s) => selected.has(s.id)) });
+
+  /** Итог массового действия: свежие строки — сразу, остальное (счётчики, удалённые) — перечиткой. */
+  const applyBulk = (result: BulkResult) => {
+    editScenes((scenes) => result.results.reduce((list, saved) => list.map((s) => (s.id === saved.id ? saved : s)), scenes));
+    reload();
+  };
+
+  const showTag = (tag: Tag) =>
+    changeFilters(
+      tag.kind === "technique"
+        ? { technique: filters.technique === tag.id ? "all" : tag.id }
+        : { tag: filters.tag === tag.id ? "all" : tag.id },
+    );
+
+  /** moved — подтему перенесли: сервер поставил её сценам новую категорию, перечитываем. */
+  const tagSaved = (tag: Tag, moved: boolean) => {
+    setBoard((prev) => (prev ? { ...prev, tags: replaceTag(prev.tags, tag) } : prev));
+    if (moved) reload();
+  };
+
+  const tagDeleted = (tag: Tag) => {
+    setBoard((prev) => (prev ? { ...prev, tags: prev.tags.filter((t) => t.id !== tag.id) } : prev));
+    // Ответ на удаление приходит позже клика: пока он шёл, могли поменять поиск или отметить
+    // сцены. Поэтому — от свежих фильтров (prev), а не от тех, что были на момент клика;
+    // отметки не трогаем: действие и так берёт только показанные (selectionOf).
+    setFilters((prev) =>
+      prev.tag === tag.id || prev.technique === tag.id
+        ? {
+            ...prev,
+            tag: prev.tag === tag.id ? "all" : prev.tag,
+            technique: prev.technique === tag.id ? "all" : prev.technique,
+          }
+        : prev,
+    );
+  };
+
+  const renderRow = (scene: Scene) =>
+    board && (
+      <SceneRow
+        key={scene.id}
+        scene={scene}
+        audiences={board.audiences}
+        index={index}
+        busy={busy.has(scene.id)}
+        selected={selected.has(scene.id)}
+        onSelect={selectScene}
+        onPublish={(target, published) => void publish(target, published)}
+        onPick={pick}
+        onSort={sortScene}
+        onRebuild={(target) => void rebuildFromRow(target)}
+        onEdit={openEdit}
+        onArchive={(target, archived) => void archive(target, archived)}
+        onDelete={(target) => void remove(target)}
+      />
+    );
+
+  const sortLabel = SCENE_SORTS.find((option) => option.key === sort)?.label ?? "";
 
   return (
     <div className="flex flex-col gap-6">
@@ -448,9 +589,10 @@ function ScenesPage() {
         <div className="min-w-0 max-w-3xl">
           <h1 className="text-xl font-bold">Сцены мультстудии</h1>
           <p className="mt-1 text-sm text-muted-2">
-            Библиотека готовых сцен, из которых пользователи собирают мультфильмы. Добавляйте сцены, загружайте ролик
-            превью и публикуйте: опубликованная сцена с превью сразу видна в библиотеке. Разделы — вкладки
-            библиотеки. Сцену, которую уже взяли в мультфильмы, удалить нельзя — её снимают с публикации.
+            Библиотека готовых сцен, из которых пользователи собирают мультфильмы. Новая сцена — черновик: опубликовать
+            её можно, когда есть промпт, ролик превью и отметка «Тестовая генерация проверена». Разделы — вкладки
+            библиотеки, форматы и темы — её фильтры. Сцены можно отмечать и править пачкой, выгружать в CSV/JSON и
+            загружать правки обратно. Сцену, которую уже взяли в мультфильмы, не удаляют — её убирают в архив.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -485,7 +627,11 @@ function ScenesPage() {
       {board && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Сцен" value={stats.total} />
+            <Stat
+              label="Сцен"
+              value={stats.total}
+              hint={`Без архива. В архиве: ${stages.archived}`}
+            />
             <Stat label="В библиотеке" value={stats.live} />
             <Stat
               label="Опубликованы, не видны"
@@ -493,7 +639,7 @@ function ScenesPage() {
               hint="без превью или в скрытом разделе"
               warn={stats.stuck > 0}
             />
-            <Stat label="Не опубликованы" value={stats.unpublished} />
+            <Stat label="Не опубликованы" value={stats.unpublished} hint="черновики и готовые к публикации" />
           </div>
 
           <SectionsPanel
@@ -504,87 +650,83 @@ function ScenesPage() {
             onVisible={(section, visible) => void toggleSection(section, visible)}
             onSort={sortSection}
             onEdit={(section) => setSectionDialog({ section, seq: ++seq.current })}
-            onShow={(section) =>
-              setFilters((prev) => ({ ...prev, section: prev.section === section.id ? "all" : section.id }))
-            }
+            onShow={(section) => changeFilters({ section: filters.section === section.id ? "all" : section.id })}
             onCreate={() => setSectionDialog({ section: null, seq: ++seq.current })}
+          />
+
+          <TagsPanel
+            index={index}
+            counts={rubricCounts}
+            limits={board.limits}
+            activeTag={filters.tag}
+            activeTechnique={filters.technique}
+            onShow={showTag}
+            onSaved={tagSaved}
+            onDeleted={tagDeleted}
+            onReload={reload}
+            notify={notify}
           />
 
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="text-base font-semibold">Сцены</h2>
               <span className="text-xs text-muted-2">
-                По разделам, в порядке библиотеки: меньше число «Порядок» — выше в разделе.
+                {sort === "order"
+                  ? "По разделам, в порядке библиотеки: меньше число «Порядок» — выше в разделе."
+                  : `Одним списком: ${sortLabel.toLowerCase()}.`}
               </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={String(filters.section)}
-                  aria-label="Раздел"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    const section = value === "all" || value === "none" ? value : Number(value);
-                    setFilters((prev) => ({ ...prev, section }));
-                  }}
-                  className={`${INPUT} min-h-9 max-w-full cursor-pointer`}
-                >
-                  <option value="all">Все разделы</option>
-                  {sections.map((section) => (
-                    <option key={section.id} value={section.id}>
-                      {sectionOption(section)}
-                    </option>
-                  ))}
-                  <option value="none">Без раздела</option>
-                </select>
-                <ChipGroup<Filters["audience"]>
-                  label="Для кого"
-                  options={[{ key: "all", label: "Все" }, ...board.audiences]}
-                  value={filters.audience}
-                  onChange={(audience) => setFilters((prev) => ({ ...prev, audience }))}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <ChipGroup
-                  label="Публикация"
-                  options={TRI_PUBLISHED}
-                  value={filters.published}
-                  onChange={(published) => setFilters((prev) => ({ ...prev, published }))}
-                />
-                <span className="mx-1 hidden h-5 w-px bg-border sm:inline-block" aria-hidden />
-                <ChipGroup
-                  label="«Выбор EsAI»"
-                  options={TRI_PICK}
-                  value={filters.pick}
-                  onChange={(value) => setFilters((prev) => ({ ...prev, pick: value }))}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+            <SceneFilters
+              filters={filters}
+              onChange={changeFilters}
+              onReset={() => changeFilters(NO_FILTERS)}
+              sort={sort}
+              onSort={setSort}
+              sections={sections}
+              audiences={board.audiences}
+              stages={board.stages}
+              stageCounts={stages}
+              index={index}
+              tagCounts={rubricCounts}
+              loading={loading}
+              onReload={reload}
+            />
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label
+                className={`inline-flex min-h-9 items-center gap-2 text-xs ${
+                  shown.length ? "cursor-pointer text-muted" : "text-muted-2"
+                }`}
+              >
                 <input
-                  type="search"
-                  value={filters.q}
-                  onChange={(e) => {
-                    const q = e.target.value;
-                    setFilters((prev) => ({ ...prev, q }));
+                  type="checkbox"
+                  ref={(field) => {
+                    // «Часть отмечена» — только свойством DOM, атрибута у него нет.
+                    if (field) field.indeterminate = selection.state === "some";
                   }}
-                  placeholder="название, код или текст промпта"
-                  aria-label="Поиск по сценам"
-                  maxLength={200}
-                  className={`${INPUT} min-h-9 min-w-0 flex-1 sm:w-80 sm:flex-none`}
+                  checked={selection.state === "all"}
+                  disabled={shown.length === 0}
+                  onChange={(e) => selectShown(e.currentTarget.checked)}
+                  className="h-4 w-4 cursor-pointer accent-accent"
                 />
-                {narrowed && (
-                  <button type="button" onClick={() => setFilters(NO_FILTERS)} className={`${btn()} min-h-9`}>
-                    Сбросить фильтры
-                  </button>
-                )}
-                <button type="button" onClick={reload} disabled={loading} className={`${btn()} min-h-9`}>
-                  <FiRefreshCw className={`h-3.5 w-3.5 ${loading ? "motion-safe:animate-spin" : ""}`} aria-hidden />
-                  Обновить
+                Выбрать все показанные
+              </label>
+              <span className="text-xs text-muted-2" role="status">
+                {narrowed ? `Показано ${shown.length} из ${stages.all}` : `Сцен: ${shown.length} · в архиве: ${stages.archived}`}
+                {selection.ids.length > 0 ? ` · выбрано: ${selection.ids.length}` : ""}
+              </span>
+              <div className="flex flex-wrap gap-2 sm:ml-auto">
+                <ExportButtons filters={filters} sort={sort} notify={notify} />
+                <button
+                  type="button"
+                  onClick={() => setImportDialog(++seq.current)}
+                  title="Обновить сцены из CSV или JSON: сначала проверка, потом «Применить»"
+                  className={`${btn()} min-h-9`}
+                >
+                  <FiUpload className="h-3.5 w-3.5" aria-hidden />
+                  Загрузить файл
                 </button>
-              </div>
-              <div className="text-xs text-muted-2" role="status">
-                {narrowed ? `Показано ${shown.length} из ${board.scenes.length}` : `Всего сцен: ${board.scenes.length}`}
               </div>
             </div>
 
@@ -605,11 +747,11 @@ function ScenesPage() {
             ) : shown.length === 0 ? (
               <div className={`${CARD} flex flex-col items-center gap-3 p-6 text-center text-sm text-muted-2`}>
                 Под эти фильтры сцен нет.
-                <button type="button" onClick={() => setFilters(NO_FILTERS)} className={btn()}>
+                <button type="button" onClick={() => changeFilters(NO_FILTERS)} className={btn()}>
                   Сбросить фильтры
                 </button>
               </div>
-            ) : (
+            ) : sort === "order" ? (
               <div aria-busy={loading} className={`flex flex-col gap-5 transition-opacity ${loading ? "opacity-60" : ""}`}>
                 {groups.map((group) => (
                   <div key={group.section?.id ?? "none"} className="flex flex-col gap-3">
@@ -621,25 +763,26 @@ function ScenesPage() {
                         {group.scenes.length}
                       </span>
                     </h3>
-                    <ul className="flex flex-col gap-3">
-                      {group.scenes.map((scene) => (
-                        <SceneRow
-                          key={scene.id}
-                          scene={scene}
-                          audiences={board.audiences}
-                          busy={busy.has(scene.id)}
-                          onPublish={(target, published) => void publish(target, published)}
-                          onPick={pick}
-                          onSort={sortScene}
-                          onRebuild={(target) => void rebuildFromRow(target)}
-                          onEdit={openEdit}
-                          onDelete={(target) => void remove(target)}
-                        />
-                      ))}
-                    </ul>
+                    <ul className="flex flex-col gap-3">{group.scenes.map(renderRow)}</ul>
                   </div>
                 ))}
               </div>
+            ) : (
+              <ul
+                aria-busy={loading}
+                className={`flex flex-col gap-3 transition-opacity ${loading ? "opacity-60" : ""}`}
+              >
+                {ordered.map(renderRow)}
+              </ul>
+            )}
+
+            {selection.ids.length > 0 && (
+              <BulkBar
+                count={selection.ids.length}
+                actions={board.bulkActions}
+                onRun={openBulk}
+                onClear={() => setSelected(new Set())}
+              />
             )}
           </section>
         </>
@@ -655,6 +798,8 @@ function ScenesPage() {
           audiences={board.audiences}
           aspects={board.aspects}
           limits={board.limits}
+          index={index}
+          tagCounts={rubricCounts}
           onCreate={createScene}
           onUpdate={updateScene}
           onUpload={uploadPreview}
@@ -674,35 +819,29 @@ function ScenesPage() {
         />
       )}
 
-      <Notices list={notices} onClose={close} />
-    </div>
-  );
-}
+      {bulkDialog && board && (
+        <BulkDialog
+          key={bulkDialog.seq}
+          action={bulkDialog.action}
+          scenes={bulkDialog.scenes}
+          index={index}
+          limits={board.limits}
+          onApplied={applyBulk}
+          onClose={closeBulkDialog}
+        />
+      )}
 
-function ChipGroup<K extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { key: K; label: string }[];
-  value: K;
-  onChange: (key: K) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
-      {options.map((option) => (
-        <button
-          key={option.key}
-          type="button"
-          aria-pressed={value === option.key}
-          onClick={() => onChange(option.key)}
-          className={`${chip(value === option.key)} min-h-9`}
-        >
-          {option.label}
-        </button>
-      ))}
+      {importDialog !== null && board && (
+        <ImportDialog
+          key={importDialog}
+          index={index}
+          audiences={board.audiences}
+          onApplied={reload}
+          onClose={closeImportDialog}
+        />
+      )}
+
+      <Notices list={notices} onClose={close} />
     </div>
   );
 }

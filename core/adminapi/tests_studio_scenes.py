@@ -10,6 +10,7 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from ai.models import GPTModels
@@ -152,8 +153,9 @@ class CreateTests(ScenesCase):
     def test_validation_in_russian(self):
         cases = [
             ({"title": ""}, "Название"),
-            ({"scene_prompt": "  "}, "Промпт сцены"),
             ({"audience": "pets"}, "kids или adults"),
+            # ТЗ «300 сцен»: новая сцена — всегда черновик, публикация — после промпта, превью и теста.
+            ({"is_active": True}, "черновиком"),
             ({"is_pick": "true"}, "true или false"),
             ({"is_active": 1}, "true или false"),
             ({"duration": 40}, "от 2 до 15"),
@@ -218,7 +220,9 @@ class EditTests(ScenesCase):
         self.row = self.create(section_id=self.section.pk).data
         self.preset = CartoonPreset.objects.get(pk=self.row["id"])
         self.preset.preview_video = "cartoon/previews/new.mp4"
-        self.preset.save(update_fields=["preview_video"])
+        # Тестовая генерация проверена (ТЗ «300 сцен», п. 12) — без этого публикации нет.
+        self.preset.tested_at = timezone.now()
+        self.preset.save(update_fields=["preview_video", "tested_at"])
 
     def patch(self, body, pk=None):
         return self.api.patch(self.url("studio-scene", pk or self.preset.pk), body, format="json")
@@ -233,9 +237,22 @@ class EditTests(ScenesCase):
         self.assertNotIn(self.preset.slug, self.public())
 
     def test_published_scene_without_preview_is_not_shown(self):
+        # Публикация без превью теперь отказ; превью, пропавшее у опубликованной сцены, прячет её.
+        self.assertEqual(self.patch({"is_active": True}).status_code, 200)
         CartoonPreset.objects.filter(pk=self.preset.pk).update(preview_video="")
-        self.assertEqual(self.patch({"is_active": True}).data["state"], "no_preview")
+        self.assertEqual(self.api.get(self.url("studio-scene", self.preset.pk)).data["state"], "no_preview")
         self.assertNotIn(self.preset.slug, self.public())
+
+    def test_publish_needs_prompt_preview_and_test(self):
+        CartoonPreset.objects.filter(pk=self.preset.pk).update(preview_video="", tested_at=None, scene_prompt="")
+        response = self.patch({"is_active": True})
+        self.assertEqual(response.status_code, 400)
+        for words in ("промпта", "превью", "Тестовая генерация"):
+            self.assertIn(words, response.data["detail"])
+        self.assertFalse(CartoonPreset.objects.get(pk=self.preset.pk).is_active)
+        row = self.api.get(self.url("studio-scene", self.preset.pk)).data
+        self.assertEqual(row["stage"], "draft")
+        self.assertEqual(len(row["publish_blockers"]), 3)
 
     def test_hidden_section_hides_its_scenes(self):
         self.patch({"is_active": True})
@@ -332,7 +349,9 @@ def stored(folder) -> set:
 class PreviewTests(ScenesCase):
     def setUp(self):
         super().setUp()
-        self.row = self.create(is_active=True).data
+        self.row = self.create().data
+        # Опубликованная сцена (как до ТЗ «300 сцен»): превью меняют и у живых сцен.
+        CartoonPreset.objects.filter(pk=self.row["id"]).update(is_active=True, tested_at=timezone.now())
         self.preset = CartoonPreset.objects.get(pk=self.row["id"])
         self.poster = png()
 
@@ -362,6 +381,20 @@ class PreviewTests(ScenesCase):
         self.preset.refresh_from_db()
         self.assertFalse(self.preset.preview_video)
         self.assertEqual(self.logs().count(), logged)
+
+    def test_preview_does_not_publish_untested_scene(self):
+        # «Опубликованная» сцена без превью людям не видна. Превью не должно выкатить её в
+        # библиотеку без отметки теста — сцена уходит в черновики (B3, правило публикации).
+        CartoonPreset.objects.filter(pk=self.preset.pk).update(tested_at=None)
+        with (patch("cartoon.clips.make_clip", return_value=b"light"),
+              patch("ai.video_edit.extract_poster", return_value=self.poster),
+              self.captureOnCommitCallbacks(execute=True)):
+            response = self.upload(mp4())
+        self.assertEqual(response.status_code, 202, response.data)
+        self.preset.refresh_from_db()
+        self.assertTrue(self.preset.preview_video)
+        self.assertFalse(self.preset.is_active)
+        self.assertNotIn(self.preset.slug, self.public())
 
     def test_upload_builds_clip_poster_and_thumb_in_the_background(self):
         with patch("cartoon.clips.make_clip", return_value=b"light") as clip, \

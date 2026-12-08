@@ -3,10 +3,15 @@
 import { useEffect, useState } from "react";
 import { FiRefreshCw, FiUpload, FiX } from "react-icons/fi";
 import { Badge, INPUT_LG, Switch, btn } from "../vstudio-showcase/parts";
+import CatalogFields from "./CatalogFields";
 import Dialog from "./Dialog";
-import { Choice, Field, ScenePreview } from "./sceneParts";
+import PublishFields from "./PublishFields";
+import { SimilarScenes, SlugStatus } from "./SimilarScenes";
+import type { TagCount, TagIndex } from "./catalogAdmin";
+import { Choice, Field, LEGEND, ScenePreview, TEXTAREA } from "./sceneParts";
 import {
-  createBody,
+  collapse,
+  draftBody,
   fmtMb,
   previewFileError,
   previewLabel,
@@ -15,13 +20,17 @@ import {
   sceneChanges,
   sceneWarnings,
   sectionOption,
-  validateScene,
+  splitPublish,
+  stageLabel,
+  stageNote,
+  validateDraft,
   type AudienceOption,
   type Limits,
   type Scene,
   type SceneForm,
   type Section,
 } from "./scenesAdmin";
+import { useSceneCheck } from "./useSceneCheck";
 
 /** Ответ страницы на запрос окна: сцена с сервера или текст отказа. */
 export type Saved = { scene: Scene | null; error: string | null };
@@ -60,9 +69,6 @@ function readSeconds(src: string): Promise<number | null> {
   });
 }
 
-const LEGEND = "mb-1 text-xs font-semibold uppercase tracking-wide text-muted-2";
-const TEXTAREA = `${INPUT_LG} mt-1.5 block w-full resize-y leading-relaxed`;
-
 type Props = {
   /**
    * null — новая сцена. Созданную страница передаёт сюда же: если ролик не
@@ -74,6 +80,9 @@ type Props = {
   audiences: AudienceOption[];
   aspects: string[];
   limits: Limits;
+  /** Рубрики: форматы, темы, приёмы — и сколько сцен у каждой. */
+  index: TagIndex;
+  tagCounts: ReadonlyMap<number, TagCount>;
   onCreate: (body: Record<string, unknown>) => Promise<Saved>;
   onUpdate: (scene: Scene, changes: Record<string, unknown>) => Promise<Saved>;
   onUpload: (scene: Scene, file: File) => Promise<Saved>;
@@ -84,10 +93,15 @@ type Props = {
 };
 
 /**
- * Сцена библиотеки целиком: названия на трёх языках, место в библиотеке,
- * формат, английские промпты для моделей и ролик превью. Одно «Сохранить»
+ * Сцена библиотеки целиком: названия на трёх языках, каталог (сюжет,
+ * персонажи, форматы, темы, приём, заметка), место в библиотеке, формат,
+ * английские промпты для моделей, ролик превью и публикация. Одно «Сохранить»
  * создаёт или правит сцену и следом отправляет выбранный ролик — так новая
  * сцена с превью появляется за один шаг.
+ *
+ * ТЗ «300 сцен»: новая сцена — всегда черновик (промпт может подождать);
+ * опубликовать можно только сцену с промптом, превью и отметкой теста. Если
+ * публикуют вместе с новым роликом — публикация уходит последней, после ролика.
  */
 export default function SceneDialog({
   scene,
@@ -96,6 +110,8 @@ export default function SceneDialog({
   audiences,
   aspects,
   limits,
+  index,
+  tagCounts,
   onCreate,
   onUpdate,
   onUpload,
@@ -120,6 +136,14 @@ export default function SceneDialog({
 
   const set = (patch: Partial<SceneForm>) => setForm((prev) => ({ ...prev, ...patch }));
 
+  // Похожие названия и свободен ли код — пока печатают. У готовой сцены — только если название правят.
+  const check = useSceneCheck({
+    title: form.title,
+    slug: creating ? form.slug : "",
+    exclude: scene?.id ?? null,
+    enabled: scene === null || collapse(form.title) !== scene.title,
+  });
+
   const choose = async (file: File) => {
     setError(null);
     const problem = previewFileError(file, limits);
@@ -140,7 +164,8 @@ export default function SceneDialog({
 
   const submit = async () => {
     if (busy) return;
-    const problem = validateScene(form, limits, aspects, creating) ?? staged?.error ?? null;
+    // Черновик сохраняется и без промпта; чего не хватит для публикации — видно в «Публикации».
+    const problem = validateDraft(form, limits, aspects, creating) ?? staged?.error ?? null;
     if (problem) {
       setError(problem);
       return;
@@ -148,9 +173,10 @@ export default function SceneDialog({
     setError(null);
     let current = scene;
     const created = current === null;
+    let publish = false;
     if (current === null) {
       setBusy("Создаю…");
-      const res = await onCreate(createBody(form, limits));
+      const res = await onCreate(draftBody(form, limits));
       if (!res.scene) {
         setBusy(null);
         setError(res.error);
@@ -162,10 +188,12 @@ export default function SceneDialog({
       const sort = String(current.sort);
       setForm((prev) => (prev.sort.trim() ? prev : { ...prev, sort }));
     } else {
-      const changes = sceneChanges(current, form, limits);
-      if (Object.keys(changes).length > 0) {
+      // Публикацию с новым роликом — последней: сервер проверяет превью в момент публикации.
+      const split = splitPublish(sceneChanges(current, form, limits), staged !== null);
+      publish = split.publish;
+      if (Object.keys(split.first).length > 0) {
         setBusy("Сохраняю…");
-        const res = await onUpdate(current, changes);
+        const res = await onUpdate(current, split.first);
         if (!res.scene) {
           setBusy(null);
           setError(res.error);
@@ -187,9 +215,21 @@ export default function SceneDialog({
         return;
       }
       current = res.scene;
+      // Ролик ушёл: если дальше что-то не выйдет, повторное «Сохранить» не пошлёт его второй раз.
+      setStaged(null);
+    }
+    if (publish) {
+      setBusy("Публикую…");
+      const res = await onUpdate(current, { is_active: true });
+      if (!res.scene) {
+        setBusy(null);
+        setError(`Сохранено и ролик загружен, но опубликовать не удалось: ${res.error}`);
+        return;
+      }
+      current = res.scene;
     }
     setBusy(null);
-    onDone(savedNote(current, { created, uploaded: staged !== null }));
+    onDone([savedNote(current, { created, uploaded: staged !== null }), stageNote(current)].filter(Boolean).join(" "));
   };
 
   const rebuild = async () => {
@@ -207,8 +247,17 @@ export default function SceneDialog({
   const maxMb = Math.floor(limits.previewMaxBytes / (1024 * 1024));
   const price = scene && scene.credits !== null ? `цена для пользователя: ${scene.credits} кр` : "";
   const facts = scene
-    ? [`Код: ${scene.slug}`, `в мультфильмах: ${scene.usedIn}`, price].filter(Boolean).join(" · ")
-    : "Новая сцена не видна в библиотеке, пока вы её не опубликуете.";
+    ? [
+        `Код: ${scene.slug}`,
+        `этап: ${stageLabel(scene).label.toLowerCase()}`,
+        `в мультфильмах: ${scene.usedIn}`,
+        `запусков: ${scene.usageCount}`,
+        price,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "Новая сцена сохраняется черновиком и не видна в библиотеке, пока вы её не опубликуете.";
+  const hasPreview = (scene?.preview.video ?? null) !== null || (staged !== null && staged.error === null);
 
   return (
     <Dialog
@@ -293,6 +342,7 @@ export default function SceneDialog({
             />
           </Field>
         </div>
+        <SimilarScenes check={check} />
         {/* Помощника перевода в проекте нет (см. отчёт EF_F1) — кнопки «перевести» не обещаем. */}
         <p className="text-xs text-muted-2">
           EN и KG заполняются вручную. Пустое поле — на этом языке сайт покажет русский текст.
@@ -315,7 +365,10 @@ export default function SceneDialog({
             />
           </Field>
         )}
+        {creating && <SlugStatus check={check} slug={form.slug} />}
       </fieldset>
+
+      <CatalogFields form={form} set={set} index={index} counts={tagCounts} limits={limits} />
 
       <fieldset className="min-w-0 space-y-3">
         <legend className={LEGEND}>В библиотеке</legend>
@@ -352,13 +405,8 @@ export default function SceneDialog({
         <p className="text-xs text-muted-2">
           По ней сцена попадает под переключатель «Для детей / Для взрослых» библиотеки; от неё же зависит стиль кадра.
         </p>
+        {/* «Опубликована» — в «Публикации», рядом с тем, чего для неё не хватает. */}
         <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Switch
-            on={form.published}
-            label="Опубликована"
-            title="Видна в библиотеке, когда у неё есть превью и её раздел не скрыт"
-            onChange={(published) => set({ published })}
-          />
           <Switch
             on={form.pick}
             label="«Выбор EsAI»"
@@ -398,8 +446,8 @@ export default function SceneDialog({
       <fieldset className="min-w-0 space-y-3">
         <legend className={LEGEND}>Промпты для моделей — по-английски</legend>
         <Field
-          label="Промпт сцены *"
-          hint="Что происходит в кадре, от третьего лица. Героя обозначайте словом character: «The character flies above the city at sunset». Пользователь промпт не видит."
+          label="Промпт сцены"
+          hint="Что происходит в кадре, от третьего лица. Героя обозначайте словом character: «The character flies above the city at sunset». Пользователь промпт не видит. Черновик можно сохранить без промпта, опубликовать — нет."
         >
           <textarea
             lang="en"
@@ -526,6 +574,8 @@ export default function SceneDialog({
           />
         </label>
       </fieldset>
+
+      <PublishFields scene={scene} form={form} set={set} hasPreview={hasPreview} />
     </Dialog>
   );
 }

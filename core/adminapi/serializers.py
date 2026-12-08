@@ -228,6 +228,9 @@ class GPTModelAdminSerializer(serializers.ModelSerializer):
 class TokenPackageAdminSerializer(serializers.ModelSerializer):
     price = serializers.DecimalField(
         max_digits=12, decimal_places=2, coerce_to_string=False, required=False)
+    # Акция (plans/sale.py): процент и срок. Проверяются в validate() вместе.
+    sale_percent = serializers.IntegerField(min_value=0, required=False)
+    sale_ends_at = serializers.DateTimeField(required=False, allow_null=True)
 
     class Meta:
         model = TokenPackage
@@ -240,10 +243,50 @@ class TokenPackageAdminSerializer(serializers.ModelSerializer):
             "description_en", "description_kg",
             # Оплата в боте: цена в Stars и бонус; подсказка считается по курсу.
             "stars_price", "stars_bonus_tokens", "stars_suggested",
+            # Акция: настройка и что из неё выходит сейчас (цена, сколько осталось).
+            "sale_percent", "sale_ends_at", "sale_now",
         ]
-        read_only_fields = ["id", "stars_suggested"]
+        read_only_fields = ["id", "stars_suggested", "sale_now"]
 
     stars_suggested = serializers.SerializerMethodField()
+    sale_now = serializers.SerializerMethodField()
+
+    def get_sale_now(self, obj):
+        from plans.sale import package_price
+
+        now = timezone.now()
+        pp = package_price(obj, now)
+        if not pp.on_sale:
+            return {"active": False, "price": str(pp.price), "seconds_left": None}
+        return {"active": True, "price": str(pp.price),
+                "seconds_left": max(0, int((pp.ends_at - now).total_seconds()))}
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        from plans.sale import sale_errors
+
+        inst = self.instance
+        percent = attrs.get("sale_percent", getattr(inst, "sale_percent", 0))
+        if "sale_percent" in attrs and not percent:
+            # Акцию сняли — срок больше ни к чему, чтобы не путал в списке.
+            attrs["sale_ends_at"] = None
+        ends_at = attrs.get("sale_ends_at", getattr(inst, "sale_ends_at", None))
+        price = attrs.get("price", getattr(inst, "price", None))
+        # Проверяем акцию, только если её трогали: правка названия или цены у
+        # пакета с давно кончившейся акцией не должна упираться в «время прошло».
+        touched = inst is None or any(
+            key in attrs and attrs[key] != getattr(inst, key) for key in ("sale_percent", "sale_ends_at"))
+        if percent and touched:
+            errors = sale_errors(percent, ends_at, price)
+            if errors:
+                raise serializers.ValidationError(errors)
+        elif percent and "price" in attrs and ends_at is not None and ends_at > timezone.now():
+            from plans.sale import sale_price
+
+            if sale_price(price, percent) is None:
+                raise serializers.ValidationError(
+                    {"price": "С этой ценой скидка по акции цену не изменит — поправьте процент или снимите акцию."})
+        return attrs
 
     def get_stars_suggested(self, obj):
         try:

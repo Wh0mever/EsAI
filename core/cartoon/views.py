@@ -519,10 +519,10 @@ class PresetsView(StudioPublicAPIView):
         # Без превью сцену не показываем: карточка с пустым прямоугольником
         # хуже её отсутствия, а библиотека наполняется постепенно. Скрытый в
         # панели раздел прячет и свои сцены — иначе они оставались во «Всех».
-        qs = CartoonPreset.objects.filter(is_active=True).exclude(
+        qs = CartoonPreset.objects.filter(is_active=True, archived_at__isnull=True).exclude(
             preview_video="").filter(
             Q(category__isnull=True) | Q(category__is_active=True)).select_related(
-            "image_model", "video_model", "category").order_by(
+            "image_model", "video_model", "category").prefetch_related("tags").order_by(
             "category__sort_order", "sort_order", "id")
         lang = _lang(request)
         # Формат мультфильма человека (необязательно): в режиме markup от него
@@ -546,14 +546,27 @@ class PresetsView(StudioPublicAPIView):
             settings = feed_settings(request.query_params, project, memo=memo)
         except SettingsError as exc:
             return Response(exc.payload(), status=exc.status)
-        presets = [preset_json(p, lang, aspect, settings, memo) for p in qs]
+        from . import catalog
+
+        # ТЗ «300 сцен»: у сцены — коды её форматов и тем (с подтемами) и описание для
+        # поиска; рядом — дерево рубрик, где есть что показать. Фильтрует сама страница.
+        tags = catalog.visible_tags()
+        presets = []
+        for p in qs:
+            row = preset_json(p, lang, aspect, settings, memo)
+            row["tags"] = catalog.preset_tag_slugs(p, tags)
+            row["description"] = p.description
+            presets.append(row)
         used = {p["category"] for p in presets}
+        used_tags = {slug for p in presets for slug in p["tags"]}
         cats = CartoonCategory.objects.filter(is_active=True)
         body = {
             # Пустые разделы не показываем: человек ткнёт и увидит ничего.
+            # Разделы — прежнее деление: им пользуется Telegram-бот и старые клиенты.
             "categories": [category_json(c, lang) for c in cats if c.slug in used],
             "presets": presets,
-            "popular": self._popular(),
+            "popular": catalog.popular_slugs({p["slug"] for p in presets}),
+            "taxonomy": catalog.taxonomy_json(tags, used_tags, lang),
         }
         if settings is not None:
             body["settings"] = {
@@ -564,12 +577,9 @@ class PresetsView(StudioPublicAPIView):
 
     @staticmethod
     def _popular(limit: int = 12) -> list:
-        """Что чаще всего берут в ленту.
-
-        Считаем по реальным добавлениям, а не по галочке в админке: подборка
-        «Популярное», собранная руками, врёт ровно до первого пользователя.
-        Пока данных мало, подборки просто нет — пустая вкладка хуже честного
-        её отсутствия.
+        """Прежний расчёт «Популярного» — по добавлениям в ленту. Не используется:
+        с 08.12.2026 (ТЗ «300 сцен») подборка считается по успешным запускам
+        (CartoonPreset.usage_count, catalog.popular_slugs). Оставлен для сверки.
         """
         from django.db.models import Count
 
@@ -708,7 +718,8 @@ class StartView(StudioPublicAPIView):
         price = cache.get(self.CACHE_KEY)
         if price is None:
             counts: Counter = Counter()
-            qs = CartoonPreset.objects.filter(is_active=True).exclude(preview_video="").filter(
+            qs = CartoonPreset.objects.filter(is_active=True, archived_at__isnull=True).exclude(
+                preview_video="").filter(
                 Q(category__isnull=True) | Q(category__is_active=True)).select_related("image_model")
             for preset in qs:
                 try:
@@ -747,7 +758,8 @@ class PricingView(StudioPublicAPIView):
         # мультфильм стоил бы цену Mini.
         memo: dict = {}
         model, resolution, duration = new_project_settings(memo)
-        presets = CartoonPreset.objects.filter(is_active=True).select_related("image_model", "video_model")
+        presets = CartoonPreset.objects.filter(is_active=True, archived_at__isnull=True).select_related(
+            "image_model", "video_model")
 
         def price(p):
             if model is None:
@@ -1166,7 +1178,8 @@ class ProjectImportView(StudioAPIView):
             except (TypeError, ValueError):
                 ids.append(None)
         presets = {p.pk: p for p in CartoonPreset.objects.filter(
-            pk__in=[i for i in ids if i], is_active=True).exclude(slug=_custom_slug())}
+            # Архивная сцена (B3) людям не выдаётся, даже если галочка «Показывать» осталась.
+            pk__in=[i for i in ids if i], is_active=True, archived_at__isnull=True).exclude(slug=_custom_slug())}
         custom_base = None
 
         # Настройки дока из черновика гостя. Черновик мог устареть (модель
@@ -1375,7 +1388,7 @@ class ProjectScenesView(StudioAPIView):
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         else:
             preset = CartoonPreset.objects.filter(
-                pk=request.data.get("preset_id"), is_active=True
+                pk=request.data.get("preset_id"), is_active=True, archived_at__isnull=True
             ).select_related("image_model", "video_model").first()
             if not preset or preset.slug == _custom_slug():
                 return Response({"detail": "Сцена не найдена"}, status=status.HTTP_400_BAD_REQUEST)
@@ -1542,7 +1555,7 @@ class PresetTryOnView(StudioPublicAPIView):
 
     def post(self, request, pk):
         preset = CartoonPreset.objects.filter(
-            pk=pk, is_active=True).select_related("image_model").first()
+            pk=pk, is_active=True, archived_at__isnull=True).select_related("image_model").first()
         if not preset:
             return Response({"detail": "Сцена не найдена"},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -1829,6 +1842,28 @@ def _scene_changed(scene, lang: str) -> Response:
                      "scene": scene_json(scene, lang)}, status=status.HTTP_409_CONFLICT)
 
 
+def _scene_unavailable() -> Response:
+    """409: сцену библиотеки сняли на доработку и очистили промпт (черновик без промпта —
+    B3, 300 сцен). Снимать нечего: режиссёр получил бы пустое «Shot:», а кредиты бы
+    списались. Ничего не снято и не списано; человек меняет сцену на другую."""
+    text = "Эта сцена библиотеки сейчас на доработке — замените её другой сценой. Ничего не списано"
+    return Response({"detail": text, "error": text, "error_code": "scene_unavailable"},
+                    status=status.HTTP_409_CONFLICT)
+
+
+def _library_scene_gone(scene) -> bool:
+    """Сцена ленты взята из библиотеки, а у сцены библиотеки промпта больше нет.
+
+    Снятая с публикации или убранная в архив сцена с промптом снимается, как и
+    раньше: у людей она уже в ленте, и рабочий промпт даёт ту же сцену. Своя
+    сцена (custom_text) берёт промпт из своего текста — служебный пресет пуст.
+    """
+    if (scene.custom_text or "").strip():
+        return False
+    preset = scene.preset
+    return not (preset.scene_prompt or "").strip()
+
+
 def _queue_render(request, scene, *, new_keyframe: bool = False, quoted: int | None = None,
                   allowed: tuple = RESHOOT_STATUSES, expect_video: str | None = None) -> Response:
     """Отправить сцену в съёмку: проверить баланс и перевести её в «Ожидает».
@@ -1866,6 +1901,8 @@ def _queue_render(request, scene, *, new_keyframe: bool = False, quoted: int | N
     from .pricing import line_voice_credits, reserved_credits, snapshot_fields
 
     lang = _lang(request)
+    if _library_scene_gone(scene):
+        return _scene_unavailable()
     character = scene.character or scene.project.character
     if not new_keyframe:
         # Кадр, который человек уже видел в примерке (и оплатил), съёмка возьмёт

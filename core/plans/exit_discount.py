@@ -77,6 +77,23 @@ def _get_enabled() -> bool:
         return bool(settings.EXIT_DISCOUNT_ENABLED)
 
 
+def _popup_allowed() -> bool:
+    """Можно ли предложить скидку «при уходе».
+
+    Клиент заменил её акцией на пакеты (ТЗ Fara 06.12.2026, plans/sale.py):
+    пока идёт акция, окно не показывается, даже если в настройках скидка
+    включена, — иначе у одного покупателя оказались бы две скидки сразу.
+    """
+    if not _get_enabled():
+        return False
+    try:
+        from .sale import any_sale_active
+
+        return not any_sale_active()
+    except Exception:  # noqa: BLE001 — сбой проверки не должен открывать окно
+        return False
+
+
 def _find_offer(user, device_key: str):
     """Ищет существующий оффер по user, иначе по device_key.
 
@@ -187,7 +204,7 @@ class ExitDiscountStatusView(APIView):
             # Гость без device_key — не создаём мусорных строк, просто говорим "не положено".
             return Response({"eligible_for_popup": False, "active": None}, status=drf_status.HTTP_200_OK)
 
-        enabled = _get_enabled()
+        enabled = _popup_allowed()
         offer = _find_offer(user, device_key)
 
         if offer is None:
@@ -224,10 +241,23 @@ class ExitDiscountShowView(APIView):
                 status=drf_status.HTTP_400_BAD_REQUEST,
             )
 
+        existing = _find_offer(user, device_key)
+        if existing is not None and existing.shown_at is not None:
+            # Уже показывали — не сбрасываем таймер повторным триггером exit-intent.
+            return Response(
+                {"percent": existing.percent, "expires_at": existing.expires_at},
+                status=drf_status.HTTP_200_OK,
+            )
+        if not _popup_allowed():
+            # Скидка выключена в настройках или идёт акция на пакеты. Окно
+            # витрина и так не откроет (status/ ответит «не положено»), но
+            # прямым запросом скидку тоже не получить.
+            return Response({"detail": "exit_discount_off"}, status=drf_status.HTTP_409_CONFLICT)
+
         offer, _created = _get_or_create_offer(user, device_key)
 
         if offer.shown_at is not None:
-            # Уже показывали — не сбрасываем таймер повторным триггером exit-intent.
+            # Показ успел зафиксировать параллельный запрос.
             return Response(
                 {"percent": offer.percent, "expires_at": offer.expires_at},
                 status=drf_status.HTTP_200_OK,

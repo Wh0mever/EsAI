@@ -177,6 +177,7 @@ class UserSubscriptionAdmin(admin.ModelAdmin):
 class TokenPackageAdmin(admin.ModelAdmin):
     list_display = (
         "id", "name", "tokens", "bonus_tokens", "price", "currency",
+        "sale_percent", "sale_ends_at",
         "badge", "featured", "is_active", "sort_order",
     )
     list_editable = ("tokens", "bonus_tokens", "price", "badge", "featured", "is_active", "sort_order")
@@ -188,6 +189,11 @@ class TokenPackageAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("name", "tokens", "bonus_tokens", "price", "currency",
                            "badge", "description", "featured", "is_active", "sort_order")}),
+        ("Акция", {
+            "description": "Скидка для всех покупателей до указанного времени: на витрине старая цена "
+                           "зачёркнута и идёт обратный отсчёт. Цена выше не меняется.",
+            "fields": ("sale_percent", "sale_ends_at"),
+        }),
         ("Переводы витрины", {
             "classes": ("collapse",),
             "description": "Пусто — на английской и кыргызской странице покажется русский текст.",

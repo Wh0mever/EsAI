@@ -2,8 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { FiFilm, FiPlay } from "react-icons/fi";
-import { chip } from "../vstudio-showcase/parts";
+import { INPUT_LG, chip } from "../vstudio-showcase/parts";
 import type { ScenePreview as Preview } from "./scenesAdmin";
+
+/** Заголовок группы полей в окнах страницы. */
+export const LEGEND = "mb-1 text-xs font-semibold uppercase tracking-wide text-muted-2";
+export const TEXTAREA = `${INPUT_LG} mt-1.5 block w-full resize-y leading-relaxed`;
 
 /**
  * Превью сцены. Ролик не грузится, пока его не попросили: сцен в библиотеке
@@ -76,6 +80,35 @@ export function Field({
       {children}
       {hint && <span className="mt-1 block text-xs text-muted-2">{hint}</span>}
     </label>
+  );
+}
+
+/** Фильтр чипами: один из вариантов, нажатый — подсвечен. */
+export function ChipGroup<K extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { key: K; label: string }[];
+  value: K;
+  onChange: (key: K) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      {options.map((option) => (
+        <button
+          key={option.key}
+          type="button"
+          aria-pressed={value === option.key}
+          onClick={() => onChange(option.key)}
+          className={`${chip(value === option.key)} min-h-9`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 

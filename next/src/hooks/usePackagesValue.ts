@@ -41,16 +41,26 @@ export function usePackagesValue(enabled: boolean = true): UsePackagesValueResul
   // считается для конкретного языка: после переключения нужны новые данные.
   const { i18n } = useTranslation();
   const lang = apiLang(i18n.language);
-  // Язык, для которого пакеты УЖЕ загружены. Ставится только при успехе:
+  // Что УЖЕ загружено: язык и номер перечитывания. Ставится только при успехе:
   // раньше флаг ставился до запроса, и один сбой сети навсегда оставлял
   // TopUpModal пустым — повторного запроса не было.
   const loadedRef = useRef<string | null>(null);
+  // Язык последней успешной загрузки: перечитывание тех же данных идёт тихо, без скелета.
+  const langLoadedRef = useRef<string | null>(null);
+  const receivedAtRef = useRef(0);
+  // Акция на пакеты (core/plans/sale.py): кончилась — перечитать, сервер уже отдаёт
+  // обычную цену; иначе главная до перезагрузки показывала бы зачёркнутую цену.
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    if (!enabled || loadedRef.current === lang) return;
+    const key = `${lang}#${reload}`;
+    if (!enabled || loadedRef.current === key) return;
     let cancelled = false;
-    setLoading(true);
-    setError(false);
+    const quiet = langLoadedRef.current === lang;
+    if (!quiet) {
+      setLoading(true);
+      setError(false);
+    }
     (async () => {
       try {
         const res = await fetchData<{ packages: PkgWithValue[] }>(
@@ -63,21 +73,49 @@ export function usePackagesValue(enabled: boolean = true): UsePackagesValueResul
         const list = Array.isArray(res?.data?.packages) ? res.data!.packages : [];
         if (res?.ok && list.length) {
           const sorted = [...list].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-          loadedRef.current = lang;
+          loadedRef.current = key;
+          langLoadedRef.current = lang;
+          receivedAtRef.current = Date.now();
           setData(sorted);
-        } else {
+          setError(false);
+        } else if (!quiet) {
           setError(true);
         }
       } catch {
-        if (!cancelled) setError(true);
+        if (!cancelled && !quiet) setError(true);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !quiet) setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [enabled, lang]);
+  }, [enabled, lang, reload]);
+
+  useEffect(() => {
+    if (!enabled || !data.length) return;
+    const left = data
+      .map((p) => Number(p.sale?.seconds_left))
+      .filter((s) => Number.isFinite(s) && s > 0);
+    let timer: number | undefined;
+    if (left.length) {
+      const end = receivedAtRef.current + Math.min(...left) * 1000;
+      // setTimeout дольше ~24,8 сут срабатывает сразу — дальние сроки дробим.
+      const wait = Math.min(Math.max(0, end - Date.now()) + 500, 6 * 3600_000);
+      timer = window.setTimeout(() => setReload((n) => n + 1), wait);
+    }
+    // Вернулись на вкладку спустя минуту — акцию могли поставить или снять в админке.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - receivedAtRef.current > 60_000) {
+        setReload((n) => n + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [enabled, data]);
 
   return { data, loading, error };
 }

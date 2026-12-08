@@ -17,6 +17,8 @@ import {
 } from "@/components/vstudio/ui/skin";
 import type { StudioCharacter } from "./CharacterPicker";
 import type { Audience, CardPrice, Category, PickNext, Preset } from "./cartoonTypes";
+import CatalogFilters, { type CatalogFacets } from "./library/CatalogFilters";
+import { NO_FILTER, isFiltered, type CatalogFilter, type Taxonomy } from "./library/catalogFilter";
 import SceneCard, { SceneGridSkeleton } from "./library/SceneCard";
 import { CS_ANCHOR, CS_CHIP, CS_EMPTY, CS_GAP, CS_HEAD, CS_NOTE_GOLD, CS_SKELETON } from "./ui/cartoonSkin";
 
@@ -33,6 +35,17 @@ export type SceneLibraryProps = {
   hasPicks: boolean;
   /** "" — все, "__popular", "__pick" или slug раздела. */
   activeCat: string;
+  /**
+   * Каталог по ТЗ «300 сцен»: поиск, подборки, форматы и темы с подтемами.
+   * null — рубрик ещё нет, остаются прежние разделы (activeCat).
+   */
+  catalog?: {
+    taxonomy: Taxonomy;
+    filter: CatalogFilter;
+    facets: CatalogFacets;
+    found: number;
+    onFilter: (f: CatalogFilter) => void;
+  } | null;
   audience: Audience;
   selected: StudioCharacter | null;
   /** Герои, уже поставленные в сцены открытой ленты. */
@@ -82,6 +95,7 @@ export default function SceneLibrary({
   hasPopular,
   hasPicks,
   activeCat,
+  catalog = null,
   audience,
   selected,
   frames,
@@ -140,6 +154,8 @@ export default function SceneLibrary({
   // Витрина пуста после загрузки: при детской или взрослой аудитории — нет сцен
   // для неё; при «всех» — нет вовсе (сбой загрузки уже сказан плашкой над лентой).
   const empty = !loading && presets.length === 0 && restCount === 0;
+  // Пусто из-за фильтров каталога — говорим об этом и даём сбросить.
+  const filteredOut = empty && catalog !== null && isFiltered(catalog.filter);
 
   return (
     <section
@@ -289,6 +305,16 @@ export default function SceneLibrary({
             <span key={i} className={vx("h-10 w-24 shrink-0 rounded-full md:h-9", CS_SKELETON)} />
           ))}
         </div>
+      ) : catalog ? (
+        <CatalogFilters
+          taxonomy={catalog.taxonomy}
+          filter={catalog.filter}
+          facets={catalog.facets}
+          found={catalog.found}
+          hasPopular={hasPopular}
+          hasPicks={hasPicks}
+          onFilter={catalog.onFilter}
+        />
       ) : (
         categories.length > 1 && (
           // На телефоне разделы идут одной лентой, с 640 px переносятся строками — как чипы видеостудии.
@@ -323,6 +349,13 @@ export default function SceneLibrary({
 
       {loading ? (
         <SceneGridSkeleton count={SKELETON_CARDS} className={GRID} />
+      ) : filteredOut && catalog ? (
+        <div className={vx(CS_EMPTY, "mt-4")}>
+          <p>{t("studio_ui.lib_filtered_empty", { defaultValue: "По этим фильтрам сцен нет" })}</p>
+          <button type="button" onClick={() => catalog.onFilter(NO_FILTER)} className={vx(VS_BTN_LINK, "!text-vs-accent")}>
+            {t("studio_ui.lib_filtered_reset", { defaultValue: "Показать все сцены" })}
+          </button>
+        </div>
       ) : empty ? (
         <div className={vx(CS_EMPTY, "mt-4")}>
           {audience === "all" ? (

@@ -587,10 +587,14 @@ def compute_all_packages_value(lang: str = "ru") -> list[dict]:
     хватит?" (Этап 3, п.14). Используется публичным API
     GET /api/plans/packages/value/.
     """
+    from django.utils import timezone
+
     from .models import TokenPackage
+    from .sale import showcase_fields
 
     pkg_list = list(TokenPackage.objects.filter(is_active=True).order_by("sort_order", "id"))
     values = {pkg.id: compute_package_value(pkg) for pkg in pkg_list}
+    now = timezone.now()
 
     for category in ("text", "image", "video", "document"):
         _mark_recommended(category, pkg_list, values)
@@ -604,11 +608,14 @@ def compute_all_packages_value(lang: str = "ru") -> list[dict]:
             "name": tr(pkg, "name", lang),
             "tokens": pkg.tokens,
             "bonus_tokens": pkg.bonus_tokens,
-            "price": str(pkg.price),
             "currency": pkg.currency,
             "badge": tr(pkg, "badge", lang),
             "featured": pkg.featured,
             "sort_order": pkg.sort_order,
             "value": values[pkg.id],
+            # price — цена сейчас (с акцией), list_price — обычная, sale — акция
+            # (plans/sale.py). «На что хватит» считается по кредитам и от акции
+            # не зависит.
+            **showcase_fields(pkg, now),
         })
     return out

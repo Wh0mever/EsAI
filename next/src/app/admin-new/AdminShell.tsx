@@ -89,7 +89,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     href === "/admin-new" ? pathname === "/admin-new" : pathname.startsWith(href);
 
   return (
-    <div data-theme="dark" className="bg-background text-foreground min-h-[100dvh]">
+    <div data-theme="dark" data-admin-shell="" className="bg-background text-foreground min-h-[100dvh]">
       {/* Верхняя панель */}
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur pt-[env(safe-area-inset-top,0px)]">
         <div className="flex h-14 items-center gap-3 px-4 md:px-6">

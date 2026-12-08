@@ -70,6 +70,7 @@ register_texts({
         "st_scene_card": "🎬 <b>{title}</b>\n{subtitle}\n{credits} · {duration} с",
         "st_cr": "{n} кр", "st_no_price": "цена недоступна",
         "st_no_price_render": "Цена сцены сейчас недоступна, попробуйте позже.",
+        "st_scene_unavailable": "Эта сцена библиотеки сейчас на доработке — замените её другой сценой. Ничего не списано.",
         "st_add": "➕ В ленту", "st_try": "🪄 Примерить героя", "st_kf": "👁 Кадр с вашим героем",
         "st_added": "Сцена «{title}» в ленте. Снять её можно из ленты.",
         "st_try_free": "Кадр уже был — бесплатно.", "st_try_paid": "Списано {credits} кр.",
@@ -161,6 +162,7 @@ register_texts({
         "st_scene_card": "🎬 <b>{title}</b>\n{subtitle}\n{credits} · {duration} s",
         "st_cr": "{n} cr", "st_no_price": "price unavailable",
         "st_no_price_render": "The scene price is unavailable right now, please try again later.",
+        "st_scene_unavailable": "This library scene is being reworked right now — replace it with another scene. Nothing was charged.",
         "st_add": "➕ Add to timeline", "st_try": "🪄 Try the hero", "st_kf": "👁 Frame with your hero",
         "st_added": "Scene “{title}” is in the timeline. Render it from there.",
         "st_try_free": "The frame already existed — free.", "st_try_paid": "{credits} cr charged.",
@@ -253,6 +255,7 @@ register_texts({
         "st_scene_card": "🎬 <b>{title}</b>\n{subtitle}\n{credits} · {duration} с",
         "st_cr": "{n} кр", "st_no_price": "баасы жеткиликсиз",
         "st_no_price_render": "Сценанын баасы азыр жеткиликсиз, бир аздан кийин кайра аракет кылыңыз.",
+        "st_scene_unavailable": "Китепкананын бул сценасы азыр оңдолууда — аны башка сцена менен алмаштырыңыз. Эч нерсе алынган жок.",
         "st_add": "➕ Лентага", "st_try": "🪄 Каарманды текшерүү", "st_kf": "👁 Каарманыңыз менен кадр",
         "st_added": "«{title}» сценасы лентада. Аны лентадан тартсаңыз болот.",
         "st_try_free": "Кадр мурда эле бар — бекер.", "st_try_paid": "{credits} кр алынды.",
@@ -558,6 +561,9 @@ def _fail(lang: str, exc: ApiError) -> str:
     if exc.code == "price_unavailable":
         # Отказ «цены нет» сервер присылает по-русски — говорим на языке человека.
         return t(lang, "st_no_price_render")
+    if exc.code == "scene_unavailable":
+        # Сцену библиотеки сняли на доработку без промпта: ничего не снято и не списано.
+        return t(lang, "st_scene_unavailable")
     return esc(str(exc.message)[:300]) if exc.message else t(lang, "failed")
 
 

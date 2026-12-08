@@ -29,8 +29,9 @@ from datetime import timedelta
 from users.models import User, UserCardBind
 from django.db import transaction
 from payments.freedompay import FreedomPay, FreedomPayError, make_api_signature, normalize_kg_phone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from core.langutils import request_lang, tr
+from .sale import package_price, same_price, sale_marker
 
 
 @method_decorator(cache_page(60), name="dispatch")               # page cache
@@ -372,6 +373,7 @@ class TokenPackageListView(generics.ListAPIView):
         # показать, решает витрина (см. core/langutils).
         ctx = super().get_serializer_context()
         ctx["lang"] = request_lang(self.request)
+        ctx["now"] = timezone.now()
         return ctx
 
 
@@ -612,8 +614,57 @@ def _offer_free_for_new_payment(offer, now=None) -> bool:
     return now - applied.created_at > DISCOUNT_INIT_GRACE
 
 
-def _discount_waiting(request, existing) -> bool:
-    """Есть забранная, ещё не использованная скидка, которой нет в прежней ссылке."""
+def _offer_amount(list_amount, percent) -> Decimal:
+    """Цена с личной скидкой: процент берётся от обычной цены пакета, не от цены по акции."""
+    return (Decimal(str(list_amount)) * (Decimal(100) - Decimal(int(percent))) / Decimal(100)).quantize(
+        Decimal("0.01"))
+
+
+def _offer_beats(percent, prices) -> bool:
+    """Личная скидка выгоднее нынешней цены пакета (с акцией, если она идёт).
+
+    prices — (обычная цена, цена сейчас). Скидки не складываются: из личной
+    скидки и акции действует та, что дешевле покупателю. None — сравнивать
+    не с чем, скидка годится (прежнее поведение).
+    """
+    if prices is None:
+        return True
+    list_amount, base_amount = prices
+    amount = _offer_amount(list_amount, percent)
+    return Decimal(0) < amount < Decimal(str(base_amount))
+
+
+def _still_priced(payment, list_amount, base_amount) -> bool:
+    """Начатый платёж стоит столько же, сколько стоил бы новый, заведённый сейчас.
+
+    Обычный платёж заведён по цене пакета (по акции, если она шла) — сравниваем
+    её с нынешней (plans/sale.py, same_price). Платёж с личной скидкой считается
+    от обычной цены, а не от цены по акции: он верен, пока обычная цена та же и
+    личная скидка всё ещё выгоднее нынешней цены. Началась акция −10 %, а у
+    человека ссылка с личной −20 % за 392 — витрина и так покажет 392, и новая
+    ссылка (скидка занята этой) вышла бы дороже.
+    """
+    discount = (payment.request or {}).get("exit_discount") or {}
+    if not discount:
+        return same_price(payment, base_amount)
+    try:
+        original = Decimal(str(discount.get("original_amount")))
+        percent = int(discount.get("percent") or 0)
+        listed = Decimal(str(list_amount))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+    if not (original.is_finite() and listed.is_finite()):
+        return False
+    return (original.quantize(Decimal("0.01")) == listed.quantize(Decimal("0.01"))
+            and _offer_beats(percent, (listed, base_amount)))
+
+
+def _discount_waiting(request, existing, prices=None) -> bool:
+    """Есть забранная, ещё не использованная скидка, которой нет в прежней ссылке.
+
+    prices — (обычная цена, цена сейчас): скидка, которая не лучше акции, к
+    новому платежу не применится, и ради неё прежнюю ссылку не бросаем.
+    """
     from django.utils import timezone as _tz
 
     from .exit_discount import _resolve_identity
@@ -628,6 +679,8 @@ def _discount_waiting(request, existing) -> bool:
         if (offer is None or offer.claimed_at is None or offer.redeemed_at is not None
                 or not offer.percent or offer.expires_at is None or _tz.now() > offer.expires_at):
             return False
+        if not _offer_beats(offer.percent, prices):
+            return False
         # Прежняя ссылка уже со скидкой — к ней и возвращаем, новую не заводим.
         if (getattr(existing, "request", None) or {}).get("exit_discount"):
             return False
@@ -639,13 +692,16 @@ def _discount_waiting(request, existing) -> bool:
         return False
 
 
-def _discount_holder(request, package_id, currency):
+def _discount_holder(request, package_id, currency, prices=None):
     """Живой скидочный платёж этого же пакета, за которым сейчас закреплена скидка.
 
     Нужен выбору способа оплаты: скидка одноразовая и привязана к первой
     выданной ссылке, поэтому нажатие на другой способ получило бы полную цену,
     хотя в окне выбора показана цена со скидкой. Вызывающий код в этом случае
     не заводит платёж молча, а отдаёт человеку выбор.
+
+    prices — (обычная цена, цена сейчас): если акция выгоднее личной скидки,
+    обещания нарушить нечем — новый платёж и так дешевле.
     """
     from .exit_discount import _resolve_identity
 
@@ -660,6 +716,8 @@ def _discount_holder(request, package_id, currency):
         if (offer is None or offer.claimed_at is None or offer.redeemed_at is not None
                 or not offer.percent or offer.expires_at is None or now > offer.expires_at):
             # Скидки на витрине уже нет — и обещания, которое можно нарушить, тоже.
+            return None
+        if not _offer_beats(offer.percent, prices):
             return None
         holder = offer.applied_to_payment
         if holder is None or holder.success or holder.user_id != request.user.id:
@@ -708,7 +766,7 @@ def _held_payload(holder) -> dict:
     return data
 
 
-def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset()):
+def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset(), list_amount=None):
     """(сумма к оплате, скидка | None) для нового платежа.
 
     Вызывать ТОЛЬКО внутри transaction.atomic(): строка скидки блокируется, и
@@ -718,6 +776,11 @@ def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset()):
     superseded — номера платежей, которые этот же запрос вытесняет (прежние QR
     покупателя): скидка, закреплённая за таким платежом, считается свободной —
     она переезжает на новый QR.
+
+    list_amount — обычная цена пакета, когда base_amount — цена по акции
+    (plans/sale.py). Скидки не складываются: личная считается от обычной цены
+    и применяется, только если выходит дешевле акции; иначе остаётся цена по
+    акции, а личная скидка не тратится.
     """
     from .exit_discount import _resolve_identity
 
@@ -744,10 +807,11 @@ def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset()):
         discount_offer = offer
 
     if discount_offer is not None:
-        percent = Decimal(int(discount_offer.percent))
-        amount = (base_amount * (Decimal(100) - percent) / Decimal(100)).quantize(Decimal("0.01"))
+        full = base_amount if list_amount is None else Decimal(str(list_amount))
+        amount = _offer_amount(full, discount_offer.percent)
         if amount <= 0 or amount >= base_amount:
-            # Защита от бракованной конфигурации (0% или >=100%) — не применяем скидку.
+            # Бракованная настройка (0% или >=100%) либо акция не хуже личной
+            # скидки — скидку не применяем и не тратим.
             discount_offer = None
             amount = base_amount
     else:
@@ -955,6 +1019,20 @@ def pending_token_payment(user, package_id=None, currency=None, method=None):
     return None, ""
 
 
+def _priced_now(payment) -> bool:
+    """Платёж заведён по нынешней цене своего пакета (с акцией, если она идёт)."""
+    package_id = ((payment.request or {}).get("token_purchase") or {}).get("package_id")
+    try:
+        package = TokenPackage.objects.filter(pk=int(package_id)).first() if package_id else None
+    except (TypeError, ValueError):
+        package = None
+    if package is None:
+        # Сравнивать не с чем — как раньше, предлагаем вернуться.
+        return True
+    pp = package_price(package)
+    return _still_priced(payment, pp.list_price, pp.price)
+
+
 def pending_token_resume(user, package_id=None):
     """Незавершённая оплата любого вида, к которой можно вернуться.
 
@@ -962,6 +1040,11 @@ def pending_token_resume(user, package_id=None):
     таймером, единый QR — наш экран с кодом; общее у них одно: человек ушёл
     платить и не закончил. Если незакрытых несколько, показываем ту, что
     новее: она и есть текущее намерение.
+
+    Ссылку и QR, заведённые по другой цене (с тех пор началась или кончилась
+    акция), не предлагаем: на витрине уже другая сумма, и «продолжить оплату»
+    по прежней означало бы заплатить больше или по закончившейся акции.
+    Крипту — предлагаем: туда, возможно, уже ушли деньги.
     """
     from payments.models import CryptoInvoice, GoPayInvoice
 
@@ -994,6 +1077,11 @@ def pending_token_resume(user, package_id=None):
             payment__request__token_purchase__package_id=int(package_id))
     qr_invoice = qr_invoices.order_by("-created_at", "-id").first()
     qr = {"kind": "qr", "payment": qr_invoice.payment, "invoice": qr_invoice} if qr_invoice else None
+
+    if card is not None and not _priced_now(card["payment"]):
+        card = None
+    if qr is not None and not _priced_now(qr["payment"]):
+        qr = None
 
     found = [item for item in (card, crypto, qr) if item]
     if not found:
@@ -1130,9 +1218,14 @@ class TokenPurchaseView(APIView):
         except (TokenPackage.DoesNotExist, TypeError, ValueError):
             return Response({"message": "package_not_found"}, status=drf_status.HTTP_404_NOT_FOUND)
 
-        base_amount = Decimal(str(package.price or 0)).quantize(Decimal("0.01"))
+        # Цена считается здесь один раз и дальше идёт во все способы оплаты:
+        # идёт акция (plans/sale.py) — это цена по акции, для всех и любым
+        # способом. list_amount — обычная цена: от неё считается личная скидка.
+        pp = package_price(package)
+        base_amount = pp.price
         if base_amount <= 0:
             return Response({"message": "package_not_payable"}, status=drf_status.HTTP_400_BAD_REQUEST)
+        prices = (pp.list_price, base_amount)
         currency = (package.currency or "KGS").strip().upper()
 
         # Валюта оплаты: пользователь выбирает её переключателем на /pricing.
@@ -1150,7 +1243,7 @@ class TokenPurchaseView(APIView):
         # Крипта идёт своим путём с самого начала: там не ссылка на банк, а
         # счёт с адресом и таймером, и возвращаться к нему надо иначе.
         if pay_currency == "USD":
-            return self._purchase_via_crypto(request, package, base_amount, return_to)
+            return self._purchase_via_crypto(request, package, base_amount, return_to, pp=pp)
 
         # Способ оплаты в сомах, выбранный на нашей стороне (банк-приложение
         # или карта). Для рублей смысла не имеет: там платит ЮKassa. Без способа
@@ -1164,7 +1257,7 @@ class TokenPurchaseView(APIView):
                 if currency != "KGS" or not kgs_methods.is_available("elqr", request.user):
                     return Response({"detail": "method_unavailable"},
                                     status=drf_status.HTTP_400_BAD_REQUEST)
-                return self._purchase_via_gopay(request, package, base_amount, return_to)
+                return self._purchase_via_gopay(request, package, base_amount, return_to, pp=pp)
             if method:
                 method_params = kgs_methods.fp_params(method, request.user)
                 if method_params is None:
@@ -1204,6 +1297,11 @@ class TokenPurchaseView(APIView):
             request.user, package.id, currency=want_currency,
             # Ссылка под другой способ — другая страница оплаты, её не отдаём.
             method=None if pay_currency == "RUB" else method)
+        if existing_url and not _still_priced(existing, pp.list_price, base_amount):
+            # Ссылка заведена по другой цене: с тех пор началась или кончилась
+            # акция, поменяли цену. На витрине одна сумма, а платёжка попросила
+            # бы другую — заводим новую.
+            existing, existing_url = None, None
         if existing_url and method:
             # Ссылка того же способа, но созданная с другим кодом платёжной
             # системы (код единого QR поправили в админке): по ней откроется
@@ -1216,7 +1314,7 @@ class TokenPurchaseView(APIView):
             # полную цену, а в окне выбора показана цена со скидкой. Молча так
             # не делаем — отдаём выбор: продолжить ту оплату или платить без
             # скидки (повторный запрос с full_price).
-            holder = _discount_holder(request, package.id, currency)
+            holder = _discount_holder(request, package.id, currency, prices=prices)
             if holder is not None and not (existing_url and existing.pk == holder.pk):
                 return Response({
                     "detail": "discount_held",
@@ -1226,7 +1324,7 @@ class TokenPurchaseView(APIView):
                 }, status=drf_status.HTTP_409_CONFLICT)
         # Прежняя ссылка — полная цена, а человек с тех пор забрал скидку: не
         # подсовываем её, иначе на витрине 392, а платёжка просит 490.
-        if existing_url and want_currency != "RUB" and _discount_waiting(request, existing):
+        if existing_url and want_currency != "RUB" and _discount_waiting(request, existing, prices=prices):
             existing_url = None
         if existing_url:
             return Response({"redirect_url": existing_url, "order_id": existing.order_id,
@@ -1246,7 +1344,7 @@ class TokenPurchaseView(APIView):
                 rate = Decimal(str(settings.CURRENCY_KGS_TO_RUB_RATE))
             if rate <= 0:
                 return Response({"detail": "currency_rate_invalid"}, status=drf_status.HTTP_502_BAD_GATEWAY)
-            return self._purchase_via_yookassa(request, package, base_amount, rate, return_to)
+            return self._purchase_via_yookassa(request, package, base_amount, rate, return_to, pp=pp)
 
         merchant_id = (settings.FREEDOM_PAY_MERCHANT_ID or settings.FP_MERCHANT_ID or "").strip()
         secret = (settings.FREEDOM_PAY_TOKEN or "").strip()
@@ -1261,7 +1359,7 @@ class TokenPurchaseView(APIView):
         # atomic-транзакции вместе с созданием Payment, ДО любого сетевого вызова к
         # FreedomPay — чтобы 2 параллельных клика "Купить" не могли оба получить скидку.
         with transaction.atomic():
-            amount, discount_offer = _pick_exit_discount(request, base_amount)
+            amount, discount_offer = _pick_exit_discount(request, base_amount, list_amount=pp.list_price)
 
             order_id = f"tokpkg-{request.user.id}-{package.id}-{uuid.uuid4().hex[:10]}"
             payload = {
@@ -1299,6 +1397,15 @@ class TokenPurchaseView(APIView):
                 # Скидочная ссылка не должна жить сутки (срок FreedomPay по
                 # умолчанию): пока она жива, скидку нельзя отдать другому платежу.
                 payload["pg_lifetime"] = str(DISCOUNT_LINK_LIFETIME_SECONDS)
+            elif pp.on_sale:
+                # Ссылка по цене акции — тоже не сутки, иначе по ней платили бы
+                # со скидкой и через сутки после конца акции. Но и не короче,
+                # чем мы к ней возвращаем (как ссылка в приложение банка): у
+                # возвращённой на 29-й минуте ссылки должно остаться время на
+                # оплату. Начавший оплату до конца акции платит по цене акции —
+                # цена фиксируется при оформлении; вернуться к такой ссылке после
+                # конца акции нельзя (_still_priced).
+                payload["pg_lifetime"] = str(KGS_APP_LINK_LIFETIME_SECONDS)
             if method:
                 # Выбранный способ: FreedomPay сразу откроет нужный банк или
                 # форму карты. Добавляем до подписи — она считается по всем
@@ -1321,7 +1428,12 @@ class TokenPurchaseView(APIView):
                     "payload": payload,
                 },
                 "return_to": return_to,
+                # Цена пакета до личной скидки: к ссылке возвращают, только пока
+                # она та же (plans/sale.py, same_price).
+                "base_amount": str(base_amount),
             }
+            if pp.on_sale:
+                request_payload["sale"] = sale_marker(pp)
             if method:
                 # Только при выбранном способе: у прежних платежей ключа нет,
                 # и по его отсутствию их отличают при возврате к оплате.
@@ -1330,7 +1442,8 @@ class TokenPurchaseView(APIView):
                 request_payload["exit_discount"] = {
                     "offer_id": discount_offer.id,
                     "percent": int(discount_offer.percent),
-                    "original_amount": str(base_amount),
+                    # Личная скидка считается от обычной цены (не от цены по акции).
+                    "original_amount": str(pp.list_price),
                     # exit — скидка «при уходе», promo — по промокоду-ссылке (для отчётов).
                     "source": discount_offer.source or "exit",
                     "promo_code": discount_offer.promo.code if discount_offer.promo_id else "",
@@ -1406,7 +1519,7 @@ class TokenPurchaseView(APIView):
             status=drf_status.HTTP_200_OK,
         )
 
-    def _purchase_via_crypto(self, request, package, base_amount, return_to="/profile"):
+    def _purchase_via_crypto(self, request, package, base_amount, return_to="/profile", pp=None):
         """Выставить счёт на оплату криптовалютой.
 
         Ссылки на чужую страницу оплаты здесь нет: процессор даёт адрес и
@@ -1415,7 +1528,8 @@ class TokenPurchaseView(APIView):
 
         Скидка «при уходе» сознательно не применяется, как и у ЮKassa: её
         механика забронирована за FreedomPay-путём, и смешивать её с другой
-        валютой — прямой риск неверных сумм.
+        валютой — прямой риск неверных сумм. Акция (plans/sale.py) — не
+        скидка, а цена: base_amount уже по акции.
         """
         from payments.crypto import base as crypto_base
         from payments.crypto import currencies as crypto_currencies
@@ -1458,7 +1572,9 @@ class TokenPurchaseView(APIView):
         )
         # Тот же пакет той же монетой — это не второй счёт, а тот же самый:
         # человек закрыл вкладку и вернулся. Заводить новый адрес нельзя, он
-        # может уже отправить деньги на старый.
+        # может уже отправить деньги на старый. Поэтому к такому счёту
+        # возвращаем, даже если с тех пор началась или кончилась акция: сумма
+        # на его экране своя и честно показана, а счёт живёт не дольше часа.
         same = (open_invoices.filter(
             pay_currency=code,
             payment__request__token_purchase__package_id=package.id)
@@ -1514,6 +1630,8 @@ class TokenPurchaseView(APIView):
                     "bonus_tokens": int(package.bonus_tokens or 0),
                 },
                 "kgs_price": str(base_amount),
+                "base_amount": str(base_amount),
+                **({"sale": sale_marker(pp)} if pp is not None and pp.on_sale else {}),
                 "rate_kgs_to_usd": str(rate),
                 "amount_usd": str(amount_usd),
                 "pay_currency": code,
@@ -1573,7 +1691,7 @@ class TokenPurchaseView(APIView):
         invoice.payment = payment
         return Response(invoice_json(invoice), status=drf_status.HTTP_200_OK)
 
-    def _purchase_via_gopay(self, request, package, base_amount, return_to="/profile"):
+    def _purchase_via_gopay(self, request, package, base_amount, return_to="/profile", pp=None):
         """Выставить счёт единого QR (GoPay) и отдать его нашему экрану оплаты.
 
         Ссылки на чужую страницу нет: в ответе QR, сумма, срок и ссылки в
@@ -1629,16 +1747,25 @@ class TokenPurchaseView(APIView):
             if paid is not None:
                 return paid
 
+        # Обычная цена пакета: base_amount — цена по акции, если она идёт.
+        list_amount = pp.list_price if pp is not None else base_amount
+        prices = (list_amount, base_amount)
+
         # 4. Тот же пакет с ещё живым QR — это тот же счёт, а не второй.
         existing = gopay_service.find_resumable(request.user, package.id)
-        if existing is not None and _discount_waiting(request, existing.payment):
+        if existing is not None and not _still_priced(existing.payment, list_amount, base_amount):
+            # QR заведён по другой цене (началась или кончилась акция): на
+            # витрине одна сумма, на экране QR — другая. Заводим новый, прежний
+            # будет вытеснен на шаге 13.
+            existing = None
+        if existing is not None and _discount_waiting(request, existing.payment, prices=prices):
             # Прежний QR — полная цена, а человек с тех пор забрал скидку:
             # заводим новый, прежний будет вытеснен на шаге 13.
             existing = None
 
         # 5. Скидка закреплена за другим платежом этого пакета.
         if (request.data or {}).get("full_price") is not True:
-            holder = _discount_holder(request, package.id, "KGS")
+            holder = _discount_holder(request, package.id, "KGS", prices=prices)
             if holder is not None and not (existing is not None
                                            and existing.payment_id == holder.pk):
                 held_invoice = _gopay_invoice_of(holder)
@@ -1702,7 +1829,7 @@ class TokenPurchaseView(APIView):
             # 11. Скидка и платёж — одной короткой транзакцией ДО запроса к GoPay.
             with transaction.atomic():
                 amount, discount_offer = _pick_exit_discount(
-                    request, base_amount, superseded=stale_payment_ids)
+                    request, base_amount, superseded=stale_payment_ids, list_amount=list_amount)
                 prev_holder_id = discount_offer.applied_to_payment_id if discount_offer else None
 
                 request_payload = {
@@ -1719,12 +1846,17 @@ class TokenPurchaseView(APIView):
                         "lifetime": lifetime,
                         "package_name": str(tr(package, "name", request_lang(request)) or ""),
                     },
+                    # Цена пакета до личной скидки (plans/sale.py, same_price).
+                    "base_amount": str(base_amount),
                 }
+                if pp is not None and pp.on_sale:
+                    request_payload["sale"] = sale_marker(pp)
                 if discount_offer is not None:
                     request_payload["exit_discount"] = {
                         "offer_id": discount_offer.id,
                         "percent": int(discount_offer.percent),
-                        "original_amount": str(base_amount),
+                        # Личная скидка считается от обычной цены (не от цены по акции).
+                        "original_amount": str(list_amount),
                         # exit — скидка «при уходе», promo — по промокоду-ссылке (для отчётов).
                         "source": discount_offer.source or "exit",
                         "promo_code": discount_offer.promo.code if discount_offer.promo_id else "",
@@ -1801,7 +1933,7 @@ class TokenPurchaseView(APIView):
             _cache.delete(guard_key)
             raise
 
-    def _purchase_via_yookassa(self, request, package, base_amount, rate, return_to="/profile"):
+    def _purchase_via_yookassa(self, request, package, base_amount, rate, return_to="/profile", pp=None):
         """Оплата пакета в рублях через ЮKassa.
 
         Считаем сумму в рублях по тому же курсу, что показан на витрине,
@@ -1842,6 +1974,8 @@ class TokenPurchaseView(APIView):
                     "bonus_tokens": int(package.bonus_tokens or 0),
                 },
                 "kgs_price": str(base_amount),
+                "base_amount": str(base_amount),
+                **({"sale": sale_marker(pp)} if pp is not None and pp.on_sale else {}),
                 "rate_kgs_to_rub": str(rate),
                 "return_to": return_to,
             },

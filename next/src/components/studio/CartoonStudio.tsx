@@ -235,6 +235,7 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             hasPopular={s.library.hasPopular}
             hasPicks={s.library.hasPicks}
             activeCat={s.library.activeCat}
+            catalog={s.library.catalog ? { ...s.library.catalog, onFilter: actions.filterCatalog } : null}
             audience={s.heroes.audience}
             selected={s.heroes.selected}
             cast={s.heroes.cast}

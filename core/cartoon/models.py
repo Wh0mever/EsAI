@@ -53,6 +53,46 @@ class CartoonCategory(models.Model):
         verbose_name_plural = "Разделы библиотеки"
 
 
+class CartoonTag(models.Model):
+    """Рубрика библиотеки сцен (ТЗ «300 сцен», 08.12.2026): формат, тема или сценарный приём.
+
+    Форматы («Скетчи», «Мемы», «Трейлеры»…) и темы («Любовь и отношения», «Семья»…) —
+    два НЕЗАВИСИМЫХ направления: тема не вложена в формат и наоборот. У каждого —
+    категории (parent пусто) и подтемы (parent — категория). Сцена связана с любым
+    числом рубрик обоих направлений (CartoonPreset.tags) и хранится один раз.
+
+    Сценарный приём («Неожиданный финал», «Твист»…) — отдельная характеристика сцены
+    (CartoonPreset.technique), не формат и не тема; пользователю пока не показывается.
+
+    Рубрики не удаляются, а скрываются (is_active): удаление стёрло бы разметку сцен.
+    """
+    KIND_FORMAT = "format"
+    KIND_THEME = "theme"
+    KIND_TECHNIQUE = "technique"
+    KIND_CHOICES = [(KIND_FORMAT, "Формат"), (KIND_THEME, "Тема"), (KIND_TECHNIQUE, "Сценарный приём")]
+
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, db_index=True, verbose_name="Направление")
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="children",
+        verbose_name="Категория", help_text="Пусто — это категория; иначе — подтема этой категории.")
+    title = models.CharField(max_length=80, verbose_name="Название")
+    title_en = models.CharField(max_length=80, blank=True, default="", verbose_name="Название (EN)")
+    title_kg = models.CharField(max_length=80, blank=True, default="", verbose_name="Название (KG)")
+    slug = models.SlugField(max_length=120, unique=True, verbose_name="Код")
+    emoji = models.CharField(max_length=8, blank=True, default="", verbose_name="Значок")
+    sort_order = models.PositiveIntegerField(default=100, verbose_name="Порядок")
+    is_active = models.BooleanField(default=True, verbose_name="Показывать")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.parent.title} → {self.title}" if self.parent_id else self.title
+
+    class Meta:
+        ordering = ("kind", "sort_order", "id")
+        verbose_name = "Рубрика библиотеки"
+        verbose_name_plural = "Рубрики библиотеки (форматы, темы, приёмы)"
+
+
 class CartoonPreset(models.Model):
     """Готовая сцена: скрытый промпт, модели, настройки и видео-превью.
 
@@ -143,6 +183,30 @@ class CartoonPreset(models.Model):
     sort_order = models.PositiveIntegerField(default=100, verbose_name="Порядок")
     is_active = models.BooleanField(default=True, verbose_name="Показывать")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # ТЗ «300 сцен» (08.12.2026): форматы и темы с подтемами — многие ко многим (сцена
+    # одна, а видна в «Скетчах», и в «Любви и отношениях»), приём — одно значение.
+    tags = models.ManyToManyField(
+        CartoonTag, blank=True, related_name="presets", verbose_name="Форматы и темы",
+        limit_choices_to={"kind__in": (CartoonTag.KIND_FORMAT, CartoonTag.KIND_THEME)})
+    technique = models.ForeignKey(
+        CartoonTag, on_delete=models.SET_NULL, null=True, blank=True, related_name="technique_presets",
+        limit_choices_to={"kind": CartoonTag.KIND_TECHNIQUE}, verbose_name="Сценарный приём")
+    description = models.TextField(
+        blank=True, default="", verbose_name="Описание",
+        help_text="Что происходит в сцене, простыми словами. Ищется поиском библиотеки.")
+    cast = models.CharField(max_length=160, blank=True, default="", verbose_name="Персонажи")
+    admin_note = models.TextField(blank=True, default="", verbose_name="Заметка для админки")
+    # «Популярное» — по успешным запускам (сцена снята и списана), а не по показам
+    # карточки. Отдельным счётчиком: удалённые мультфильмы уносят свои сцены, а
+    # статистика сцены остаться должна (и в архиве тоже).
+    usage_count = models.PositiveIntegerField(default=0, db_index=True, verbose_name="Успешных запусков")
+    tested_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Тестовая генерация проверена",
+        help_text="Без этой отметки, промпта и превью сцену не опубликовать (ТЗ, п. 10 и 12).")
+    archived_at = models.DateTimeField(
+        null=True, blank=True, db_index=True, verbose_name="В архиве с",
+        help_text="Архив — вместо удаления: сцена скрыта, статистика сохраняется.")
 
     def estimated_credits(self) -> int:
         """Во сколько обойдётся сцена: кадр + видео, либо ручная цена.

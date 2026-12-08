@@ -63,6 +63,9 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
 
   const triggeredRef = useRef(false);
   const historyArmedRef = useRef(false);
+  // Окна не будет, и мы сами уводим человека «назад» (history.go): свой же popstate
+  // ловить нельзя — иначе перехват пошёл бы по кругу.
+  const leavingRef = useRef(false);
   // Скидка уже забрана (в этой вкладке или раньше) — «закрыть» её больше нельзя.
   const claimedRef = useRef(false);
 
@@ -105,8 +108,9 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
     };
   }, [onPricingPage, deviceKey, statusVersion]);
 
-  const onExitTrigger = useCallback(async () => {
-    if (triggeredRef.current || !deviceKey) return;
+  /** true — окно показано; false — окна не будет (или не вышло). */
+  const onExitTrigger = useCallback(async (): Promise<boolean> => {
+    if (triggeredRef.current || !deviceKey) return false;
     triggeredRef.current = true;
     const res = await fetchData<ExitDiscountOffer>(
       ENDPOINT.show,
@@ -118,13 +122,23 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
     if (res.ok && res.data) {
       setPopupOffer({ percent: res.data.percent, expires_at: res.data.expires_at });
       setShowPopup(true);
-    } else {
-      // Сетевой сбой/таймаут/не-2xx — попап так и не показан пользователю.
-      // Не оставляем triggeredRef навсегда "true": следующая попытка выхода
-      // (повторный mouseleave/back) должна суметь повторить запрос, а не
-      // молча ничего не делать до конца жизни компонента.
-      triggeredRef.current = false;
+      return true;
     }
+    if (res.status === 409) {
+      // Окна сейчас нет вовсе (exit_discount_off): идёт акция на пакеты — она заменила
+      // скидку «при уходе» — или скидку выключили в админке, пока страница была открыта.
+      // Больше уход не ловим: triggeredRef остаётся true, а eligible=false снимает
+      // слушатели. Иначе каждое следующее «назад» снова перехватывалось бы, а уход мышью
+      // слал бы запрос за запросом.
+      setEligible(false);
+      return false;
+    }
+    // Сетевой сбой/таймаут/иной не-2xx — попап так и не показан пользователю.
+    // Не оставляем triggeredRef навсегда "true": следующая попытка выхода
+    // мышью должна суметь повторить запрос, а не молча ничего не делать до
+    // конца жизни компонента.
+    triggeredRef.current = false;
+    return false;
   }, [deviceKey]);
 
   // Вооружение слушателей exit-intent.
@@ -158,13 +172,20 @@ export function useExitDiscount(paymentInProgress: boolean = false, enabled: boo
     }
 
     const onPopState = () => {
-      if (triggeredRef.current) return;
+      if (triggeredRef.current || leavingRef.current) return;
       try {
         window.history.pushState(null, "", window.location.href);
       } catch {}
-      // Не отписываемся сразу — см. комментарий у onMouseLeave: даёт шанс на
-      // повторную попытку после сетевого сбоя вместо permanent-latch.
-      onExitTrigger();
+      void onExitTrigger().then((shown) => {
+        if (shown) return;
+        // Окна не будет (акция, скидку выключили, сбой сети), а человек нажал «назад» —
+        // доводим уход до конца, а не держим его на странице: −2 — наша вставка в
+        // историю и сама страница тарифов.
+        leavingRef.current = true;
+        try {
+          window.history.go(-2);
+        } catch {}
+      });
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);

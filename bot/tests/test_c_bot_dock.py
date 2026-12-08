@@ -379,6 +379,13 @@ class TestPriceRefusal:
         assert studio._fail("ru", ApiError(400, message="<b>x")) == "&lt;b&gt;x"
         assert studio._fail("ru", ApiError(500)) == t("ru", "failed")
 
+    def test_library_scene_on_rework(self):
+        # Сцену библиотеки сняли на доработку без промпта (B3): отказ на языке человека.
+        for lang in ("ru", "en", "kg"):
+            text = studio._fail(lang, ApiError(409, code="scene_unavailable", message="Эта сцена…"))
+            assert text == t(lang, "st_scene_unavailable")
+        assert "Nothing was charged" in t("en", "st_scene_unavailable")
+
 
 # -------------------------------------------------------- вход в студию ---
 

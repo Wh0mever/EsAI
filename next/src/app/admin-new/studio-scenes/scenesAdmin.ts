@@ -14,11 +14,24 @@
  *   PATCH  manage/studio/sections/<id>/              { любые поля раздела } → раздел
  *   POST   manage/studio/works/scene/<id>/publish-scene/ → { created, preset: сцена } (201 / 200)
  *
+ * ТЗ «300 сцен» (08.12.2026), core/cartoon/catalog.py:
+ *   GET    manage/studio/scenes/?stage=all           + tags: [рубрика], stages: [{ key, label }],
+ *                                                       bulk_actions: [{ key, label }]
+ *   GET    manage/studio/scenes/check/?title=&slug=&exclude= → { similar: [..], slug?: { ok, error } }
+ *   POST   manage/studio/scenes/bulk/                { ids, action, tag_ids?, technique_id? } → итог
+ *   GET    manage/studio/scenes/export/?format=csv|json&<фильтры списка> → файл
+ *   POST   manage/studio/scenes/import/              multipart file + dry_run=1|0 → отчёт
+ *   GET    manage/studio/tags/   POST manage/studio/tags/   PATCH|DELETE manage/studio/tags/<id>/
+ *
  * Страница работает с Scene и Section и имён полей сервера не знает. Ответы
  * разбираем как «чужие руки»: запись без id или с полем не того типа страницу
  * не роняет. Сервер отдаёт библиотеку целиком, без страниц, поэтому фильтры
  * считаются здесь же (matchesScene) — тем же правилом, что его filter_scenes:
  * чипы переключаются без запросов, а правка строки сразу видна в списке.
+ * Список берём вместе с архивом (?stage=all): без stage сервер архив прячет,
+ * а страница должна и показать его по фильтру, и не счесть архивную сцену
+ * удалённой при опросе сборки превью.
+ * Рубрики, массовые действия, импорт и выгрузка — в catalogAdmin.ts.
  * Модуль чистый (без React и сети) — его проверяет scenesAdmin.test.mjs.
  */
 
@@ -29,6 +42,15 @@ export const rebuildPath = (id: number): string => `${SCENES_PATH}${id}/preview/
 export const SECTIONS_PATH = "manage/studio/sections/";
 export const sectionPath = (id: number): string => `${SECTIONS_PATH}${id}/`;
 export const publishScenePath = (workId: number): string => `manage/studio/works/scene/${workId}/publish-scene/`;
+
+/** Список страницы — вместе с архивом (см. заголовок файла). */
+export const ALL_SCENES_PATH = `${SCENES_PATH}?stage=all`;
+export const CHECK_PATH = `${SCENES_PATH}check/`;
+export const BULK_PATH = `${SCENES_PATH}bulk/`;
+export const EXPORT_PATH = `${SCENES_PATH}export/`;
+export const IMPORT_PATH = `${SCENES_PATH}import/`;
+export const TAGS_PATH = "manage/studio/tags/";
+export const tagPath = (id: number): string => `${TAGS_PATH}${id}/`;
 
 /** Страница сцен с открытой сценой: туда ведёт «Опубликовать как новую сцену» из «Работ». */
 export const SCENES_PAGE = "/admin-new/studio-scenes";
@@ -54,6 +76,20 @@ const SCENE_STATES: readonly SceneState[] = ["live", "unpublished", "no_preview"
 /** none — ролика нет; building — собираются копии; ready — всё на месте; partial — копий не хватает. */
 export type PreviewState = "none" | "building" | "ready" | "partial";
 const PREVIEW_STATES: readonly PreviewState[] = ["none", "building", "ready", "partial"];
+
+/**
+ * Этап сцены (panel.preset_stage): draft — черновик (нет промпта, превью или
+ * отметки теста), ready — всё готово, но не опубликована, published —
+ * опубликована, archived — в архиве: скрыта, статистика сохранена.
+ */
+export type Stage = "draft" | "ready" | "published" | "archived";
+export const STAGES: readonly Stage[] = ["draft", "ready", "published", "archived"];
+export type StageOption = { key: Stage; label: string };
+
+/** Форматы и темы — два независимых направления рубрик; приём — отдельная пометка сцены, только для админки. */
+export type TagKind = "format" | "theme" | "technique";
+export const TAG_KINDS: readonly TagKind[] = ["format", "theme", "technique"];
+const isTagKind = (v: unknown): v is TagKind => v === "format" || v === "theme" || v === "technique";
 
 export type ScenePreview = {
   state: PreviewState;
@@ -99,7 +135,49 @@ export type Scene = {
   usedIn: number;
   canDelete: boolean;
   createdAt: string;
+  /* ТЗ «300 сцен» */
+  stage: Stage;
+  /** Чего не хватает для публикации — словами сервера; пусто — публиковать можно. */
+  publishBlockers: string[];
+  /** Форматы и темы; у подтемы сервер всегда ставит и её категорию. */
+  tagIds: number[];
+  /** Сценарный приём; null — без приёма. */
+  techniqueId: number | null;
+  /** Сюжет простыми словами — по нему ищет поиск библиотеки. */
+  description: string;
+  /** Кто в кадре. */
+  cast: string;
+  /** Заметка для админки — на сайте не видна. */
+  adminNote: string;
+  /** Успешных запусков (сцена снята до конца) — по ним «Популярное». */
+  usageCount: number;
+  /** Тестовая генерация проверена: без отметки сцену не опубликовать. */
+  tested: boolean;
+  testedAt: string;
+  /** Когда ушла в архив; пусто — не в архиве. */
+  archivedAt: string;
 };
+
+/** Рубрика (panel.tag_row): категория (parentId — null) или подтема; приёмы — плоский список. */
+export type Tag = {
+  id: number;
+  kind: TagKind;
+  parentId: number | null;
+  slug: string;
+  title: string;
+  titleEn: string;
+  titleKg: string;
+  emoji: string;
+  sort: number;
+  /** Показана на сайте. Скрытая категория прячет и свои подтемы. */
+  visible: boolean;
+  /** Сцен с рубрикой без архива и из них опубликованных — числа сервера на момент загрузки. */
+  scenes: number;
+  published: number;
+};
+
+/** Массовое действие (catalog.BULK_ACTIONS): ключ для сервера и подпись. */
+export type BulkAction = { key: string; label: string };
 
 export type Section = {
   id: number;
@@ -134,6 +212,13 @@ export type Limits = {
   previewMaxBytes: number;
   previewMinSeconds: number;
   previewMaxSeconds: number;
+  /* ТЗ «300 сцен» */
+  descriptionMax: number;
+  castMax: number;
+  adminNoteMax: number;
+  /** Рубрик у одной сцены. */
+  tagsMax: number;
+  tagTitleMax: number;
 };
 
 /** Запасные границы: сервер присылает свои, эти — на случай ответа без них. */
@@ -152,6 +237,11 @@ export const DEFAULT_LIMITS: Limits = {
   previewMaxBytes: 24 * 1024 * 1024,
   previewMinSeconds: 1,
   previewMaxSeconds: 20,
+  descriptionMax: 1000,
+  castMax: 160,
+  adminNoteMax: 4000,
+  tagsMax: 40,
+  tagTitleMax: 80,
 };
 
 /** Запасной список: аудитории присылает сервер, этот — на случай ответа без них. */
@@ -162,29 +252,85 @@ const AUDIENCES: AudienceOption[] = [
 
 const ASPECTS = ["16:9", "9:16", "1:1"];
 
+/** Запасные подписи этапов (panel.STAGES): сервер присылает свои. */
+const STAGE_OPTIONS: StageOption[] = [
+  { key: "draft", label: "Черновики" },
+  { key: "ready", label: "Готовы к публикации" },
+  { key: "published", label: "Опубликованы" },
+  { key: "archived", label: "Архив" },
+];
+
+/** Запасной список массовых действий (catalog.BULK_ACTIONS): сервер присылает свой. */
+export const BULK_ACTIONS: BulkAction[] = [
+  { key: "add_tags", label: "Добавить рубрики" },
+  { key: "remove_tags", label: "Убрать рубрики" },
+  { key: "set_technique", label: "Задать сценарный приём" },
+  { key: "pick", label: "Отметить «Выбор EsAI»" },
+  { key: "unpick", label: "Снять «Выбор EsAI»" },
+  { key: "publish", label: "Опубликовать" },
+  { key: "unpublish", label: "Снять с публикации" },
+  { key: "archive", label: "В архив" },
+  { key: "restore", label: "Вернуть из архива" },
+  { key: "tested", label: "Отметить «Тестовая генерация проверена»" },
+  { key: "untested", label: "Снять отметку теста" },
+];
+
 export type SceneList = {
   scenes: Scene[];
   sections: Section[];
   audiences: AudienceOption[];
   aspects: string[];
   limits: Limits;
+  /** Все рубрики, и скрытые: форматы, темы, подтемы, приёмы. */
+  tags: Tag[];
+  stages: StageOption[];
+  bulkActions: BulkAction[];
 };
 
 /* ------------------------------------------------------------------ */
 /* Разбор ответов                                                      */
 /* ------------------------------------------------------------------ */
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
-const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
-const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
-const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+// Разбор «чужими руками» — общий для этого файла и catalogAdmin.ts.
+export const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
+export const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
+export const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const url = (v: unknown): string | null => text(v) || null;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const int = (v: unknown): number | null => {
+export const int = (v: unknown): number | null => {
   const n = num(v);
   return n !== null && Number.isInteger(n) ? n : null;
 };
+
+/** Номера по возрастанию, без повторов и мусора. */
+export const sortedIds = (value: unknown): number[] =>
+  Array.isArray(value)
+    ? [...new Set(value.map(int).filter((n): n is number => n !== null && n > 0))].sort((a, b) => a - b)
+    : [];
+
+/** Тексты отказа публикации — как у сервера (panel.publish_blockers). */
+export const BLOCKERS = {
+  archived: "Сцена в архиве — сначала верните её из архива",
+  prompt: "Нет промпта сцены",
+  preview: "Нет превью",
+  tested: "Нет отметки «Тестовая генерация проверена»",
+} as const;
+
+/**
+ * Чего не хватает для публикации — тем же правилом и словами, что у сервера:
+ * «ни одна новая сцена не публикуется без промпта, превью и успешной
+ * тестовой генерации» (ТЗ «300 сцен», п. 12), и не из архива.
+ */
+export function blockersOf(s: { archived: boolean; prompt: string; preview: boolean; tested: boolean }): string[] {
+  const out: string[] = [];
+  if (s.archived) out.push(BLOCKERS.archived);
+  if (!s.prompt.trim()) out.push(BLOCKERS.prompt);
+  if (!s.preview) out.push(BLOCKERS.preview);
+  if (!s.tested) out.push(BLOCKERS.tested);
+  return out;
+}
 
 function parsePreview(value: unknown): ScenePreview {
   const row = isRow(value) ? value : {};
@@ -207,6 +353,19 @@ export function parseScene(payload: unknown): Scene | null {
   if (id === null) return null;
   const published = payload.is_active === true;
   const used = int(payload.used_in);
+  const usage = int(payload.usage_count);
+  const preview = parsePreview(payload.preview);
+  const scenePrompt = text(payload.scene_prompt);
+  const archivedAt = text(payload.archived_at);
+  const tested = payload.tested === true;
+  const told = Array.isArray(payload.publish_blockers) ? payload.publish_blockers.map(text).filter(Boolean) : null;
+  // Ответ без этапа и списка (старый сервер) — считаем тем же правилом, что его preset_stage.
+  const blockers =
+    told ?? blockersOf({ archived: archivedAt !== "", prompt: scenePrompt, preview: preview.video !== null, tested });
+  const stage: Stage =
+    STAGES.find((s) => s === payload.stage) ??
+    (archivedAt ? "archived" : published ? "published" : blockers.length ? "draft" : "ready");
+  const technique = int(payload.technique_id);
   return {
     id,
     slug: text(payload.slug),
@@ -223,15 +382,49 @@ export function parseScene(payload: unknown): Scene | null {
     published,
     aspect: text(payload.aspect_ratio) || "16:9",
     duration: int(payload.duration) ?? DEFAULT_LIMITS.durationDefault,
-    scenePrompt: text(payload.scene_prompt),
+    scenePrompt,
     motionPrompt: text(payload.motion_prompt),
     state: SCENE_STATES.find((s) => s === payload.state) ?? (published ? "live" : "unpublished"),
-    preview: parsePreview(payload.preview),
+    preview,
     credits: int(payload.credits),
     usedIn: used !== null && used > 0 ? used : 0,
     // Не сказано, можно ли удалить, — не обещаем: отказ сервера хуже серой кнопки.
     canDelete: payload.can_delete === true,
     createdAt: text(payload.created_at),
+    stage,
+    publishBlockers: blockers,
+    tagIds: sortedIds(payload.tag_ids),
+    techniqueId: technique !== null && technique > 0 ? technique : null,
+    description: text(payload.description),
+    cast: text(payload.cast),
+    adminNote: text(payload.admin_note),
+    usageCount: usage !== null && usage > 0 ? usage : 0,
+    tested,
+    testedAt: text(payload.tested_at),
+    archivedAt,
+  };
+}
+
+/** Рубрика: строка списка и ответ POST/PATCH. Незнакомое направление сервер не примет — такой строки нет. */
+export function parseTag(payload: unknown): Tag | null {
+  if (!isRow(payload)) return null;
+  const id = int(payload.id);
+  if (id === null || !isTagKind(payload.kind)) return null;
+  const parent = int(payload.parent_id);
+  return {
+    id,
+    kind: payload.kind,
+    // У приёмов подтем нет, и сама себе рубрика не категория.
+    parentId: payload.kind !== "technique" && parent !== null && parent !== id ? parent : null,
+    slug: text(payload.slug),
+    title: text(payload.title),
+    titleEn: text(payload.title_en),
+    titleKg: text(payload.title_kg),
+    emoji: text(payload.emoji),
+    sort: int(payload.sort_order) ?? 0,
+    visible: payload.is_active !== false,
+    scenes: Math.max(int(payload.scenes) ?? 0, 0),
+    published: Math.max(int(payload.published) ?? 0, 0),
   };
 }
 
@@ -269,6 +462,30 @@ export function parseSections(value: unknown): Section[] {
   return unique(rows(value).map(parseSection).filter((s): s is Section => s !== null));
 }
 
+export function parseTags(value: unknown): Tag[] {
+  return unique(rows(value).map(parseTag).filter((t): t is Tag => t !== null));
+}
+
+/** Этапы: подписи сервера, порядок и полнота — свои (фильтру нужен каждый этап). */
+function parseStages(value: unknown): StageOption[] {
+  const told = new Map<Stage, string>();
+  for (const row of rows(value)) {
+    const key = STAGES.find((s) => s === row.key);
+    if (key && !told.has(key)) told.set(key, text(row.label));
+  }
+  return STAGE_OPTIONS.map((o) => ({ key: o.key, label: told.get(o.key) || o.label }));
+}
+
+/** Массовые действия — список сервера: какие действия он умеет, знает только он. */
+export function parseBulkActions(value: unknown): BulkAction[] {
+  const out: BulkAction[] = [];
+  for (const row of rows(value)) {
+    const key = text(row.key);
+    if (key && !out.some((a) => a.key === key)) out.push({ key, label: text(row.label) || key });
+  }
+  return out.length ? out : BULK_ACTIONS;
+}
+
 /** Аудитории с сервера, с его подписями. Незнакомый ключ сервер не примет — такой список не годится. */
 function parseAudiences(value: unknown): AudienceOption[] {
   const out: AudienceOption[] = [];
@@ -302,6 +519,11 @@ function parseLimits(value: unknown): Limits {
     previewMaxBytes: pick("preview_max_bytes", d.previewMaxBytes),
     previewMinSeconds: pick("preview_min_seconds", d.previewMinSeconds),
     previewMaxSeconds: pick("preview_max_seconds", d.previewMaxSeconds),
+    descriptionMax: pick("description_max", d.descriptionMax),
+    castMax: pick("cast_max", d.castMax),
+    adminNoteMax: pick("admin_note_max", d.adminNoteMax),
+    tagsMax: pick("tags_max", d.tagsMax),
+    tagTitleMax: pick("tag_title_max", d.tagTitleMax),
   };
   // Границы длительности, которые противоречат друг другу, — берём свои.
   const sane =
@@ -323,6 +545,9 @@ export function parseList(payload: unknown): SceneList | null {
     audiences: parseAudiences(payload.audiences),
     aspects: aspects.length ? [...new Set(aspects)] : ASPECTS,
     limits: parseLimits(payload.limits),
+    tags: parseTags(payload.tags),
+    stages: parseStages(payload.stages),
+    bulkActions: parseBulkActions(payload.bulk_actions),
   };
 }
 
@@ -352,6 +577,13 @@ export function errorText(res: { status: number; data?: unknown }, fallback: str
 
 export type Tri = "all" | "yes" | "no";
 
+/** active — всё, кроме архива (как у сервера без stage); all — вместе с архивом; иначе — один этап. */
+export type StageFilter = "active" | "all" | Stage;
+/** all — любые; untagged — без форматов и тем; число — рубрика (категория находит и сцены своих подтем). */
+export type TagFilter = "all" | "untagged" | number;
+/** all — любой; none — без приёма; число — приём. */
+export type TechniqueFilter = "all" | "none" | number;
+
 export type Filters = {
   /** all — все; none — без раздела; число — раздел. */
   section: "all" | "none" | number;
@@ -359,36 +591,129 @@ export type Filters = {
   published: Tri;
   pick: Tri;
   q: string;
+  stage: StageFilter;
+  tag: TagFilter;
+  technique: TechniqueFilter;
 };
 
-export const NO_FILTERS: Filters = { section: "all", audience: "all", published: "all", pick: "all", q: "" };
+export const NO_FILTERS: Filters = {
+  section: "all",
+  audience: "all",
+  published: "all",
+  pick: "all",
+  q: "",
+  stage: "active",
+  tag: "all",
+  technique: "all",
+};
 
 export const filtersActive = (f: Filters): boolean =>
-  f.section !== "all" || f.audience !== "all" || f.published !== "all" || f.pick !== "all" || f.q.trim() !== "";
+  f.section !== "all" ||
+  f.audience !== "all" ||
+  f.published !== "all" ||
+  f.pick !== "all" ||
+  f.q.trim() !== "" ||
+  f.stage !== "active" ||
+  f.tag !== "all" ||
+  f.technique !== "all";
 
 const fold = (s: string): string => s.toLocaleLowerCase("ru");
 
 const tri = (want: Tri, value: boolean): boolean => want === "all" || value === (want === "yes");
 
+export const matchesStage = (stage: Stage, want: StageFilter): boolean =>
+  want === "all" || (want === "active" ? stage !== "archived" : stage === want);
+
+/** Категория → номера её подтем: фильтр по категории находит и сцены, отмеченные только подтемой. */
+export type TagFamily = ReadonlyMap<number, readonly number[]>;
+
 /**
  * Подходит ли сцена под фильтры — как у сервера (panel.filter_scenes):
  * «Опубликована» — флаг публикации, а не «видна на сайте»; поиск — по
- * названиям на трёх языках, подписи, коду и промпту сцены, без регистра.
+ * названиям на трёх языках, подписи, коду, промпту, описанию и персонажам,
+ * без регистра. Архив виден только по своему этапу или со «всеми».
  */
-export function matchesScene(scene: Scene, f: Filters): boolean {
+export function matchesScene(scene: Scene, f: Filters, family?: TagFamily): boolean {
   if (f.section === "none" ? scene.sectionId !== null : f.section !== "all" && scene.sectionId !== f.section) {
     return false;
   }
   if (f.audience !== "all" && scene.audience !== f.audience) return false;
   if (!tri(f.published, scene.published) || !tri(f.pick, scene.pick)) return false;
+  if (!matchesStage(scene.stage, f.stage)) return false;
+  if (f.tag === "untagged") {
+    if (scene.tagIds.length > 0) return false;
+  } else if (f.tag !== "all") {
+    const wanted = [f.tag, ...(family?.get(f.tag) ?? [])];
+    if (!scene.tagIds.some((id) => wanted.includes(id))) return false;
+  }
+  if (f.technique === "none" ? scene.techniqueId !== null : f.technique !== "all" && scene.techniqueId !== f.technique) {
+    return false;
+  }
   const q = fold(f.q.trim().slice(0, 200));
   if (!q) return true;
-  return [scene.title, scene.titleEn, scene.titleKg, scene.subtitle, scene.slug, scene.scenePrompt].some((field) =>
-    fold(field).includes(q),
-  );
+  return [
+    scene.title,
+    scene.titleEn,
+    scene.titleKg,
+    scene.subtitle,
+    scene.slug,
+    scene.scenePrompt,
+    scene.description,
+    scene.cast,
+  ].some((field) => fold(field).includes(q));
 }
 
-export const filterScenes = (scenes: readonly Scene[], f: Filters): Scene[] => scenes.filter((s) => matchesScene(s, f));
+export const filterScenes = (scenes: readonly Scene[], f: Filters, family?: TagFamily): Scene[] =>
+  scenes.filter((s) => matchesScene(s, f, family));
+
+/** Сцены без архива: по ним считаются карточки и счётчики разделов и рубрик. */
+export const notArchived = (scenes: readonly Scene[]): Scene[] => scenes.filter((s) => s.stage !== "archived");
+
+export type StageCounts = Record<StageFilter, number>;
+
+/** Сколько сцен на каждом этапе — для чипов фильтра. */
+export function stageCounts(scenes: readonly Scene[]): StageCounts {
+  const out: StageCounts = { active: 0, all: scenes.length, draft: 0, ready: 0, published: 0, archived: 0 };
+  for (const scene of scenes) {
+    out[scene.stage] += 1;
+    if (scene.stage !== "archived") out.active += 1;
+  }
+  return out;
+}
+
+export type SceneSort = "order" | "title" | "usage" | "new";
+
+export const SCENE_SORTS: readonly { key: SceneSort; label: string }[] = [
+  { key: "order", label: "По порядку библиотеки" },
+  { key: "title", label: "По названию" },
+  { key: "usage", label: "По популярности" },
+  { key: "new", label: "Сначала новые" },
+];
+
+const time = (iso: string): number => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : 0;
+};
+
+/**
+ * Порядок списка — как у сервера (panel.SORTS): по названию (без регистра); по популярности
+ * (успешные запуски, при равных — порядок библиотеки); новые — по дате
+ * создания. order — порядок библиотеки: его по разделам даёт groupScenes.
+ */
+export function sortScenes(scenes: readonly Scene[], sort: SceneSort): Scene[] {
+  const list = [...scenes];
+  switch (sort) {
+    case "title":
+      // Без учёта регистра и «ё»: «бал» и «Бал» — одно название, при равных — старшая выше.
+      return list.sort((a, b) => a.title.localeCompare(b.title, "ru", { sensitivity: "base" }) || a.id - b.id);
+    case "usage":
+      return list.sort((a, b) => b.usageCount - a.usageCount || a.sort - b.sort || a.id - b.id);
+    case "new":
+      return list.sort((a, b) => time(b.createdAt) - time(a.createdAt) || b.id - a.id);
+    default:
+      return list;
+  }
+}
 
 export type SceneGroup = { section: Section | null; scenes: Scene[] };
 
@@ -616,6 +941,43 @@ export function savedNote(scene: Pick<Scene, "title" | "state">, how: { created:
   return parts.join(" ");
 }
 
+/** «нет промпта сцены; нет превью» — список одной строкой, как в тексте отказа сервера. */
+export const blockersText = (blockers: readonly string[]): string =>
+  blockers.map((b) => b.charAt(0).toLocaleLowerCase("ru") + b.slice(1)).join("; ");
+
+/** Метка этапа на строке; подсказка черновика — чего не хватает для публикации. */
+export function stageLabel(scene: Pick<Scene, "stage" | "publishBlockers">): Label {
+  switch (scene.stage) {
+    case "draft":
+      return {
+        tone: "muted",
+        label: "Черновик",
+        title: scene.publishBlockers.length
+          ? `Для публикации не хватает: ${blockersText(scene.publishBlockers)}`
+          : "Ещё не готова к публикации",
+      };
+    case "ready":
+      return { tone: "wait", label: "Готова", title: "Промпт, превью и тест на месте — сцену можно публиковать" };
+    case "published":
+      return { tone: "accent", label: "Опубликована", title: "Включена в библиотеке мультстудии" };
+    case "archived":
+      return {
+        tone: "muted",
+        label: "В архиве",
+        title: "Скрыта из библиотеки; статистика и готовые мультфильмы сохранены. Её можно вернуть",
+      };
+  }
+}
+
+/** Что добавить к итогу сохранения: черновику — чего не хватает, готовой — что можно публиковать. */
+export function stageNote(scene: Pick<Scene, "stage" | "publishBlockers">): string {
+  if (scene.stage === "draft" && scene.publishBlockers.length) {
+    return `Для публикации не хватает: ${blockersText(scene.publishBlockers)}.`;
+  }
+  if (scene.stage === "ready") return "Всё готово — сцену можно публиковать.";
+  return "";
+}
+
 /** Каких переводов не хватает: на этих языках сайт покажет русский текст. */
 export function missingLangs(item: {
   titleEn: string;
@@ -661,15 +1023,36 @@ export type SceneForm = {
   duration: string;
   scenePrompt: string;
   motionPrompt: string;
+  /** Форматы и темы; подтема — всегда со своей категорией, как сохранит сервер. */
+  tagIds: number[];
+  techniqueId: number | null;
+  description: string;
+  cast: string;
+  adminNote: string;
+  tested: boolean;
+  archived: boolean;
 };
 
 /**
- * Новая сцена: не опубликована (превью ещё нет), 5 секунд, 16:9. Раздел и
- * аудитория — из фильтров, если владелец уже смотрит на них: так новая сцена
- * встаёт туда, где её ждут.
+ * Новая сцена: черновик (превью ещё нет), 5 секунд, 16:9. Раздел, аудитория,
+ * рубрика и приём — из фильтров, если владелец уже смотрит на них: так новая
+ * сцена встаёт туда, где её ждут. parents — категория каждой подтемы.
  */
-export function newSceneForm(limits: Limits, filters: Filters = NO_FILTERS): SceneForm {
+export function newSceneForm(
+  limits: Limits,
+  filters: Filters = NO_FILTERS,
+  parents?: ReadonlyMap<number, number>,
+): SceneForm {
+  const tag = typeof filters.tag === "number" ? filters.tag : null;
+  const parent = tag !== null ? parents?.get(tag) : undefined;
   return {
+    tagIds: tag === null ? [] : sortedIds(parent === undefined ? [tag] : [parent, tag]),
+    techniqueId: typeof filters.technique === "number" ? filters.technique : null,
+    description: "",
+    cast: "",
+    adminNote: "",
+    tested: false,
+    archived: false,
     title: "",
     titleEn: "",
     titleKg: "",
@@ -707,16 +1090,30 @@ export function formFromScene(scene: Scene): SceneForm {
     duration: String(scene.duration),
     scenePrompt: scene.scenePrompt,
     motionPrompt: scene.motionPrompt,
+    tagIds: [...scene.tagIds],
+    techniqueId: scene.techniqueId,
+    description: scene.description,
+    cast: scene.cast,
+    adminNote: scene.adminNote,
+    tested: scene.tested,
+    archived: scene.stage === "archived",
   };
 }
 
 /** Название и подпись сервер сохраняет с одним пробелом между словами — сравниваем так же. */
-const collapse = (s: string): string => s.replace(/\s+/g, " ").trim();
+export const collapse = (s: string): string => s.replace(/\s+/g, " ").trim();
 /** Длина как у сервера: в символах, а не в UTF-16 (эмодзи — один символ). */
 export const chars = (s: string): number => Array.from(s).length;
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DIGITS = /^\d+$/;
+
+/** Что не так с кодом сцены; null — подходит (занят ли он — знает только сервер). */
+export function slugProblem(slug: string, limits: Pick<Limits, "slugMax">): string | null {
+  return SLUG_RE.test(slug) && chars(slug) <= limits.slugMax
+    ? null
+    : `Код — латиница в нижнем регистре, цифры и дефисы, до ${limits.slugMax} символов`;
+}
 
 /** Целое из поля в границах; null — набрано не то. */
 function typedInt(typed: string, low: number, high: number): number | null {
@@ -737,13 +1134,39 @@ const PROMPT_REQUIRED = "Промпт сцены обязателен: по-ан
 
 /**
  * Что мешает сохранить сцену; null — можно. Тексты — как у сервера: форма
- * ловит то же, что он, до запроса, а не после.
+ * ловит то же, что он, до запроса, а не после. Строгая проверка: промпт
+ * обязателен — так было до ТЗ «300 сцен»; форма теперь проверяет
+ * validateDraft, а промпт требует сервер при публикации.
  */
 export function validateScene(
   form: SceneForm,
   limits: Limits,
   aspects: readonly string[],
   creating: boolean,
+): string | null {
+  return checkScene(form, limits, aspects, creating, true);
+}
+
+/**
+ * Проверка формы сцены по ТЗ «300 сцен»: концепция заводится черновиком и без
+ * промпта (panel.clean_scene). Чего не хватает для публикации — показывает
+ * formBlockers, а отказ при публикации пишет сервер (его текст и показываем).
+ */
+export function validateDraft(
+  form: SceneForm,
+  limits: Limits,
+  aspects: readonly string[],
+  creating: boolean,
+): string | null {
+  return checkScene(form, limits, aspects, creating, false);
+}
+
+function checkScene(
+  form: SceneForm,
+  limits: Limits,
+  aspects: readonly string[],
+  creating: boolean,
+  promptRequired: boolean,
 ): string | null {
   if (!collapse(form.title)) return "Название обязательно";
   const texts: [string, string, number][] = [
@@ -758,18 +1181,26 @@ export function validateScene(
     if (chars(collapse(value)) > max) return `${label} длиннее ${max} символов`;
   }
   if (creating && form.slug.trim()) {
-    const slug = form.slug.trim();
-    if (!SLUG_RE.test(slug) || chars(slug) > limits.slugMax) {
-      return `Код — латиница в нижнем регистре, цифры и дефисы, до ${limits.slugMax} символов`;
-    }
+    const problem = slugProblem(form.slug.trim(), limits);
+    if (problem) return problem;
   }
-  if (!form.scenePrompt.trim()) return PROMPT_REQUIRED;
+  if (promptRequired && !form.scenePrompt.trim()) return PROMPT_REQUIRED;
   if (chars(form.scenePrompt.trim()) > limits.scenePromptMax) {
     return `Промпт сцены длиннее ${limits.scenePromptMax} символов`;
   }
   if (chars(form.motionPrompt.trim()) > limits.motionPromptMax) {
     return `Промпт движения длиннее ${limits.motionPromptMax} символов`;
   }
+  // ТЗ «300 сцен»: описание и персонажи сервер схлопывает в одну строку, заметку — только обрезает.
+  const catalog: [string, string, number][] = [
+    [collapse(form.description), "Описание", limits.descriptionMax],
+    [collapse(form.cast), "Персонажи", limits.castMax],
+    [form.adminNote.trim(), "Заметка", limits.adminNoteMax],
+  ];
+  for (const [value, label, max] of catalog) {
+    if (chars(value) > max) return `${label} длиннее ${max} символов`;
+  }
+  if (sortedIds(form.tagIds).length > limits.tagsMax) return `Не больше ${limits.tagsMax} рубрик у одной сцены`;
   if (!aspects.includes(form.aspect)) return `Пропорции: ${aspects.join(", ")}`;
   if (typedInt(form.duration, limits.durationMin, limits.durationMax) === null) {
     return `Длительность — целое число секунд от ${limits.durationMin} до ${limits.durationMax}`;
@@ -824,6 +1255,23 @@ export function createBody(form: SceneForm, limits: Limits): Record<string, unkn
 }
 
 /**
+ * Тело POST новой сцены по ТЗ «300 сцен»: новая сцена — всегда черновик,
+ * поэтому is_active не отправляем вовсе (на true сервер откажет). Рубрики,
+ * приём, описание, персонажи, заметка и отметка теста — сразу.
+ */
+export function draftBody(form: SceneForm, limits: Limits): Record<string, unknown> {
+  const body = createBody(form, limits);
+  delete body.is_active;
+  body.description = collapse(form.description);
+  body.cast = collapse(form.cast);
+  body.admin_note = form.adminNote.trim();
+  body.tag_ids = sortedIds(form.tagIds);
+  body.technique_id = form.techniqueId;
+  body.tested = form.tested;
+  return body;
+}
+
+/**
  * Тело PATCH: только то, что правда поменялось. Пусто — сохранять нечего
  * (пустое тело сервер отклоняет «Нечего менять»).
  */
@@ -849,8 +1297,40 @@ export function sceneChanges(scene: Scene, form: SceneForm, limits: Limits): Rec
   if (sort !== null) put("sort_order", scene.sort, sort);
   put("scene_prompt", scene.scenePrompt, form.scenePrompt.trim());
   put("motion_prompt", scene.motionPrompt, form.motionPrompt.trim());
+  // ТЗ «300 сцен».
+  put("description", scene.description, collapse(form.description));
+  put("cast", scene.cast, collapse(form.cast));
+  put("admin_note", scene.adminNote, form.adminNote.trim());
+  const tags = sortedIds(form.tagIds);
+  if (tags.join(",") !== sortedIds(scene.tagIds).join(",")) body.tag_ids = tags;
+  put("technique_id", scene.techniqueId, form.techniqueId);
+  put("tested", scene.tested, form.tested);
+  put("archived", scene.stage === "archived", form.archived);
+  // Архив снимает с публикации сам (panel.edit_scene); «опубликовать» рядом с ним — противоречие.
+  if (form.archived && body.is_active === true) delete body.is_active;
   return body;
 }
+
+/**
+ * Публикация вместе с новым роликом: сервер проверяет превью в момент
+ * публикации, а ролик уходит следом за правкой. Тогда сначала правки и
+ * ролик, а is_active — последним запросом, иначе отказ «Нет превью».
+ */
+export function splitPublish(
+  changes: Record<string, unknown>,
+  uploading: boolean,
+): { first: Record<string, unknown>; publish: boolean } {
+  if (!uploading || changes.is_active !== true) return { first: changes, publish: false };
+  const first = { ...changes };
+  delete first.is_active;
+  return { first, publish: true };
+}
+
+/** Чего не хватит для публикации, если сохранить форму как есть. Выбранный ролик — уже превью. */
+export const formBlockers = (
+  form: Pick<SceneForm, "archived" | "scenePrompt" | "tested">,
+  hasPreview: boolean,
+): string[] => blockersOf({ archived: form.archived, prompt: form.scenePrompt, preview: hasPreview, tested: form.tested });
 
 /* ------------------------------------------------------------------ */
 /* Ролик превью                                                        */
@@ -922,7 +1402,7 @@ export const formFromSection = (section: Section): SectionForm => ({
 });
 
 /** Значок сервер хранит без пробелов. */
-const emojiOf = (s: string): string => collapse(s).replace(/ /g, "");
+export const emojiOf = (s: string): string => collapse(s).replace(/ /g, "");
 
 export function validateSection(form: SectionForm, limits: Limits, creating: boolean): string | null {
   if (!collapse(form.title)) return "Название раздела обязательно";

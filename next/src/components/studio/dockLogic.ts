@@ -132,6 +132,7 @@ export const DOCK_RU = {
   "studio_ui.scene_err_busy": "Сцена уже снимается — подождите, пока съёмка закончится",
   "studio_ui.scene_err_price": "Цена модели сейчас недоступна — попробуйте позже",
   "studio_ui.scene_err_quote": "Не удалось проверить цену — обновите страницу и попробуйте снова",
+  "studio_ui.scene_err_unavailable": "Эта сцена библиотеки сейчас на доработке — замените её другой сценой. Ничего не списано",
   "studio_ui.scene_err_stale": "Сцена на странице устарела — обновите страницу и попробуйте снова",
   "studio_ui.scene_err_changed": "Сцену уже переснимали — проверьте её и нажмите ещё раз",
   "studio_ui.scene_save_failed": "Не удалось сохранить — попробуйте ещё раз",
@@ -656,6 +657,8 @@ function refusalKey(code: unknown): DockTextKey | null {
       return "studio_ui.scene_err_price";
     case "invalid_quote":
       return "studio_ui.scene_err_quote";
+    case "scene_unavailable":
+      return "studio_ui.scene_err_unavailable";
     case "invalid_expect_status":
       return "studio_ui.scene_err_stale";
     case "scene_changed":

@@ -208,6 +208,79 @@ class PackagesListView(StaffAPIView):
         return Response(TokenPackageAdminSerializer(qs, many=True).data)
 
 
+class PackagesSaleView(StaffAPIView):
+    """POST /api/manage/packages/sale/ — одна акция сразу всем пакетам.
+
+    ТЗ Fara 06.12.2026: «регулируемая скидка для всех пакетов». Тело:
+    {"percent": 20, "ends_at": "2026-12-10T18:00:00+06:00"} — всем пакетам
+    (и скрытым: включат пакет — он уже с той же акцией); "ids": [..] — только
+    этим. {"percent": 0} — снять акцию. Либо со всеми сразу, либо ни с одним:
+    если хоть одному пакету процент не подходит, ничего не меняется.
+    Цены пакетов не трогаются, поэтому кэши цен генераций не сбрасываются.
+    """
+
+    def post(self, request):
+        from django.db import transaction
+        from django.utils.dateparse import parse_datetime
+
+        from plans.sale import sale_errors
+
+        data = request.data or {}
+        raw_percent = data.get("percent") or 0
+        try:
+            # 20.9 не превращаем молча в 20: скидка — целое число процентов.
+            if isinstance(raw_percent, bool) or (isinstance(raw_percent, float)
+                                                 and not raw_percent.is_integer()):
+                raise ValueError(raw_percent)
+            percent = int(raw_percent)
+        except (TypeError, ValueError):
+            return Response({"detail": {"sale_percent": "Нужно целое число процентов."}},
+                            status=status.HTTP_400_BAD_REQUEST)
+        ends_at = None
+        if percent:
+            raw = str(data.get("ends_at") or "").strip()
+            try:
+                # «2027-02-30T10:00» похоже на дату, но её нет — parse_datetime падает.
+                ends_at = parse_datetime(raw) if raw else None
+            except ValueError:
+                ends_at = None
+            if ends_at is None:
+                return Response({"detail": {"sale_ends_at": "Укажите дату и время окончания скидки."}},
+                                status=status.HTTP_400_BAD_REQUEST)
+            if timezone.is_naive(ends_at):
+                # Время без пояса — время сайта (TIME_ZONE), как в Django-админке.
+                ends_at = timezone.make_aware(ends_at)
+
+        qs = TokenPackage.objects.all()
+        ids = data.get("ids")
+        if ids is not None:
+            # Строка "12" — не список: по буквам она дала бы пакеты 1 и 2.
+            try:
+                if not isinstance(ids, list) or any(isinstance(x, (bool, float)) for x in ids):
+                    raise TypeError(ids)
+                qs = qs.filter(pk__in=[int(x) for x in ids])
+            except (TypeError, ValueError):
+                return Response({"detail": {"ids": "Нужен список номеров пакетов."}},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            packages = list(qs.select_for_update().order_by("sort_order", "id"))
+            if not packages:
+                return Response({"detail": {"ids": "Пакетов не нашлось."}}, status=status.HTTP_400_BAD_REQUEST)
+            now = timezone.now()
+            for package in packages:
+                errors = sale_errors(percent, ends_at, package.price, now)
+                if errors:
+                    errors["package"] = package.name
+                    return Response({"detail": errors}, status=status.HTTP_400_BAD_REQUEST)
+            TokenPackage.objects.filter(pk__in=[p.pk for p in packages]).update(
+                sale_percent=percent, sale_ends_at=ends_at if percent else None)
+
+        qs = TokenPackage.objects.all().order_by("sort_order", "id")
+        return Response({"updated": len(packages),
+                         "packages": TokenPackageAdminSerializer(qs, many=True).data})
+
+
 class PackageDetailView(StaffAPIView):
     def patch(self, request, pk):
         from . import prices

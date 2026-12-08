@@ -120,7 +120,8 @@ class PurchasePayloadTests(KgsMethodsTestCase):
 
         payment = Payment.objects.get(order_id=r.data["order_id"])
         self.assertNotIn("pay_method", payment.request)
-        self.assertEqual(set(payment.request), {"token_purchase", "return_to"})
+        # base_amount — наша пометка о цене пакета (plans/sale.py), в FreedomPay не уходит.
+        self.assertEqual(set(payment.request), {"token_purchase", "return_to", "base_amount"})
         # Пустая строка и пробелы — то же самое, что способа нет.
         self.assertTrue(self._buy("  ").data.get("resumed"))
         self.assertEqual(Payment.objects.count(), 1)

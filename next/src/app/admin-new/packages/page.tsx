@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fetchData } from "@/tools/fetchData";
+import type { ApiResponse } from "@/tools/fetchData";
 import { FiCheck } from "react-icons/fi";
+
+/** Что выходит из настройки акции прямо сейчас (core/adminapi/serializers.py). */
+type SaleNow = { active: boolean; price: string; seconds_left: number | null };
 
 type Pkg = {
   id: number;
@@ -22,6 +26,10 @@ type Pkg = {
   badge_kg: string;
   description_en: string;
   description_kg: string;
+  /** Акция (ТЗ Fara 06.12.2026): процент и время окончания; 0 — без акции. */
+  sale_percent: number;
+  sale_ends_at: string | null;
+  sale_now?: SaleNow;
 };
 
 type Editable = Pick<
@@ -37,7 +45,168 @@ type Editable = Pick<
   | "badge_kg"
   | "description_en"
   | "description_kg"
+  | "sale_percent"
+  | "sale_ends_at"
 >;
+
+/** Больше сервер не примет (core/plans/sale.py, SALE_MAX_PERCENT). */
+const SALE_MAX_PERCENT = 90;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Время для поля «дата и время» — по часам этого компьютера (Бишкек у клиента). */
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function whenText(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Отказ сервера по-человечески: {"detail": {"sale_ends_at": "…", "package": "Про"}} → «Про: …». */
+function errorText(res: ApiResponse<unknown>): string {
+  const detail = (res.data as { detail?: unknown } | null)?.detail;
+  if (detail && typeof detail === "object") {
+    const { package: pkg, ...rest } = detail as Record<string, unknown>;
+    const text = Object.values(rest).flat().map(String).join(" ");
+    return pkg ? `${String(pkg)}: ${text}` : text;
+  }
+  return typeof res.error === "string" && res.error ? res.error : "ошибка сервера";
+}
+
+/** Строка «что сейчас» под настройкой акции — по сохранённому состоянию. */
+function saleStatus(p: Pkg): { tone: "live" | "over" | "none"; text: string } {
+  if (p.sale_now?.active) {
+    return {
+      tone: "live",
+      text: `Идёт: ${Number(p.sale_now.price).toLocaleString("ru-RU")} сом вместо ${Number(p.price).toLocaleString("ru-RU")} · до ${whenText(p.sale_ends_at)}`,
+    };
+  }
+  if (p.sale_percent > 0 && p.sale_ends_at) return { tone: "over", text: `Закончилась ${whenText(p.sale_ends_at)}` };
+  return { tone: "none", text: "Без акции" };
+}
+
+/**
+ * Одна акция сразу на все пакеты (ТЗ: «регулируемая скидка для всех
+ * пакетов»). Отдельно у пакета можно поставить свою — в его карточке ниже.
+ */
+function BulkSale({ packages, onApplied }: { packages: Pkg[]; onApplied: (list: Pkg[]) => void }) {
+  const [percent, setPercent] = useState("");
+  const [until, setUntil] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const live = packages.filter((p) => p.sale_now?.active);
+
+  const apply = async (pct: number) => {
+    setMsg(null);
+    if (pct > 0) {
+      if (!Number.isInteger(pct) || pct < 1 || pct > SALE_MAX_PERCENT) {
+        setMsg({ ok: false, text: `Скидка — целое число от 1 до ${SALE_MAX_PERCENT}%.` });
+        return;
+      }
+      const ends = fromLocalInput(until);
+      if (!ends) {
+        setMsg({ ok: false, text: "Укажите дату и время окончания акции." });
+        return;
+      }
+      if (!window.confirm(`Скидка ${pct}% на все пакеты до ${whenText(ends)}? Покупатели увидят её сразу.`)) return;
+    } else if (!window.confirm("Снять акцию со всех пакетов? Цены сразу станут обычными.")) {
+      return;
+    }
+    setBusy(true);
+    const res = await fetchData<{ updated: number; packages: Pkg[] }>(
+      "manage/packages/sale/",
+      "POST",
+      pct > 0 ? { percent: pct, ends_at: fromLocalInput(until) } : { percent: 0 },
+      true
+    );
+    setBusy(false);
+    if (res.ok && res.data) {
+      onApplied(res.data.packages);
+      setMsg({
+        ok: true,
+        text: pct > 0 ? `Готово: скидка ${pct}% на ${res.data.updated} пакет(а/ов).` : "Акция снята со всех пакетов.",
+      });
+    } else {
+      setMsg({ ok: false, text: errorText(res) });
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-5">
+      <h2 className="text-base font-semibold">Акция на все пакеты</h2>
+      <p className="mt-1 text-sm text-muted">
+        Скидка для всех покупателей до указанного времени: на странице тарифов старая цена зачёркнута, на
+        карточках идёт обратный отсчёт. Списывается цена со скидкой при любом способе оплаты. Скидка «при уходе
+        со страницы» во время акции не показывается.
+      </p>
+      <p className="mt-1 text-xs text-muted-2">
+        {live.length
+          ? `Сейчас акция идёт у ${live.length} из ${packages.length} пакетов.`
+          : "Сейчас акции нет."}
+      </p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <label className="block">
+          <span className="mb-1 block text-xs text-muted">Скидка, %</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={SALE_MAX_PERCENT}
+            className={`${INPUT} w-28`}
+            value={percent}
+            onChange={(e) => setPercent(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs text-muted">До (дата и время)</span>
+          <input
+            type="datetime-local"
+            className={`${INPUT} w-56`}
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => void apply(Number(percent))}
+          disabled={busy}
+          className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? "Сохранение…" : "Применить ко всем пакетам"}
+        </button>
+        {packages.some((p) => p.sale_percent > 0) && (
+          <button
+            type="button"
+            onClick={() => void apply(0)}
+            disabled={busy}
+            className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-accent disabled:opacity-50"
+          >
+            Снять акцию со всех
+          </button>
+        )}
+      </div>
+      {msg && (
+        <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-emerald-400" : "text-status-fail"}`}>
+          {msg.text}
+        </p>
+      )}
+    </section>
+  );
+}
 
 /** Что переводится в пакете: русский текст рядом, чтобы было с чего переводить. */
 const TRANSLATABLE: { label: string; source: keyof Pkg; en: keyof Editable; kg: keyof Editable }[] = [
@@ -91,6 +260,13 @@ export default function AdminPackagesPage() {
   const save = async (id: number) => {
     const patch = edits[id];
     if (!patch || Object.keys(patch).length === 0) return;
+    if (patch.sale_percent && patch.sale_percent > 0) {
+      const ends = "sale_ends_at" in patch ? patch.sale_ends_at : packages.find((p) => p.id === id)?.sale_ends_at;
+      if (!ends) {
+        alert("Укажите, до какого времени действует скидка.");
+        return;
+      }
+    }
     setSaving((s) => ({ ...s, [id]: true }));
     const res = await fetchData<Pkg>(`manage/packages/${id}/`, "PATCH", patch, true);
     setSaving((s) => ({ ...s, [id]: false }));
@@ -105,8 +281,24 @@ export default function AdminPackagesPage() {
       setSavedFlash((f) => ({ ...f, [id]: true }));
       setTimeout(() => setSavedFlash((f) => ({ ...f, [id]: false })), 2000);
     } else {
-      alert(`Не удалось сохранить: ${res.error || "ошибка сервера"}`);
+      alert(`Не удалось сохранить: ${errorText(res)}`);
     }
+  };
+
+  // Акцию «всем» поставили или сняли — у карточек свежие значения с сервера,
+  // недосохранённые правки акции в них больше не к месту.
+  const onBulkApplied = (list: Pkg[]) => {
+    setPackages(list);
+    setEdits((prev) => {
+      const out: Record<number, Partial<Editable>> = {};
+      for (const [key, patch] of Object.entries(prev)) {
+        const rest = { ...patch };
+        delete rest.sale_percent;
+        delete rest.sale_ends_at;
+        if (Object.keys(rest).length) out[Number(key)] = rest;
+      }
+      return out;
+    });
   };
 
   if (loading) {
@@ -146,9 +338,13 @@ export default function AdminPackagesPage() {
         </p>
       </div>
 
+      <BulkSale packages={packages} onApplied={onBulkApplied} />
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {merged.map((p) => {
           const dirty = Boolean(edits[p.id]);
+          const saved = packages.find((x) => x.id === p.id) ?? p;
+          const status = saleStatus(saved);
           return (
             <div
               key={p.id}
@@ -204,6 +400,40 @@ export default function AdminPackagesPage() {
                     onChange={(e) => setField(p.id, "badge", e.target.value)}
                   />
                 </label>
+                {/* Своя акция у пакета: процент и время окончания. */}
+                <div className="rounded-xl border border-border bg-surface-2/50 p-3">
+                  <div className="text-xs font-medium text-muted">Акция</div>
+                  <div className="mt-2 grid grid-cols-[6rem_1fr] gap-2">
+                    <label className="block">
+                      <span className="mb-1 block text-xs text-muted-2">Скидка, %</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={SALE_MAX_PERCENT}
+                        className={`${INPUT} w-full`}
+                        value={p.sale_percent}
+                        onChange={(e) => setField(p.id, "sale_percent", Math.max(0, Math.trunc(Number(e.target.value) || 0)))}
+                      />
+                    </label>
+                    <label className="block min-w-0">
+                      <span className="mb-1 block text-xs text-muted-2">До (дата и время)</span>
+                      <input
+                        type="datetime-local"
+                        className={`${INPUT} w-full min-w-0`}
+                        value={toLocalInput(p.sale_ends_at)}
+                        onChange={(e) => setField(p.id, "sale_ends_at", fromLocalInput(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <p
+                    className={`mt-2 text-xs ${
+                      status.tone === "live" ? "font-medium text-accent" : "text-muted-2"
+                    }`}
+                  >
+                    {status.text}
+                  </p>
+                </div>
                 <div className="flex items-center gap-5 pt-1">
                   <label className="inline-flex items-center gap-2 text-sm">
                     <input

@@ -16,8 +16,11 @@ import type { PackageNeed } from "@/lib/packagePick";
 import { apiLang } from "@/lib/apiLang";
 import { useCryptoCurrencies } from "@/hooks/useCryptoCurrencies";
 import { formatPrice } from "@/lib/currency";
-import { discounted, useActiveDiscount } from "@/hooks/useActiveDiscount";
+import { useActiveDiscount } from "@/hooks/useActiveDiscount";
 import DiscountBanner from "@/components/pricing/DiscountBanner";
+import { nextSaleEnd, salePriceNow, shownPrice, withSale } from "@/lib/packageSale";
+import type { PackageSale } from "@/lib/packageSale";
+import { SaleCountdown, useSalePriceLabels } from "@/components/pricing/SaleCountdown";
 import type { KgsMethodKey } from "@/lib/currency";
 import { trackFunnel } from "@/tools/funnel";
 import KgsMethodModal from "@/components/payments/KgsMethodModal";
@@ -44,7 +47,12 @@ type Pkg = {
   name: string;
   tokens: number;
   bonus_tokens?: number;
+  /** цена сейчас — с акцией, если она идёт (core/plans/sale.py) */
   price: number;
+  /** обычная цена */
+  list_price?: number | string;
+  /** акция: процент и конец по часам браузера (lib/packageSale) */
+  sale: PackageSale | null;
   currency: string;
   sort_order?: number;
   badge?: string;
@@ -110,10 +118,15 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
   // Скидка (промокод или «при уходе»): сервер применяет её при оплате в сомах —
   // и окно показывает ту же сумму, что попросит банк.
   const { discount, secondsLeft } = useActiveDiscount(open);
-  const somPrice = (price: number | string) => {
-    const base = Number(price) || 0;
-    return discount ? discounted(base, discount.percent) : base;
-  };
+  // Часы цен: двигаются при каждом ответе сервера и в секунду конца акции —
+  // кончилась на глазах, и цена сама вернулась к обычной.
+  const [clock, setClock] = useState(() => Date.now());
+  // Сомы: акция или личная скидка — что дешевле (как на сервере); они не складываются.
+  // Окна выбора способа и криптооплаты держат пакет, выбранный кликом, а цены окно
+  // перечитывает раз в минуту: сумму берём из свежего пакета с тем же номером.
+  const fresh = (pkg: Pkg): Pkg => packages.find((p) => p.id === pkg.id) ?? pkg;
+  const somPrice = (pkg: Pkg) => shownPrice(fresh(pkg), clock, discount ? discount.percent : null).toPay;
+  const saleLabels = useSalePriceLabels();
   const crypto = useCryptoCurrencies(open);
   const [checkout, setCheckout] = useState<Pkg | null>(null);
   // Оплата в сомах: окно «банк или карта» перед уходом на страницу Freedom Pay.
@@ -141,26 +154,63 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
     return map;
   }, [valuePackages]);
 
+  // Тихое перечитывание цен, пока окно открыто: акцию могли поставить или снять в
+  // админке. Номер растёт раз в минуту и при возврате на вкладку.
+  const [priceReload, setPriceReload] = useState(0);
+  const hasPackagesRef = useRef(false);
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setLoading(true);
-    setError("");
+    // Перечитывание поверх уже показанных пакетов — без скелета и без ошибки поверх них.
+    const quiet = priceReload > 0 && hasPackagesRef.current;
+    if (!quiet) {
+      setLoading(true);
+      setError("");
+    }
     (async () => {
       try {
-        const res = await fetchData<Pkg[]>(`plans/packages/?lang=${apiLang(i18n.language)}`, "GET", null, false);
+        const res = await fetchData<(Omit<Pkg, "sale"> & { sale?: unknown })[]>(
+          `plans/packages/?lang=${apiLang(i18n.language)}`, "GET", null, false
+        );
         if (cancelled) return;
         if (res?.ok && Array.isArray(res.data)) {
-          setPackages([...res.data].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)));
-        } else setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
+          const receivedAt = Date.now();
+          const list = res.data.map((p) => withSale(p, receivedAt)).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          hasPackagesRef.current = list.length > 0;
+          setPackages(list);
+          setClock(receivedAt);
+        } else if (!quiet) setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
       } catch {
-        if (!cancelled) setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
+        if (!cancelled && !quiet) setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !quiet) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [open, t, i18n.language]);
+  }, [open, t, i18n.language, priceReload]);
+
+  useEffect(() => {
+    if (!open) return;
+    const bump = () => {
+      if (document.visibilityState === "visible") setPriceReload((n) => n + 1);
+    };
+    const id = window.setInterval(bump, 60_000);
+    document.addEventListener("visibilitychange", bump);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", bump);
+    };
+  }, [open]);
+
+  // Акция кончилась, пока окно открыто, — в ту же секунду цены обычные.
+  useEffect(() => {
+    if (!open) return;
+    const end = nextSaleEnd(packages, clock);
+    if (end === null) return;
+    const wait = Math.min(Math.max(0, end - Date.now()) + 50, 6 * 3600_000);
+    const id = window.setTimeout(() => setClock(Date.now()), wait);
+    return () => window.clearTimeout(id);
+  }, [open, packages, clock]);
 
   // Вернулись со страницы банка кнопкой «назад»: браузер может поднять
   // страницу из памяти как была — с крутящейся кнопкой способа. Снимаем её.
@@ -412,7 +462,7 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
         packageName={kgsPick.name}
         // Способ выбирают для оплаты в сомах — и сумма здесь всегда в сомах,
         // даже если на витрине доллары (сюда приходят и из окна крипты).
-        priceLabel={formatPrice(somPrice(kgsPick.price), "KGS", t("topup.som", { defaultValue: "сом" }))}
+        priceLabel={formatPrice(somPrice(kgsPick), "KGS", t("topup.som", { defaultValue: "сом" }))}
         busyKey={kgsBusy}
         error={kgsError}
         onPick={onKgsPick}
@@ -428,8 +478,9 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
       <CryptoCheckoutModal
         open
         pkg={checkout}
-        priceKgs={checkout.price}
-        priceLabel={format(checkout.price, t("topup.som", { defaultValue: "сом" }))}
+        // Крипта личной скидки не получает, а акцию — да.
+        priceKgs={salePriceNow(fresh(checkout), clock)}
+        priceLabel={format(salePriceNow(fresh(checkout), clock), t("topup.som", { defaultValue: "сом" }))}
         currencies={crypto.currencies}
         onCardPurchase={(payCurrency) => {
           const pkg = checkout;
@@ -489,18 +540,34 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
             packages={packages}
             startId={recommended?.id ?? null}
             recommendLabel={fitsKey ? t(fitsKey, { defaultValue: "Хватит на текущую генерацию" }) : undefined}
-            price={(p) =>
-              discount && currency === "KGS" ? (
-                <span className="inline-flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-base font-semibold text-muted line-through">
-                    {format(p.price, t("topup.som", { defaultValue: "сом" }))}
-                  </span>
-                  <span>{format(somPrice(p.price), t("topup.som", { defaultValue: "сом" }))}</span>
-                </span>
-              ) : (
-                format(p.price, t("topup.som", { defaultValue: "сом" }))
-              )
-            }
+            price={(p) => {
+              // Личная скидка — только при оплате в сомах; акция — в любой валюте.
+              const sp = shownPrice(p, clock, discount && currency === "KGS" ? discount.percent : null);
+              const som = t("topup.som", { defaultValue: "сом" });
+              return (
+                <>
+                  {sp.toPay < sp.list ? (
+                    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-base font-semibold text-muted line-through">
+                        <span className="sr-only">{saleLabels.old}: </span>
+                        {format(sp.list, som)}
+                      </span>
+                      <span>
+                        <span className="sr-only">{saleLabels.now}: </span>
+                        {format(sp.toPay, som)}
+                      </span>
+                    </span>
+                  ) : (
+                    format(sp.list, som)
+                  )}
+                  {sp.via === "sale" && sp.saleEndsAt !== null && sp.percent !== null && (
+                    <span className="mt-1 block">
+                      <SaleCountdown percent={sp.percent} endsAt={sp.saleEndsAt} align="start" />
+                    </span>
+                  )}
+                </>
+              );
+            }}
             value={(p) => {
               const v = valueById[String(p.id)] || {};
               const rows: string[] = [];

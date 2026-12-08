@@ -25,6 +25,10 @@ export type Preset = {
   category: string;
   audience: "kids" | "adults";
   is_pick: boolean;
+  /** Коды форматов и тем (ТЗ «300 сцен»); подтема всегда идёт вместе со своей категорией. */
+  tags?: string[];
+  /** Сюжет сцены — для поиска по витрине. */
+  description?: string;
 };
 
 export type Category = { slug: string; title: string; emoji: string };

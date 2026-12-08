@@ -7,6 +7,7 @@ import { usePackagesValue } from "@/hooks/usePackagesValue";
 import { useCurrency } from "@/hooks/useCurrency";
 import PayAsYouGoBanner from "@/components/pricing/PayAsYouGoBanner";
 import CurrencySwitch from "@/components/pricing/CurrencySwitch";
+import { useSalePriceLabels } from "@/components/pricing/SaleCountdown";
 
 /**
  * HomePricingPreview — компактное превью тарифов для главной страницы
@@ -41,6 +42,7 @@ export default function HomePricingPreview() {
   // только читается), чтобы валюту можно было переключить и не заходя на
   // /pricing (жалоба клиента: «не везде рубли есть»).
   const { currency, setCurrency, convert, format, cryptoEnabled } = useCurrency();
+  const saleLabels = useSalePriceLabels();
 
   // Ничего не показываем без падения страницы, если данных нет (сеть/ошибка/пустой каталог).
   const nothingToShow = !loading && (errored || packages.length === 0);
@@ -147,7 +149,24 @@ export default function HomePricingPreview() {
                 </div>
 
                 <div className="text-lg font-bold text-foreground">
-                  {format(Number(p.price), t("topup.som", { defaultValue: "сом" }))}
+                  {/* Акция на пакеты: обычная цена зачёркнута, рядом процент. */}
+                  {p.sale && Number(p.list_price) > Number(p.price) ? (
+                    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-sm font-medium text-muted line-through">
+                        <span className="sr-only">{saleLabels.old}: </span>
+                        {format(Number(p.list_price), t("topup.som", { defaultValue: "сом" }))}
+                      </span>
+                      <span className="text-accent">
+                        <span className="sr-only">{saleLabels.now}: </span>
+                        {format(Number(p.price), t("topup.som", { defaultValue: "сом" }))}
+                      </span>
+                      <span className="self-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-bold leading-none text-on-accent">
+                        −{p.sale.percent}%
+                      </span>
+                    </span>
+                  ) : (
+                    format(Number(p.price), t("topup.som", { defaultValue: "сом" }))
+                  )}
                 </div>
 
                 {rows.length > 0 && (

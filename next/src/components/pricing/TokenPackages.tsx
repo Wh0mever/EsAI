@@ -26,6 +26,9 @@ import type { QrCancelResult, QrInvoice } from "@/types/qrpay";
 import PackageCarousel, { recommendLabelKey } from "@/components/pricing/PackageCarousel";
 import { recommendPackage } from "@/lib/packagePick";
 import type { PackageNeed } from "@/lib/packagePick";
+import { commonSale, nextSaleEnd, salePriceNow, shownPrice, withSale } from "@/lib/packageSale";
+import type { PackageSale } from "@/lib/packageSale";
+import { SaleCountdown, SaleStrip, useSalePriceLabels } from "@/components/pricing/SaleCountdown";
 
 // Экран криптооплаты тянет за собой QR и значки монет — грузим его только
 // тому, кто действительно выбрал крипту.
@@ -45,7 +48,12 @@ type Pkg = {
   name: string;
   tokens: number;
   bonus_tokens?: number;
+  /** цена сейчас — с акцией, если она идёт (core/plans/sale.py) */
   price: number;
+  /** обычная цена */
+  list_price?: number | string;
+  /** акция: процент и конец по часам браузера (lib/packageSale) */
+  sale: PackageSale | null;
   currency: string;
   sort_order?: number;
   description?: string;
@@ -318,28 +326,80 @@ export default function TokenPackages({
     };
   }, [lang]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-    (async () => {
-      try {
-        const res = await fetchData<Pkg[]>(`plans/packages/?lang=${lang}`, "GET", null, false);
-        if (cancelled) return;
-        if (res?.ok && Array.isArray(res.data)) {
-          const list = [...res.data].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-          setPackages(list);
-        } else setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
-      } catch {
-        if (!cancelled) setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
-      } finally {
-        if (!cancelled) setLoading(false);
+  // Пакеты. Акцию (ТЗ Fara 06.12.2026) включают и меняют в админке, и видеть
+  // её надо сразу, не уходя со страницы: витрина тихо переспрашивает сервер
+  // раз в минуту, при возврате на вкладку и в секунду конца акции.
+  const packagesRequest = useRef(0);
+  const lastLoad = useRef(0);
+  // Часы витрины для цен: двигаются при каждом ответе сервера и в секунду
+  // конца ближайшей акции — тогда цена сама возвращается к обычной.
+  const [clock, setClock] = useState(() => Date.now());
+  const loadPackages = useCallback(
+    async (silent: boolean) => {
+      const request = ++packagesRequest.current;
+      if (!silent) {
+        setLoading(true);
+        setError("");
       }
-    })();
+      try {
+        const res = await fetchData<(Omit<Pkg, "sale"> & { sale?: unknown })[]>(
+          `plans/packages/?lang=${lang}`, "GET", null, false
+        );
+        if (request !== packagesRequest.current) return;
+        if (res?.ok && Array.isArray(res.data)) {
+          const receivedAt = Date.now();
+          lastLoad.current = receivedAt;
+          const list = res.data
+            .map((p) => withSale(p, receivedAt))
+            .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          setPackages(list);
+          setClock(receivedAt);
+          if (silent) setError("");
+        } else if (!silent) setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
+      } catch {
+        if (!silent && request === packagesRequest.current) {
+          setError(t("topup.load_error", { defaultValue: "Не удалось загрузить пакеты" }));
+        }
+      } finally {
+        if (!silent && request === packagesRequest.current) setLoading(false);
+      }
+    },
+    [t, lang]
+  );
+
+  useEffect(() => {
+    void loadPackages(false);
     return () => {
-      cancelled = true;
+      // ответ на запрос размонтированной витрины уже некому показывать
+      packagesRequest.current += 1;
     };
-  }, [t, lang]);
+  }, [loadPackages]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      setClock(Date.now());
+      if (Date.now() - lastLoad.current > 15_000) void loadPackages(true);
+    };
+    const id = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loadPackages]);
+
+  useEffect(() => {
+    const end = nextSaleEnd(packages, clock);
+    if (end === null) return;
+    // setTimeout дольше ~24,8 сут срабатывает сразу — дальние сроки дробим.
+    const wait = Math.min(Math.max(0, end - Date.now()) + 50, 6 * 3600_000);
+    const id = window.setTimeout(() => {
+      setClock(Date.now());
+      if (Date.now() >= end) void loadPackages(true);
+    }, wait);
+    return () => window.clearTimeout(id);
+  }, [packages, clock, loadPackages]);
 
   const onBuy = async (pkg: Pkg) => {
     // Считаем НАЖАТИЕ, а не созданный платёж: между ними отсеиваются гости,
@@ -513,14 +573,15 @@ export default function TokenPackages({
 
   // Способ выбирают для оплаты в сомах — и сумма в окне всегда в сомах, даже
   // если на витрине сейчас доллары (сюда приходят и из окна крипты, кнопкой
-  // «Карта · сом»). Скидка «при уходе» на сомовую оплату действует всегда.
-  const kgsPriceLabel = (pkg: Pkg): string => {
-    const price = Number(pkg.price) || 0;
-    const toPay = discountPercent
-      ? Math.round(price * (1 - discountPercent / 100) * 100) / 100
-      : price;
-    return formatPrice(toPay, "KGS", t("topup.som", { defaultValue: "сом" }));
-  };
+  // «Карта · сом»). Личная скидка на сомовую оплату действует всегда; с
+  // акцией она не складывается — берётся то, что дешевле (как на сервере).
+  // Окна выбора способа и криптооплаты держат пакет, выбранный кликом, а цены витрина
+  // перечитывает раз в минуту (акцию могли поставить или снять): сумму берём из свежего
+  // пакета с тем же номером.
+  const fresh = (pkg: Pkg): Pkg => packages.find((p) => p.id === pkg.id) ?? pkg;
+
+  const kgsPriceLabel = (pkg: Pkg): string =>
+    formatPrice(shownPrice(fresh(pkg), clock, discountPercent).toPay, "KGS", t("topup.som", { defaultValue: "сом" }));
 
   const somLabel = (amount: unknown): string =>
     formatPrice(Number(amount) || 0, "KGS", t("topup.som", { defaultValue: "сом" }));
@@ -731,11 +792,15 @@ export default function TokenPackages({
     return packages.length >= 3 ? 1 : -1;
   })();
 
-  // Скидку «при уходе» бэкенд применяет только к оплате в сомах (FreedomPay):
-  // крипта и ЮKassa уходят своим путём раньше и списывают полную цену.
-  // Показывать зачёркнутую цену в рублях или долларах — значит обещать сумму,
-  // которую не спишут (находка аудита).
+  // Личную скидку (промокод, прежняя «при уходе») бэкенд применяет только к
+  // оплате в сомах: крипта и ЮKassa уходят своим путём раньше и её не
+  // получают. Показывать её в рублях или долларах — значит обещать сумму,
+  // которую не спишут (находка аудита). Акция — цена для всех: она видна в
+  // любой валюте.
   const shownDiscount = currency === "KGS" ? discountPercent : null;
+  const priceOf = (p: Pkg) => shownPrice(p, clock, shownDiscount);
+  const saleLabels = useSalePriceLabels();
+  const strip = commonSale(packages, clock);
 
   // Подпись валюты у цены. Раньше её склеивали прямо в разметке, но с
   // долларом вариантов стало три, и в двух витринах они разошлись бы.
@@ -786,15 +851,33 @@ export default function TokenPackages({
     return rows;
   };
 
-  const shownPrice = (p: Pkg) =>
-    shownDiscount ? (
+  // Цена в карусели: зачёркнутая обычная и новая, под ними — отсчёт акции.
+  const priceNode = (p: Pkg) => {
+    const sp = priceOf(p);
+    return (
       <>
-        <span className="mr-2 text-base font-normal text-muted line-through">{priceText(p.price)}</span>
-        <span className="text-accent">{priceText(Math.round(p.price * (1 - shownDiscount / 100) * 100) / 100)}</span>
+        {sp.toPay < sp.list ? (
+          <>
+            <span className="mr-2 text-base font-normal text-muted line-through">
+              <span className="sr-only">{saleLabels.old}: </span>
+              {priceText(sp.list)}
+            </span>
+            <span className="text-accent">
+              <span className="sr-only">{saleLabels.now}: </span>
+              {priceText(sp.toPay)}
+            </span>
+          </>
+        ) : (
+          priceText(sp.list)
+        )}
+        {sp.via === "sale" && sp.saleEndsAt !== null && sp.percent !== null && (
+          <span className="mt-1 block">
+            <SaleCountdown percent={sp.percent} endsAt={sp.saleEndsAt} align="start" />
+          </span>
+        )}
       </>
-    ) : (
-      priceText(p.price)
     );
+  };
 
   const recommended = layout === "carousel" ? recommendPackage(packages, need?.missing) : null;
   const fitsKey = recommendLabelKey(need);
@@ -899,8 +982,9 @@ export default function TokenPackages({
         <CryptoCheckoutModal
           open
           pkg={checkout.pkg}
-          priceKgs={checkout.pkg?.price}
-          priceLabel={checkout.pkg ? priceText(checkout.pkg.price) : undefined}
+          // Крипта личной скидки не получает, а акцию — да (её цену сервер и спишет).
+          priceKgs={checkout.pkg ? salePriceNow(fresh(checkout.pkg), clock) : undefined}
+          priceLabel={checkout.pkg ? priceText(salePriceNow(fresh(checkout.pkg), clock)) : undefined}
           currencies={crypto.currencies}
           resumeOrderId={checkout.resumeOrderId || null}
           deviceKey={deviceKey}
@@ -977,6 +1061,9 @@ export default function TokenPackages({
         />
       )}
 
+      {/* Акция над карточками — видна сразу, без попыток уйти со страницы. */}
+      {!loading && strip && <SaleStrip percent={strip.percent} endsAt={strip.endsAt} all={strip.all} />}
+
       {!loading && packages.length > 0 && layout === "carousel" && (
         <PackageCarousel
           align="start"
@@ -989,7 +1076,7 @@ export default function TokenPackages({
                 })
               : undefined
           }
-          price={shownPrice}
+          price={priceNode}
           value={(p) => {
             const custom = valueOverride ? valueOverride(p) : null;
             if (custom) return custom;
@@ -1014,6 +1101,7 @@ export default function TokenPackages({
         <div className="grid gap-5 w-full justify-center items-stretch [grid-template-columns:repeat(auto-fit,minmax(260px,340px))]">
           {packages.map((p, idx) => {
             const featured = Boolean(p.featured) || idx === featuredFallbackIndex;
+            const sp = priceOf(p);
             const v = valueById[String(p.id)] || {};
             const valueRows: { key: string; node: string }[] = [];
             if (v.text) {
@@ -1077,17 +1165,25 @@ export default function TokenPackages({
                 <div className="text-center text-foreground text-lg font-semibold">{p.name}</div>
 
                 <div className="text-center">
-                  {shownDiscount ? (
+                  {sp.toPay < sp.list ? (
                     <>
                       <span className="text-base text-muted line-through mr-2">
-                        {priceText(p.price)}
+                        <span className="sr-only">{saleLabels.old}: </span>
+                        {priceText(sp.list)}
                       </span>
                       <span className="text-2xl font-bold text-accent">
-                        {priceText(Math.round(p.price * (1 - shownDiscount / 100) * 100) / 100)}
+                        <span className="sr-only">{saleLabels.now}: </span>
+                        {priceText(sp.toPay)}
                       </span>
                     </>
                   ) : (
-                    <span className="text-2xl font-bold text-foreground">{priceText(p.price)}</span>
+                    <span className="text-2xl font-bold text-foreground">{priceText(sp.list)}</span>
+                  )}
+                  {/* Обратный отсчёт до конца акции — прямо на карточке. */}
+                  {sp.via === "sale" && sp.saleEndsAt !== null && sp.percent !== null && (
+                    <div className="mt-2">
+                      <SaleCountdown percent={sp.percent} endsAt={sp.saleEndsAt} />
+                    </div>
                   )}
                 </div>
 

@@ -31,6 +31,7 @@ from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q
 from django.db.models.deletion import ProtectedError
+from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status as http
 from rest_framework.exceptions import APIException
@@ -38,7 +39,7 @@ from rest_framework.exceptions import APIException
 from audit.services import log_admin_action
 
 from .library import ADULT_STYLE, STYLE
-from .models import CartoonCategory, CartoonCharacter, CartoonPreset, CartoonScene
+from .models import CartoonCategory, CartoonCharacter, CartoonPreset, CartoonScene, CartoonTag
 from .services import CUSTOM_PRESET_SLUG
 from .thumbs import POSTER_BOX, make_thumb
 from .views import STUDIO_ASPECTS
@@ -51,6 +52,7 @@ logger = logging.getLogger(__name__)
 LOG_ACTION = "settings.edit"
 PRESET_KEY = "cartoon_preset"
 SECTION_KEY = "cartoon_section"
+TAG_KEY = "cartoon_tag"
 
 TITLE_MAX = CartoonPreset._meta.get_field("title").max_length
 SUBTITLE_MAX = CartoonPreset._meta.get_field("subtitle").max_length
@@ -58,10 +60,17 @@ SLUG_MAX = CartoonPreset._meta.get_field("slug").max_length
 SECTION_TITLE_MAX = CartoonCategory._meta.get_field("title").max_length
 SECTION_SLUG_MAX = CartoonCategory._meta.get_field("slug").max_length
 EMOJI_MAX = CartoonCategory._meta.get_field("emoji").max_length
+TAG_TITLE_MAX = CartoonTag._meta.get_field("title").max_length
+TAG_SLUG_MAX = CartoonTag._meta.get_field("slug").max_length
 # Промпт библиотечной сцены — одна-две фразы; длиннее модель начинает
 # терять героя, а у своей сцены потолок и того меньше (services.form_custom_scene).
 PROMPT_MAX = 2000
 MOTION_MAX = 1000
+# ТЗ «300 сцен»: описание (сюжет) ищется поиском библиотеки, персонажи и заметка — для админки.
+DESCRIPTION_MAX = 1000
+CAST_MAX = CartoonPreset._meta.get_field("cast").max_length
+NOTE_MAX = 4000
+TAGS_MAX = 40
 SORT_MAX = 100_000
 SORT_STEP = 10
 DURATION_MIN = 2
@@ -109,8 +118,19 @@ PRESET_LOG_FIELDS = (
     "slug", "title", "title_en", "title_kg", "subtitle", "subtitle_en", "subtitle_kg",
     "category_id", "audience", "is_pick", "sort_order", "is_active", "aspect_ratio",
     "duration", "scene_prompt", "motion_prompt", "style_prompt", "preview_video",
+    "description", "cast", "admin_note", "technique_id", "tested_at", "archived_at",
 )
 SECTION_LOG_FIELDS = ("slug", "title", "title_en", "title_kg", "emoji", "sort_order", "is_active")
+TAG_TEXTS = (
+    ("title", "Название рубрики", TAG_TITLE_MAX),
+    ("title_en", "Название рубрики (EN)", TAG_TITLE_MAX),
+    ("title_kg", "Название рубрики (KG)", TAG_TITLE_MAX),
+)
+TAG_LOG_FIELDS = ("kind", "parent_id", "slug", "title", "title_en", "title_kg", "emoji", "sort_order",
+                  "is_active")
+TAG_KINDS = tuple(key for key, _label in CartoonTag.KIND_CHOICES)
+# Префикс кода новой категории — по направлению: f-скетчи, t-семья, s-твист.
+TAG_PREFIX = {CartoonTag.KIND_FORMAT: "f", CartoonTag.KIND_THEME: "t", CartoonTag.KIND_TECHNIQUE: "s"}
 
 
 class PanelError(APIException):
@@ -136,6 +156,38 @@ def _url(field) -> str:
 
 def _iso(value) -> str | None:
     return value.isoformat() if value else None
+
+
+def publish_blockers(p: CartoonPreset) -> list[str]:
+    """Чего не хватает, чтобы опубликовать сцену (ТЗ «300 сцен», п. 12): пусто — можно.
+
+    «Ни одна новая сцена не публикуется без промпта, превью и успешной тестовой генерации».
+    """
+    out = []
+    if p.archived_at:
+        out.append("Сцена в архиве — сначала верните её из архива")
+    if not (p.scene_prompt or "").strip():
+        out.append("Нет промпта сцены")
+    if not p.preview_video:
+        out.append("Нет превью")
+    if not p.tested_at:
+        out.append("Нет отметки «Тестовая генерация проверена»")
+    return out
+
+
+def preset_stage(p: CartoonPreset) -> str:
+    """Этап сцены для фильтров панели: draft — концепция (нет промпта, превью или теста),
+    ready — всё готово, но не опубликована, published — опубликована, archived — в архиве."""
+    if p.archived_at:
+        return "archived"
+    if p.is_active:
+        return "published"
+    return "draft" if publish_blockers(p) else "ready"
+
+
+STAGES = (("draft", "Черновики"), ("ready", "Готовы к публикации"), ("published", "Опубликованы"),
+          ("archived", "Архив"))
+STAGE_KEYS = tuple(key for key, _label in STAGES)
 
 
 def preset_state(p: CartoonPreset) -> str:
@@ -234,13 +286,30 @@ def scene_row(p: CartoonPreset, *, used: int | None = None, info: dict | None = 
         "scene_prompt": p.scene_prompt,
         "motion_prompt": p.motion_prompt,
         "state": preset_state(p),
+        "stage": preset_stage(p),
+        "publish_blockers": publish_blockers(p),
         "preview": preview_json(p, info),
         "credits": _credits(p),
         "used_in": used,
+        # ТЗ «300 сцен»: рубрики (форматы и темы, категории и подтемы), приём, описание.
+        "tag_ids": _tag_ids(p),
+        "technique_id": p.technique_id,
+        "description": p.description,
+        "cast": p.cast,
+        "admin_note": p.admin_note,
+        "usage_count": p.usage_count,
+        "tested": p.tested_at is not None,
+        "tested_at": _iso(p.tested_at),
+        "archived_at": _iso(p.archived_at),
         # Сцену, взятую хоть в один мультфильм, не удаляем — только снимаем с публикации.
         "can_delete": used == 0,
         "created_at": _iso(p.created_at),
     }
+
+
+def _tag_ids(p: CartoonPreset) -> list[int]:
+    # prefetch_related("tags") в scenes_qs — без запроса на каждую строку.
+    return sorted(t.pk for t in p.tags.all())
 
 
 def section_row(c: CartoonCategory, counts: dict | None = None) -> dict:
@@ -275,8 +344,20 @@ def sections_rows() -> list[dict]:
 
 def scenes_qs():
     return (_presets().select_related("category", "image_model", "video_model")
-            .annotate(used=Count("scenes"))
+            .prefetch_related("tags")
+            # distinct: фильтр по рубрике (tags__in) размножает строки, и сцена из 3 мультфильмов
+            # показывала бы 6.
+            .annotate(used=Count("scenes", distinct=True))
             .order_by(F("category__sort_order").asc(nulls_last=True), "sort_order", "id"))
+
+
+SORTS = {
+    "": None,
+    "order": None,
+    "title": ("title", "id"),
+    "usage": ("-usage_count", "sort_order", "id"),
+    "new": ("-created_at", "-id"),
+}
 
 
 def _flag(raw, name: str):
@@ -291,12 +372,53 @@ def _flag(raw, name: str):
 
 
 def filter_scenes(qs, params):
-    """Фильтры списка: раздел, аудитория, опубликована, «Выбор EsAI», поиск."""
+    """Фильтры списка: раздел, аудитория, опубликована, «Выбор EsAI», этап, рубрика,
+    приём, без рубрик, поиск и сортировка.
+
+    Архив по умолчанию не показывается: stage=archived — только он, stage=all — все.
+    """
+    stage = str(params.get("stage") or "").strip()
+    if stage == "all":
+        pass
+    elif stage == "archived":
+        qs = qs.filter(archived_at__isnull=False)
+    elif stage in ("", "draft", "ready", "published"):
+        qs = qs.filter(archived_at__isnull=True)
+        if stage == "published":
+            qs = qs.filter(is_active=True)
+        elif stage in ("draft", "ready"):
+            ready = (Q(is_active=False) & ~Q(scene_prompt="") & ~Q(preview_video="")
+                     & Q(tested_at__isnull=False))
+            qs = qs.filter(ready) if stage == "ready" else qs.filter(is_active=False).exclude(ready)
+    else:
+        raise PanelError("Этап: " + ", ".join(STAGE_KEYS) + " или all")
+    tag = str(params.get("tag") or "").strip()
+    if tag:
+        if not (tag.isascii() and tag.isdigit()):
+            raise PanelError("Рубрика: номер рубрики")
+        # Категория находит и сцены, отмеченные только её подтемой.
+        ids = [int(tag)] + list(CartoonTag.objects.filter(parent_id=int(tag)).values_list("pk", flat=True))
+        qs = qs.filter(tags__in=ids).distinct()
+    technique = str(params.get("technique") or "").strip()
+    if technique == "none":
+        qs = qs.filter(technique__isnull=True)
+    elif technique:
+        if not (technique.isascii() and technique.isdigit()):
+            raise PanelError("Сценарный приём: номер приёма или none")
+        qs = qs.filter(technique_id=int(technique))
+    untagged = _flag(params.get("untagged"), "Без рубрик")
+    if untagged:
+        qs = qs.filter(tags__isnull=True)
+    sort = str(params.get("sort") or "").strip()
+    if sort not in SORTS:
+        raise PanelError("Сортировка: order, title, usage или new")
+    if SORTS[sort]:
+        qs = qs.order_by(*SORTS[sort])
     section = str(params.get("section") or "").strip()
     if section == "none":
         qs = qs.filter(category__isnull=True)
     elif section:
-        if not section.isdigit():
+        if not (section.isascii() and section.isdigit()):
             raise PanelError("Раздел: номер раздела или none")
         qs = qs.filter(category_id=int(section))
     audience = str(params.get("audience") or "").strip()
@@ -314,7 +436,8 @@ def filter_scenes(qs, params):
     if query:
         qs = qs.filter(Q(title__icontains=query) | Q(title_en__icontains=query)
                        | Q(title_kg__icontains=query) | Q(subtitle__icontains=query)
-                       | Q(slug__icontains=query) | Q(scene_prompt__icontains=query))
+                       | Q(slug__icontains=query) | Q(scene_prompt__icontains=query)
+                       | Q(description__icontains=query) | Q(cast__icontains=query))
     return qs
 
 
@@ -346,6 +469,8 @@ def limits() -> dict:
         "scene_prompt_max": PROMPT_MAX, "motion_prompt_max": MOTION_MAX,
         "sort_max": SORT_MAX, "duration_min": DURATION_MIN, "duration_max": DURATION_MAX,
         "duration_default": DURATION_DEFAULT,
+        "description_max": DESCRIPTION_MAX, "cast_max": CAST_MAX, "admin_note_max": NOTE_MAX,
+        "tags_max": TAGS_MAX, "tag_title_max": TAG_TITLE_MAX,
         "preview_max_bytes": PREVIEW_MAX_BYTES, "preview_min_seconds": PREVIEW_MIN_SECONDS,
         "preview_max_seconds": PREVIEW_MAX_SECONDS,
     }
@@ -420,14 +545,32 @@ def clean_scene(data, *, creating: bool) -> dict:
         raise PanelError("Название обязательно")
     if "title" in out and not out["title"]:
         raise PanelError("Название не может быть пустым")
+    # Промпт может подождать: концепция сцены (ТЗ «300 сцен», этап 3) заводится черновиком
+    # без промпта. Опубликовать без промпта нельзя — это проверяет edit_scene.
     if "scene_prompt" in data:
         out["scene_prompt"] = _text(data, "scene_prompt", "Промпт сцены", PROMPT_MAX, collapse=False)
-        if not out["scene_prompt"]:
-            raise PanelError("Промпт сцены обязателен: по-английски, что происходит в кадре, "
-                             "герой — словом character")
-    elif creating:
-        raise PanelError("Промпт сцены обязателен: по-английски, что происходит в кадре, "
-                         "герой — словом character")
+    if "description" in data:
+        out["description"] = _text(data, "description", "Описание", DESCRIPTION_MAX)
+    if "cast" in data:
+        out["cast"] = _text(data, "cast", "Персонажи", CAST_MAX)
+    if "admin_note" in data:
+        out["admin_note"] = _text(data, "admin_note", "Заметка", NOTE_MAX, collapse=False)
+    if "technique_id" in data:
+        technique = data["technique_id"]
+        if technique is None:
+            out["technique_id"] = None
+        else:
+            if isinstance(technique, bool) or not isinstance(technique, int):
+                raise PanelError("Сценарный приём — номер приёма или null")
+            if not CartoonTag.objects.filter(pk=technique, kind=CartoonTag.KIND_TECHNIQUE).exists():
+                raise PanelError("Сценарный приём не найден")
+            out["technique_id"] = technique
+    if "tested" in data:
+        out["tested"] = _bool(data, "tested", "Тестовая генерация проверена")
+    if "archived" in data:
+        out["archived"] = _bool(data, "archived", "Архив")
+    if "tag_ids" in data:
+        out["tag_ids"] = clean_tag_ids(data["tag_ids"])
     if "motion_prompt" in data:
         out["motion_prompt"] = _text(data, "motion_prompt", "Промпт движения", MOTION_MAX,
                                      collapse=False)
@@ -521,18 +664,30 @@ def create_scene(data, *, actor, request=None) -> CartoonPreset:
     if "sort_order" not in fields:
         fields["sort_order"] = _next_sort(_presets().filter(category_id=fields.get("category_id")))
     # Новая сцена не видна, пока владелец её не опубликует: превью ещё нет.
-    fields.setdefault("is_active", False)
+    if fields.get("is_active"):
+        raise PanelError("Новую сцену сначала сохраните черновиком: опубликовать можно после "
+                         "промпта, превью и проверки тестовой генерации")
+    fields["is_active"] = False
     fields.setdefault("duration", DURATION_DEFAULT)
+    tag_ids = fields.pop("tag_ids", None)
+    tested = fields.pop("tested", None)
+    if fields.pop("archived", None):
+        raise PanelError("Новую сцену нельзя сразу отправить в архив")
+    if tested:
+        fields["tested_at"] = timezone.now()
     try:
         with transaction.atomic():
             preset = CartoonPreset.objects.create(
                 slug=slug, image_model=template.image_model, video_model=template.video_model,
                 resolution=template.resolution, style_prompt=STYLE_BY_AUDIENCE[audience],
                 **fields)
+            if tag_ids:
+                preset.tags.set(tag_ids)
             # В журнал — в той же транзакции: не записалось, откатится и сцена.
+            after = _snapshot(preset, PRESET_LOG_FIELDS)
+            after["tags"] = _tag_slugs(tag_ids or [])
             log_admin_action(actor, LOG_ACTION, target=preset, before={PRESET_KEY: None},
-                             after={PRESET_KEY: _snapshot(preset, PRESET_LOG_FIELDS)},
-                             request=request)
+                             after={PRESET_KEY: after}, request=request)
     except IntegrityError:
         # Тот же код успели занять параллельным запросом.
         raise PanelError(f"Код «{slug}» уже занят")
@@ -547,22 +702,57 @@ def edit_scene(preset: CartoonPreset, data, *, actor, request=None) -> CartoonPr
     new = clean_scene(data, creating=False)
     if not new:
         raise PanelError("Нечего менять")
+    tag_ids = new.pop("tag_ids", None)
+    tested = new.pop("tested", None)
+    archived = new.pop("archived", None)
+    if tested is not None and tested != (preset.tested_at is not None):
+        new["tested_at"] = timezone.now() if tested else None
+    if archived is not None and archived != (preset.archived_at is not None):
+        new["archived_at"] = timezone.now() if archived else None
+        if archived:
+            # Архив прячет сцену из библиотеки; статистика (usage_count, мультфильмы) остаётся.
+            new["is_active"] = False
     changed = {name: value for name, value in new.items() if getattr(preset, name) != value}
+    old_tags = _tag_ids(preset)
+    tags_changed = tag_ids is not None and sorted(tag_ids) != old_tags
+    will_be_active = changed.get("is_active", preset.is_active)
+    if will_be_active and (changed.get("is_active") or {"scene_prompt", "tested_at"} & set(changed)):
+        # Публикуем — или у опубликованной сцены убирают промпт или отметку теста:
+        # проверяем сцену такой, какой она станет после правки.
+        probe = CartoonPreset(scene_prompt=changed.get("scene_prompt", preset.scene_prompt),
+                              preview_video=preset.preview_video,
+                              tested_at=changed.get("tested_at", preset.tested_at),
+                              archived_at=changed.get("archived_at", preset.archived_at))
+        missing = "; ".join(m[0].lower() + m[1:] for m in publish_blockers(probe))
+        if missing:
+            raise PanelError(("У опубликованной сцены должны быть промпт, превью и отметка теста — "
+                              "сначала снимите её с публикации: " if preset.is_active
+                              else "Опубликовать нельзя: ") + missing)
     # Стиль следует за аудиторией, но только библиотечный: свой стиль, заданный
     # в Django-админке, не трогаем.
     if "audience" in changed and preset.style_prompt in ("", *STYLE_BY_AUDIENCE.values()):
         style = STYLE_BY_AUDIENCE[changed["audience"]]
         if style != preset.style_prompt:
             changed["style_prompt"] = style
-    if not changed:
+    if not changed and not tags_changed:
         return preset
     before = {name: getattr(preset, name) for name in changed}
+    after = dict(changed)
+    if tags_changed:
+        before["tags"] = _tag_slugs(old_tags)
+        after["tags"] = _tag_slugs(tag_ids)
     with transaction.atomic():
         for name, value in changed.items():
             setattr(preset, name, value)
-        preset.save(update_fields=list(changed))
+        if changed:
+            preset.save(update_fields=list(changed))
+        if tags_changed:
+            preset.tags.set(tag_ids)
         log_admin_action(actor, LOG_ACTION, target=preset, before={PRESET_KEY: before},
-                         after={PRESET_KEY: changed}, request=request)
+                         after={PRESET_KEY: after}, request=request)
+    if tags_changed:
+        # Строка панели читает рубрики из предвыборки — после правки её не узнать.
+        preset = get_scene(preset.pk)
     return preset
 
 
@@ -627,6 +817,212 @@ def edit_section(section: CartoonCategory, data, *, actor, request=None) -> Cart
         log_admin_action(actor, LOG_ACTION, target=section, before={SECTION_KEY: before},
                          after={SECTION_KEY: changed}, request=request)
     return section
+
+
+# ---------------------------------------------------------------- рубрики (ТЗ «300 сцен»)
+
+def clean_tag_ids(raw) -> list[int]:
+    """Рубрики сцены из запроса: только форматы и темы, подтема тянет свою категорию.
+
+    Категорию добавляем сами: фильтр «Скетчи» обязан найти и сцену, отмеченную
+    только подтемой «Скетчи → 2 персонажа».
+    """
+    if not isinstance(raw, list) or any(isinstance(v, bool) or not isinstance(v, int) for v in raw):
+        raise PanelError("Рубрики — список номеров рубрик")
+    ids = list(dict.fromkeys(raw))
+    if len(ids) > TAGS_MAX:
+        raise PanelError(f"Не больше {TAGS_MAX} рубрик у одной сцены")
+    rows = {t.pk: t for t in CartoonTag.objects.filter(pk__in=ids)}
+    missing = [i for i in ids if i not in rows]
+    if missing:
+        raise PanelError("Рубрика не найдена: " + ", ".join(map(str, missing)))
+    if any(t.kind == CartoonTag.KIND_TECHNIQUE for t in rows.values()):
+        raise PanelError("Сценарный приём задаётся отдельным полем, не рубрикой")
+    out = set(ids)
+    out.update(t.parent_id for t in rows.values() if t.parent_id)
+    return sorted(out)
+
+
+def _tag_slugs(ids) -> list[str]:
+    return sorted(CartoonTag.objects.filter(pk__in=list(ids)).values_list("slug", flat=True))
+
+
+def tag_row(t: CartoonTag, counts: dict | None = None) -> dict:
+    total, published = (counts or {}).get(t.pk, (0, 0))
+    return {
+        "id": t.pk,
+        "kind": t.kind,
+        "parent_id": t.parent_id,
+        "slug": t.slug,
+        "title": t.title,
+        "title_en": t.title_en,
+        "title_kg": t.title_kg,
+        "emoji": t.emoji,
+        "sort_order": t.sort_order,
+        "is_active": t.is_active,
+        # Сцен с рубрикой (без архива) и из них опубликованных.
+        "scenes": total,
+        "published": published,
+    }
+
+
+def tags_rows() -> list[dict]:
+    """Все рубрики (и скрытые) со счётчиками сцен: категории, за каждой — её подтемы."""
+    live = _presets().filter(archived_at__isnull=True)
+    counts = {}
+    for row in (live.filter(tags__isnull=False).values("tags")
+                .annotate(total=Count("id", distinct=True),
+                          published=Count("id", distinct=True, filter=Q(is_active=True) & ~Q(preview_video="")))):
+        counts[row["tags"]] = (row["total"], row["published"])
+    for row in (live.filter(technique__isnull=False).values("technique_id")
+                .annotate(total=Count("id"), published=Count("id", filter=Q(is_active=True)))):
+        counts[row["technique_id"]] = (row["total"], row["published"])
+    tags = list(CartoonTag.objects.order_by("kind", "sort_order", "id"))
+    kids: dict = {}
+    for t in tags:
+        if t.parent_id:
+            kids.setdefault(t.parent_id, []).append(t)
+    out = []
+    for t in tags:
+        if t.parent_id:
+            continue
+        out.append(tag_row(t, counts))
+        out.extend(tag_row(c, counts) for c in kids.get(t.pk, []))
+    return out
+
+
+def get_tag(pk) -> CartoonTag:
+    tag = CartoonTag.objects.filter(pk=pk).first()
+    if tag is None:
+        raise PanelError("Рубрика не найдена", status=http.HTTP_404_NOT_FOUND)
+    return tag
+
+
+def clean_tag(data, *, creating: bool, tag: CartoonTag | None = None) -> dict:
+    out: dict = {}
+    for name, label, limit in TAG_TEXTS:
+        if name in data:
+            out[name] = _text(data, name, label, limit)
+    if creating and not out.get("title"):
+        raise PanelError("Название рубрики обязательно")
+    if "title" in out and not out["title"]:
+        raise PanelError("Название рубрики не может быть пустым")
+    if creating:
+        if data.get("kind") not in TAG_KINDS:
+            raise PanelError("Направление: " + ", ".join(TAG_KINDS))
+        out["kind"] = data["kind"]
+    kind = out.get("kind") or (tag.kind if tag is not None else "")
+    if "parent_id" in data:
+        parent = data["parent_id"]
+        if parent is None:
+            if tag is not None and tag.parent_id and tag.children.exists():
+                raise PanelError("У категории есть подтемы")
+            out["parent_id"] = None
+        else:
+            if isinstance(parent, bool) or not isinstance(parent, int):
+                raise PanelError("Категория — номер рубрики или null")
+            row = CartoonTag.objects.filter(pk=parent).first()
+            if row is None:
+                raise PanelError("Категория не найдена")
+            if row.parent_id:
+                raise PanelError("Подтема не может быть категорией: вложенность — один уровень")
+            if row.kind != kind:
+                raise PanelError("Подтема и категория — из одного направления")
+            if kind == CartoonTag.KIND_TECHNIQUE:
+                raise PanelError("У сценарных приёмов нет подтем")
+            if tag is not None and (row.pk == tag.pk or tag.children.exists()):
+                raise PanelError("Категорию с подтемами нельзя сделать подтемой")
+            out["parent_id"] = parent
+    if "emoji" in data:
+        out["emoji"] = _text(data, "emoji", "Значок", EMOJI_MAX).replace(" ", "")
+    if "sort_order" in data:
+        out["sort_order"] = _int(data, "sort_order", "Порядок", 0, SORT_MAX)
+    if "is_active" in data:
+        out["is_active"] = _bool(data, "is_active", "Показ рубрики")
+    return out
+
+
+def create_tag(data, *, actor, request=None) -> CartoonTag:
+    fields = clean_tag(data, creating=True)
+    parent = CartoonTag.objects.filter(pk=fields.get("parent_id")).first() if fields.get("parent_id") else None
+    if data.get("slug"):
+        slug = _check_slug(CartoonTag, data["slug"], TAG_SLUG_MAX)
+    else:
+        prefix = parent.slug if parent is not None else TAG_PREFIX[fields["kind"]]
+        base = f"{prefix}-{_slug_base(fields['title']) or uuid.uuid4().hex[:6]}"[:TAG_SLUG_MAX - 4]
+        slug, n = base, 2
+        while CartoonTag.objects.filter(slug=slug).exists():
+            slug, n = f"{base}-{n}", n + 1
+    if "sort_order" not in fields:
+        fields["sort_order"] = _next_sort(CartoonTag.objects.filter(
+            kind=fields["kind"], parent_id=fields.get("parent_id")))
+    try:
+        with transaction.atomic():
+            tag = CartoonTag.objects.create(slug=slug, **fields)
+            log_admin_action(actor, LOG_ACTION, target=tag, before={TAG_KEY: None},
+                             after={TAG_KEY: _snapshot(tag, TAG_LOG_FIELDS)}, request=request)
+    except IntegrityError:
+        raise PanelError(f"Код «{slug}» уже занят")
+    return tag
+
+
+def edit_tag(tag: CartoonTag, data, *, actor, request=None) -> CartoonTag:
+    if "slug" in data and data["slug"] != tag.slug:
+        raise PanelError("Код рубрики после создания не меняется")
+    if "kind" in data and data["kind"] != tag.kind:
+        raise PanelError("Направление рубрики после создания не меняется")
+    new = clean_tag(data, creating=False, tag=tag)
+    if not new:
+        raise PanelError("Нечего менять")
+    changed = {name: value for name, value in new.items() if getattr(tag, name) != value}
+    if not changed:
+        return tag
+    before = {name: getattr(tag, name) for name in changed}
+    with transaction.atomic():
+        if changed.get("parent_id"):
+            # Два переноса разом («А под Б» и «Б под А») оба прошли бы проверку clean_tag и дали
+            # бы цикл: перепроверяем под замком обеих строк.
+            locked = {t.pk: t for t in CartoonTag.objects.select_for_update()
+                      .filter(pk__in=[tag.pk, changed["parent_id"]]).order_by("pk")}
+            parent = locked.get(changed["parent_id"])
+            if parent is None or parent.parent_id or CartoonTag.objects.filter(parent_id=tag.pk).exists():
+                raise PanelError("Рубрики только что изменили — обновите страницу и попробуйте снова",
+                                 status=http.HTTP_409_CONFLICT)
+        for name, value in changed.items():
+            setattr(tag, name, value)
+        tag.save(update_fields=list(changed))
+        if "parent_id" in changed:
+            # Подтему перенесли: сцены с ней получают новую категорию, а прежнюю теряют, если
+            # других её подтем у сцены нет — прежнюю категорию ставили следом за этой подтемой
+            # (clean_tag_ids), иначе сцена осталась бы в фильтре старой категории.
+            old_parent = before["parent_id"]
+            siblings = (set(CartoonTag.objects.filter(parent_id=old_parent).values_list("pk", flat=True))
+                        if old_parent else set())
+            for preset in CartoonPreset.objects.filter(tags=tag).prefetch_related("tags"):
+                have = {t.pk for t in preset.tags.all()}
+                if tag.parent_id:
+                    preset.tags.add(tag.parent_id)
+                if old_parent and old_parent in have and not (siblings & have):
+                    preset.tags.remove(old_parent)
+        log_admin_action(actor, LOG_ACTION, target=tag, before={TAG_KEY: before},
+                         after={TAG_KEY: changed}, request=request)
+    return tag
+
+
+def delete_tag(tag: CartoonTag, *, actor, request=None) -> None:
+    """Удалить рубрику, которой нет ни у одной сцены и у которой нет подтем. Иначе — скрыть."""
+    used = tag.presets.count() + tag.technique_presets.count()
+    if used:
+        raise PanelError(f"Рубрика есть у сцен ({used}) — удалить нельзя, скройте её: "
+                         "из библиотеки она пропадёт, а разметка сцен сохранится",
+                         status=http.HTTP_409_CONFLICT)
+    if tag.children.exists():
+        raise PanelError("У категории есть подтемы — сначала удалите или перенесите их",
+                         status=http.HTTP_409_CONFLICT)
+    with transaction.atomic():
+        log_admin_action(actor, LOG_ACTION, target=tag, before={TAG_KEY: _snapshot(tag, TAG_LOG_FIELDS)},
+                         after={TAG_KEY: None}, request=request)
+        tag.delete()
 
 
 # ---------------------------------------------------------------- превью
@@ -734,8 +1130,16 @@ def upload_preview(preset: CartoonPreset, upload, *, actor, request=None) -> Car
             if before is None:
                 raise PanelError("Сцена не найдена", status=http.HTTP_404_NOT_FOUND)
             CartoonPreset.objects.filter(pk=preset.pk).update(**new)
+            after = {"preview_video": name}
+            # Опубликованная сцена без превью людям не видна, а с превью сразу появилась бы в
+            # библиотеке — даже без промпта или отметки теста. Такую уводим в черновики:
+            # опубликует её сотрудник обычным путём, когда всё готово (publish_blockers).
+            fresh = CartoonPreset.objects.get(pk=preset.pk)
+            if fresh.is_active and publish_blockers(fresh):
+                CartoonPreset.objects.filter(pk=preset.pk).update(is_active=False)
+                after["is_active"] = False
             log_admin_action(actor, LOG_ACTION, target=preset, before={PRESET_KEY: before},
-                             after={PRESET_KEY: {"preview_video": name}}, request=request)
+                             after={PRESET_KEY: after}, request=request)
             # Прежний ролик панели и все его копии больше никому не нужны.
             _drop_later(preset.pk, preset.slug, before, new)
     except Exception:
