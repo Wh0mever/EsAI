@@ -121,8 +121,9 @@ export default function SceneCard({
             ? t("studio_ui.price", { credits: price.credits, duration: price.duration })
             : t("studio_ui.price_unavailable", { defaultValue: "Цена сейчас недоступна" })}
         </p>
-        {/* Низ карточки — столбиком: на телефоне цена, примерка и «В ленту» в
-            одну строку не помещались, и главная кнопка уезжала за край (жалоба клиента). */}
+        {/* Низ карточки — столбиком: на телефоне цена, примерка и «Добавить в
+            мультфильм» в одну строку не помещались, и главная кнопка уезжала за край
+            (жалоба клиента). */}
         <div className="mt-1 flex flex-col gap-1.5">
           {hero && !frame && (
             <button
@@ -144,6 +145,10 @@ export default function SceneCard({
                 ? t("studio_ui.try_on_price", { credits: p.tryon_credits })
                 : t("studio_ui.try_on")}
             </button>
+          )}
+          {/* Пояснение под кнопкой — словами клиента (06.12.2026): что человек увидит. */}
+          {hero && !frame && (
+            <p className="px-1 text-center text-[11px] leading-snug text-muted-2">{t("studio_ui.try_on_note")}</p>
           )}
           <button
             type="button"

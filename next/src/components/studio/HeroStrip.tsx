@@ -21,8 +21,13 @@ export type HeroStripProps = {
   /** Герои, уже поставленные в сцены открытой ленты. */
   cast: StudioCharacter[];
   selected: StudioCharacter | null;
-  /** Нажали «В ленту» без героя — подсказка над героями. */
+  /** Нажали «Добавить в мультфильм» без героя — подсказка над героями. */
   needHero: boolean;
+  /**
+   * Пришли из приветственного окна «Создать героя» (/studio?start=hero):
+   * "hero" — подсказать загрузить фото, "scene" — герой есть, теперь сцена.
+   */
+  invite?: "hero" | "scene" | null;
   audience: Audience;
   /** Переключатель аудитории — только если есть взрослые сцены. */
   showAudience: boolean;
@@ -54,6 +59,7 @@ export default function HeroStrip({
   cast,
   selected,
   needHero,
+  invite = null,
   audience,
   showAudience,
   balance,
@@ -86,6 +92,14 @@ export default function HeroStrip({
       root?.querySelector<HTMLElement>("[data-hero-pick]") ?? root?.querySelector<HTMLElement>("[data-hero-card]");
     card?.focus({ preventScroll: true });
   }, [prompt, sectionRef]);
+
+  // Из приветственного окна: фокус на «Загрузить своего» — с клавиатуры сразу Enter.
+  // Открыть выбор файла сами не можем: браузер даёт его только по нажатию человека.
+  const inviteHero = invite === "hero" && !loading;
+  useEffect(() => {
+    if (!inviteHero) return;
+    sectionRef.current?.querySelector<HTMLElement>("[data-hero-upload] button")?.focus({ preventScroll: true });
+  }, [inviteHero, sectionRef]);
 
   return (
     <section aria-labelledby={headingId} aria-busy={loading || undefined} className={vx(VS_SECTION, CS_GAP)}>
@@ -164,7 +178,13 @@ export default function HeroStrip({
 
         {/* Живая область стоит всегда: появившуюся вместе с текстом читалка может не объявить. */}
         <div role="status" aria-live="polite">
-          {prompt && <p className={vx(CS_NOTE_GOLD, "mt-4")}>{t("studio_ui.need_hero")}</p>}
+          {prompt ? (
+            <p className={vx(CS_NOTE_GOLD, "mt-4")}>{t("studio_ui.need_hero")}</p>
+          ) : invite === "hero" ? (
+            <p className={vx(CS_NOTE_GOLD, "mt-4")}>{t("studio_ui.welcome_hero_note")}</p>
+          ) : invite === "scene" ? (
+            <p className={vx(CS_NOTE_GOLD, "mt-4")}>{t("studio_ui.welcome_scene_note")}</p>
+          ) : null}
         </div>
 
         {loading ? (
@@ -184,6 +204,7 @@ export default function HeroStrip({
             stripRef={attach}
             fade={fade}
             labelledBy={headingId}
+            inviteUpload={invite === "hero"}
           />
         )}
       </div>

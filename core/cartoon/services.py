@@ -157,9 +157,10 @@ def describe_character(character) -> dict:
     ref = getattr(character, "image", None)
     if not ref:
         return {}
+    from ai.service_llm import post_chat
+
     cfg = _openrouter_config()
     body = {
-        "model": getattr(settings, "STUDIO_SCENE_MODEL", "google/gemini-2.5-flash"),
         "messages": [
             {"role": "system", "content": _DESCRIBE_SYSTEM},
             {"role": "user", "content": [
@@ -171,10 +172,7 @@ def describe_character(character) -> dict:
         "max_tokens": 200,
         "response_format": {"type": "json_object"},
     }
-    r = requests.post(
-        f"{cfg['base_url'].rstrip('/')}/chat/completions", json=body,
-        headers={"Authorization": f"Bearer {cfg['api_key']}", "Content-Type": "application/json"},
-        timeout=(10, 60))
+    r = post_chat(body, setting="STUDIO_SCENE_MODEL", timeout=(10, 60), cfg=cfg)
     if not (200 <= r.status_code < 300):
         raise RuntimeError(f"описание героя: http {r.status_code}: {r.text[:200]}")
     content = (((r.json() or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or ""
@@ -645,19 +643,17 @@ def form_custom_scene(text: str) -> dict:
 
     from django.conf import settings
 
+    from ai.service_llm import post_chat
+
     cfg = _openrouter_config()
     body = {
-        "model": getattr(settings, "STUDIO_SCENE_MODEL", "google/gemini-2.5-flash"),
         "messages": [{"role": "system", "content": _FORM_SYSTEM},
                      {"role": "user", "content": text.strip()[:CUSTOM_TEXT_MAX]}],
         "temperature": 0.4,
         "max_tokens": 500,
         "response_format": {"type": "json_object"},
     }
-    r = requests.post(
-        f"{cfg['base_url'].rstrip('/')}/chat/completions", json=body,
-        headers={"Authorization": f"Bearer {cfg['api_key']}", "Content-Type": "application/json"},
-        timeout=(10, 60))
+    r = post_chat(body, setting="STUDIO_SCENE_MODEL", timeout=(10, 60), cfg=cfg)
     if not (200 <= r.status_code < 300):
         raise RuntimeError(f"сцена по описанию: http {r.status_code}: {r.text[:200]}")
     content = (((r.json() or {}).get("choices") or [{}])[0].get("message") or {}).get("content") or ""

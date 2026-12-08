@@ -63,7 +63,10 @@ export type FunnelStep =
   | "vstudio_share"
   // «Скачать» на телефоне (tools/saveMedia, шторка SaveSheet): все исходы, кроме
   // сразу удачного сохранения. Анонимно, meta — только перечислимые поля saveDiagMeta.
-  | "media_save";
+  | "media_save"
+  // Приветственное окно после регистрации: показали / что нажали { target }.
+  | "welcome_shown"
+  | "welcome_pick";
 
 /**
  * Шаги, после которых страница сразу уходит в фон: нажали кнопку банка или

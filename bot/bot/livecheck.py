@@ -77,7 +77,7 @@ async def _run(telegram_id: int, with_chat: bool) -> int:
                     api.video_params(token, video["openrouter_id"], **kw))
     await _call(report, "очередь видео: отказ на текстовой модели",
                 api.create_job(token, {"kind": "video", "message": "x",
-                                       "model": "google/gemini-2.5-flash"}, **kw),
+                                       "model": "google/gemini-3.5-flash-lite"}, **kw),
                 expect_error="bad_model")
     await _call(report, "студия: сцены", api.presets(token, **kw))
     await _call(report, "студия: цены", api.pricing(token, **kw))
@@ -100,7 +100,7 @@ async def _run(telegram_id: int, with_chat: bool) -> int:
         frames = 0
         try:
             async for frame in api.chat_stream(token, {"message": "Ответь одним словом: привет",
-                                                       "model": "google/gemini-2.5-flash",
+                                                       "model": "google/gemini-3.5-flash-lite",
                                                        "mode": "text-chat", "lang": "ru"},
                                                lang="ru", telegram_id=telegram_id):
                 frames += 1

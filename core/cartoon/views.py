@@ -689,6 +689,37 @@ class DefaultsAdminView(APIView):
         return Response(defaults_admin_payload())
 
 
+class StartView(StudioPublicAPIView):
+    """GET — цифра для приветственного окна после регистрации.
+
+    Окно обещает «Создать героя · N кредитов»: N — цена «Посмотреть героя в
+    сцене» на карточках библиотеки (_tryon_price), а не число, вписанное
+    руками. Берём самую частую цену среди сцен, которые видит человек; кэш на
+    10 минут — окно открывают все новые пользователи разом.
+    """
+
+    CACHE_KEY = "cartoon:start:tryon"
+
+    def get(self, request):
+        from collections import Counter
+
+        from django.core.cache import cache
+
+        price = cache.get(self.CACHE_KEY)
+        if price is None:
+            counts: Counter = Counter()
+            qs = CartoonPreset.objects.filter(is_active=True).exclude(preview_video="").filter(
+                Q(category__isnull=True) | Q(category__is_active=True)).select_related("image_model")
+            for preset in qs:
+                try:
+                    counts[int(_tryon_price(preset))] += 1
+                except Exception:  # noqa: BLE001 — цена одной сцены не должна ронять окно
+                    logger.exception("цена примерки сцены %s не посчиталась", preset.pk)
+            price = counts.most_common(1)[0][0] if counts else 0
+            cache.set(self.CACHE_KEY, price, 600)
+        return Response({"tryon_credits": int(price) if price else None})
+
+
 class PricingView(StudioPublicAPIView):
     """GET — из чего складывается счёт студии.
 
@@ -1634,7 +1665,7 @@ def _bad_quote() -> Response:
 
 def _price_changed(scene, need: int, quoted: int, lang: str) -> Response:
     """409: «Снять» сейчас стоит больше, чем было на кнопке. Ничего не снято и не занято."""
-    text = f"Цена изменилась: теперь {need} кр. Проверьте и нажмите «Снять» ещё раз."
+    text = f"Цена изменилась: теперь {need} кр. Проверьте и нажмите «Сгенерировать сцену» ещё раз."
     return Response({"detail": text, "error": text, "error_code": "price_changed",
                      "credits": need, "quoted": quoted, "scene": scene_json(scene, lang)},
                     status=status.HTTP_409_CONFLICT)

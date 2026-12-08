@@ -118,7 +118,8 @@ def summarize_session_context(session_id: int) -> dict:
 
             from ai.handlers import _make_openai_client
 
-            model_name = getattr(settings, "CONTEXT_SUMMARY_MODEL", "google/gemini-2.5-flash")
+            from ai.service_llm import create_completion
+
             client = _make_openai_client()
 
             existing = (session.context_summary or "").strip()
@@ -127,8 +128,10 @@ def summarize_session_context(session_id: int) -> dict:
                 f"НОВЫЕ СООБЩЕНИЯ, которые нужно влить в резюме:\n{_render_messages(new_old)}"
             )
 
-            completion = client.chat.completions.create(
-                model=model_name,
+            # CONTEXT_SUMMARY_MODEL, снятая у OpenRouter уступает запасной (ai/service_llm).
+            completion = create_completion(
+                client,
+                setting="CONTEXT_SUMMARY_MODEL",
                 messages=[
                     {"role": "system", "content": _SUMMARY_SYSTEM.format(limit=max_chars)},
                     {"role": "user", "content": payload},

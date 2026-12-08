@@ -83,7 +83,7 @@ function Trends({ items, onUse }: TrendsProps) {
                 item={item}
                 title={text.title || untitled}
                 subtitle={text.subtitle}
-                seconds={seconds > 0 ? t("home.reel.seconds", { defaultValue: "{{n}} с", n: seconds }) : ""}
+                seconds={seconds > 0 ? t("home.reel.seconds", { defaultValue: "{{n}} сек", n: seconds }) : ""}
                 action={actions[trendAction(item)]}
                 hover={canHover}
                 onUse={onUse}

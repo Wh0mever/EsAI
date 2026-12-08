@@ -6,6 +6,7 @@ import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { trackRegistration } from "@/tools/analytics";
 import { takeReturnPath } from "@/tools/authNext";
+import { markWelcome } from "@/components/onboarding/welcomeFlag";
 
 /**
  * AuthCallback — принимает JWT из соц-входа (query `?access&refresh&user`),
@@ -26,6 +27,8 @@ export default function AuthCallback() {
 
   useEffect(() => {
     let navigated = false;
+    // Куда уводят страховки ниже (bfcache, таймаут): туда же, куда и основной путь.
+    let dest = CHAT_PATH;
     const go = (url: string) => {
       if (navigated) return;
       navigated = true;
@@ -52,7 +55,11 @@ export default function AuthCallback() {
         window.history.replaceState(window.history.state, "", window.location.pathname + (search ? `?${search}` : ""));
       } catch {}
 
-      let nextUrl = "/dashboard/text-chat";
+      // Новый соц-пользователь (бэк прислал welcome=1) — на главную, к
+      // приветственному окну (Fara 06.12.2026); вернувшийся — как раньше, в чат.
+      const isNew = Boolean(get("welcome"));
+      let nextUrl = isNew ? "/" : "/dashboard/text-chat";
+      dest = isNew ? "/" : CHAT_PATH;
 
       const secure = window.location.protocol === "https:";
 
@@ -60,6 +67,7 @@ export default function AuthCallback() {
         // Бэкенд соц-входа возвращает сюда только токены, без «куда». Путь
         // сохранила страница входа — иначе человек из студии попадал в чат.
         nextUrl = takeReturnPath(nextUrl, get("next"));
+        dest = nextUrl;
         Cookies.remove("access");
         Cookies.remove("refresh");
         Cookies.remove("user");
@@ -72,8 +80,8 @@ export default function AuthCallback() {
         // Яндекс.Метрике (только для нового аккаунта).
         let waitingForGoal = false;
         try {
-          if (get("welcome")) {
-            localStorage.setItem("esai-show-welcome", "1");
+          if (isNew) {
+            markWelcome();
             // Событие уходит через sendBeacon и переживёт последующий переход.
             try { (window as any).gtag_report_conversion?.(); } catch {}
             // А вот Метрику ждём: отсюда уходим мгновенно, и цель, поставленная
@@ -95,14 +103,14 @@ export default function AuthCallback() {
     // Вкладка вернулась из bfcache (частый кейс in-app браузеров) → уводим.
     const onShow = (e: PageTransitionEvent) => {
       if (e.persisted) {
-        try { window.location.replace(CHAT_PATH); } catch {}
+        try { window.location.replace(dest); } catch {}
       }
     };
     window.addEventListener("pageshow", onShow);
 
     // Страховки от зависания: показать кнопку через 2.5с, форс-уход через 6с.
     const t1 = window.setTimeout(() => setStuck(true), 2500);
-    const t2 = window.setTimeout(() => { try { window.location.replace(CHAT_PATH); } catch {} }, 6000);
+    const t2 = window.setTimeout(() => { try { window.location.replace(dest); } catch {} }, 6000);
 
     return () => {
       window.removeEventListener("pageshow", onShow);

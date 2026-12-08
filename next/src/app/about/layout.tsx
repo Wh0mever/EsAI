@@ -6,7 +6,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
 export const metadata: Metadata = {
 	title: `О нас — ${SITE_NAME}`,
 	description:
-		"EsAI — агрегатор флагманских нейросетей в одном месте: ChatGPT, DeepSeek, Claude, Gemini, Grok и Perplexity. Без лишних трат и подписок, оплата в сомах.",
+		"EsAI — единая платформа ИИ для работы, творчества и контента: десятки нейросетей (ChatGPT, Claude, Gemini, DeepSeek), Creative Studio с 15 инструментами, Мультстудия и Видеостудия. Единый баланс, без обязательных подписок.",
 	alternates: { canonical: `${SITE_URL}/about` },
 };
 

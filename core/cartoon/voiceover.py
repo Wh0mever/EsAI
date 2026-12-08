@@ -621,9 +621,10 @@ def _ask_model(listing: list, lang: str, numbers: list) -> dict:
     """Одна пачка сцен → {номер: реплика}. Ошибки — PlanFailed."""
     from ai.handlers import _openrouter_config
 
+    from ai.service_llm import post_chat
+
     cfg = _openrouter_config()
     body = {
-        "model": getattr(settings, "STUDIO_SCENE_MODEL", "google/gemini-2.5-flash"),
         "messages": [
             {"role": "system", "content": _SYSTEM.format(language=LANG_NAMES.get(lang, LANG_NAMES["ru"]))},
             {"role": "user", "content": "\n".join(listing)[:4000]},
@@ -633,10 +634,8 @@ def _ask_model(listing: list, lang: str, numbers: list) -> dict:
         "response_format": {"type": "json_object"},
     }
     try:
-        r = requests.post(
-            f"{cfg['base_url'].rstrip('/')}/chat/completions", json=body,
-            headers={"Authorization": f"Bearer {cfg['api_key']}", "Content-Type": "application/json"},
-            timeout=(10, 90))
+        # Модель — STUDIO_SCENE_MODEL, снятая у OpenRouter уступает запасной (ai/service_llm).
+        r = post_chat(body, setting="STUDIO_SCENE_MODEL", timeout=(10, 90), cfg=cfg)
     except Exception as exc:  # noqa: BLE001
         raise PlanFailed(f"реплики: сеть: {exc}") from exc
     if not (200 <= r.status_code < 300):

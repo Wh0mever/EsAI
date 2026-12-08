@@ -12,6 +12,7 @@
 // parsed `json` fallback.
 
 import Cookies from "js-cookie";
+import { originStatus, stripEdgeError } from "./edgeError";
 import { API } from "./fetchData";
 
 export type StreamEvent =
@@ -129,7 +130,16 @@ export async function streamChat(
     } catch {
       json = null;
     }
-    return { isStream: false, status: res.status, ok: res.ok, json, headers: res.headers };
+    // Наш 502/504 через Cloudflare приходит как 503 + X-Origin-Status, а чужой
+    // отказ Cloudflare — без своего английского detail (tools/edgeError.ts).
+    const status = originStatus(res.status, res.headers);
+    return {
+      isStream: false,
+      status,
+      ok: res.ok,
+      json: res.ok ? json : stripEdgeError(json, status),
+      headers: res.headers,
+    };
   }
 
   const reader = res.body!.getReader();

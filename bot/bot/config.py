@@ -36,7 +36,9 @@ class Settings(BaseSettings):
     staff_ids: str = Field("", alias="BOT_STAFF_IDS")
 
     # --- Поведение ---
-    default_model: str = Field("google/gemini-2.5-flash", alias="BOT_DEFAULT_MODEL")
+    # 01.12.2026 OpenRouter снял google/gemini-2.5-flash — по умолчанию её преемник
+    # той же цены. Незнакомый id ядро всё равно заменяет первой активной моделью.
+    default_model: str = Field("google/gemini-3.5-flash-lite", alias="BOT_DEFAULT_MODEL")
     # Живой человек для случаев, когда бот молчит или аккаунт закрыт: кнопка
     # «Написать» появляется только если адрес задан (SUPPORT_URL=https://t.me/...).
     support_url: str = Field("", alias="SUPPORT_URL")

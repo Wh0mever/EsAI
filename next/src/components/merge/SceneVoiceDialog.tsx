@@ -387,7 +387,7 @@ function StartField({
           {t("merge.line.start", { defaultValue: "С секунды" })}
         </label>
         <span id={hintId} className="text-[11px] tabular-nums text-muted-2">
-          {t("merge.line.startHint", { defaultValue: "от 0 до {{max}} с", max: num(max) })}
+          {t("merge.line.startHint", { defaultValue: "от 0 до {{max}} сек", max: num(max) })}
         </span>
       </div>
       <div className="flex min-w-0 items-center gap-2">
@@ -538,7 +538,7 @@ function LineRow({
       <p className="line-clamp-3 break-words text-sm leading-snug text-foreground">{line.text}</p>
       <p className="text-xs tabular-nums text-muted">
         {[
-          t("merge.line.from", { defaultValue: "С {{s}} с", s: num(start) }),
+          t("merge.line.from", { defaultValue: "С {{s}} сек", s: num(start) }),
           line.voice_name,
           ready ? meta(line, editable) : "",
         ]

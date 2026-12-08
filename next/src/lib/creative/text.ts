@@ -187,8 +187,8 @@ export const CREATIVE_TEXT_RU: Record<string, string> = {
   "run.retry_upload": "Загрузить снова",
   "run.file_error": "Фото {{n}}: {{error}}",
   "run.cancel_upload": "Отменить загрузку",
-  "run.video_meta": "{{dur}} с · {{w}}×{{h}}",
-  "run.video_meta_short": "{{dur}} с",
+  "run.video_meta": "{{dur}} сек · {{w}}×{{h}}",
+  "run.video_meta_short": "{{dur}} сек",
   "run.wait_uploads": "Дождитесь окончания загрузки",
 
   /* цена и запуск */

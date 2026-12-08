@@ -45,7 +45,7 @@ export function useSeconds() {
   const { t, i18n } = useTranslation("vstudio", { useSuspense: false });
   const lang = apiLang(i18n.language);
   const num = (v: number) => formatSecond(v, lang);
-  const sec = (v: number) => t("merge.line.seconds", { defaultValue: "{{s}} с", s: num(v) });
+  const sec = (v: number) => t("merge.line.seconds", { defaultValue: "{{s}} сек", s: num(v) });
   return { num, sec, lang };
 }
 

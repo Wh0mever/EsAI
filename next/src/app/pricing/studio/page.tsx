@@ -151,7 +151,7 @@ export default function StudioPricing() {
 								: t("studio_pricing.value_scenes", {
 										count: scenes,
 										seconds,
-										defaultValue: "До {{count}} сцен по {{seconds}} с",
+										defaultValue: "До {{count}} сцен по {{seconds}} сек",
 									}),
 						];
 						if (movies >= 1) {
@@ -159,7 +159,7 @@ export default function StudioPricing() {
 								t("studio_pricing.value_movies", {
 									count: movies,
 									seconds: seconds * SCENES_PER_MOVIE,
-									defaultValue: "До {{count}} мультфильмов по {{seconds}} с",
+									defaultValue: "До {{count}} мультфильмов по {{seconds}} сек",
 								})
 							);
 						}
@@ -220,7 +220,7 @@ export default function StudioPricing() {
 							<span className="text-sm text-muted">
 								{pricing?.scene_cheapest_seconds || defaults?.duration
 									? t("studio_pricing.math_scene_seconds", {
-											defaultValue: "Сцена {{seconds}} с",
+											defaultValue: "Сцена {{seconds}} сек",
 											seconds: pricing?.scene_cheapest_seconds || defaults?.duration,
 										})
 									: t("studio_pricing.math_scene", { defaultValue: "Сцена 5 секунд" })}

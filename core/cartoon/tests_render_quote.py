@@ -83,7 +83,7 @@ class QuoteTests(QuoteBase):
         self.assertEqual(body["error_code"], "price_changed")
         self.assertEqual((body["credits"], body["quoted"]), (now, shown))
         self.assertEqual(body["scene"]["render_credits"], now)
-        self.assertEqual(body["detail"], f"Цена изменилась: теперь {now} кр. Проверьте и нажмите «Снять» ещё раз.")
+        self.assertEqual(body["detail"], f"Цена изменилась: теперь {now} кр. Проверьте и нажмите «Сгенерировать сцену» ещё раз.")
         if self.markup:
             self.assertEqual((shown, now), (35, 905))
 

@@ -525,26 +525,146 @@
 	},
 	"about": {
 		"title": "About us",
-		"thanks": "Thank you for choosing EsAI.",
+		"lead": "EsAI is a single artificial intelligence platform for work, creativity and content creation.",
 		"intro": [
-			"We built EsAI to make using the world's best neural networks truly simple.",
-			"No multiple accounts. No separate subscriptions. No constant switching between services.",
-			"EsAI brings together dozens of the world's best AI models — ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity and many more. Each model has its own strengths, so you can always pick the one that fits your task best."
+			"We built EsAI so that the power of modern neural networks is available in one place. No dozens of accounts, separate subscriptions or constant switching between services.",
+			"EsAI brings together the world’s leading AI models and tools for creating images, videos, cartoons, advertising and other digital content.",
+			"Our goal is to turn complex technology into simple tools that help bring ideas to life."
 		],
-		"features_title": "What do you get?",
-		"features": [
-			"Dozens of top AI models in one service.",
-			"One credit balance for all neural networks.",
-			"Simple and secure payments.",
-			"Continuous development and new features."
+		"platform_title": "One platform — many possibilities",
+		"s1_title": "AI aggregator",
+		"s1_text": [
+			"Access to dozens of the world’s leading neural networks: ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity and more.",
+			"Use different models to write texts, analyse information, find ideas, solve work tasks and talk to artificial intelligence.",
+			"Pick the right model for each task and work with it in a single account."
 		],
-		"daily": [
-			"We use EsAI ourselves every day. That's why we notice even the small things that are easy to miss during development.",
-			"If while using EsAI you catch yourself thinking:"
+		"s1_link": "Open chat",
+		"s2_title": "Creative Studio — 15 AI tools for content creation",
+		"s2_text": [
+			"EsAI Creative Studio is a space of specialised tools for creating and transforming videos, images and advertising materials with artificial intelligence.",
+			"Instead of tuning neural networks, you choose the right tool and work on a specific creative task."
 		],
-		"cta_quote": "“It would be more convenient if…”",
-		"cta_after": "— just write to us. We read every message. Many improvements in EsAI appear thanks to your ideas.",
-		"welcome": "Welcome to EsAI. We hope this service becomes as useful for you as it already is for us."
+		"s2_list_title": "Creative Studio offers 15 directions:",
+		"s2_groups": [
+			{
+				"title": "Video and motion",
+				"items": [
+					{
+						"name": "Motion transfer",
+						"text": "transfer motion to another character or object."
+					},
+					{
+						"name": "Object replacement",
+						"text": "change a selected object in a video."
+					},
+					{
+						"name": "Style change",
+						"text": "transform the visual style of the material."
+					},
+					{
+						"name": "Character motion",
+						"text": "bring a character to life with movement."
+					},
+					{
+						"name": "Item swap",
+						"text": "change or replace individual items in a scene."
+					},
+					{
+						"name": "Script to video",
+						"text": "turn a script idea into video content."
+					}
+				]
+			},
+			{
+				"title": "Creating and transforming images",
+				"items": [
+					{
+						"name": "Photo transformation",
+						"text": "edit and creatively process photos."
+					},
+					{
+						"name": "Create from a description",
+						"text": "create visuals from a text idea."
+					},
+					{
+						"name": "Virtual blogger",
+						"text": "create the look of a virtual blogger."
+					},
+					{
+						"name": "Consistent character",
+						"text": "work with one character across a series of visuals."
+					},
+					{
+						"name": "Photorealistic portrait",
+						"text": "create realistic portrait images."
+					}
+				]
+			},
+			{
+				"title": "Marketing and advertising",
+				"items": [
+					{
+						"name": "Ad creative",
+						"text": "create visual materials for advertising."
+					},
+					{
+						"name": "Ad campaign",
+						"text": "prepare advertising content for promotion."
+					},
+					{
+						"name": "Ad poster",
+						"text": "create advertising posters."
+					},
+					{
+						"name": "Premium product ads",
+						"text": "create product visuals focused on presentation."
+					}
+				]
+			}
+		],
+		"s2_after": "Creative Studio helps you create content for social media, ad campaigns, brands, blogs and personal projects.",
+		"s2_link": "Open Creative Studio",
+		"s3_title": "Cartoon Studio — making cartoons",
+		"s3_text": [
+			"EsAI Studio lets you create your own cartoons with characters and consistent scenes.",
+			"You can choose a ready-made hero, upload your own character or create a new one, come up with a story and assemble a cartoon from separate scenes.",
+			"Create stories, experiment with characters and turn ideas into animated content."
+		],
+		"s3_link": "Open Cartoon Studio",
+		"s4_title": "Video Studio — AI video creation",
+		"s4_text": [
+			"Tools for generating videos with modern artificial intelligence models.",
+			"Create video scenes, use images and text descriptions, experiment with visual ideas and turn them into videos."
+		],
+		"s4_link": "Open Video Studio",
+		"s5_title": "More AI tools",
+		"s5_text": [
+			"EsAI is growing as a single platform for creativity and work. We keep expanding what you can do with content, images, texts and documents.",
+			"New models and tools are gradually added to the EsAI ecosystem."
+		],
+		"balance_title": "One balance. No mandatory subscriptions.",
+		"balance_text": [
+			"EsAI uses pay-as-you-go pricing.",
+			"You top up your credit balance and spend credits on the neural networks and tools you choose."
+		],
+		"balance_points": [
+			"One account for different AI models and tools.",
+			"A single credit balance.",
+			"No mandatory monthly subscription.",
+			"Credits never expire.",
+			"The cost depends on the model and tool you choose."
+		],
+		"balance_after": "You decide what to use and when to top up.",
+		"balance_link": "See prices",
+		"grow_title": "We keep improving EsAI",
+		"grow_text": [
+			"EsAI grows together with artificial intelligence technology and the needs of our users.",
+			"We add new models, expand Creative Studio, improve Cartoon Studio and Video Studio, and polish the existing tools.",
+			"We also listen closely to feedback. If you miss a feature or see a way to make the service better, write to us."
+		],
+		"grow_after": "Your ideas help shape the future of EsAI.",
+		"grow_link": "Write to us",
+		"tagline": "EsAI — one account. Dozens of neural networks. 15 creative tools. New possibilities for every idea."
 	},
 	"referral": {
 		"title": "🟡 Referral Program",
@@ -1511,7 +1631,24 @@
 	"welcome": {
 		"title": "🎉 Welcome to EsAI!",
 		"body": "Free credits have already been added to your balance. Start using EsAI right now!",
-		"cta": "Get started"
+		"cta": "Get started",
+		"close": "Close",
+		"badge_one": "Your first {{count}} credit is already on your balance!",
+		"badge_other": "Your first {{count}} credits are already on your balance!",
+		"title_v2": "Welcome to EsAI!",
+		"image_alt": "A photo of a girl and the same girl as a cartoon hero",
+		"hero_title": "Let’s create your hero!",
+		"hero_text": "Upload a photo of yourself, a friend or a pet and try it in any Cartoon Studio scene.",
+		"cta_price_one": "Create your hero · {{count}} credit",
+		"cta_price_other": "Create your hero · {{count}} credits",
+		"cta_plain": "Create your hero",
+		"chat_title": "Talk to AI",
+		"chat_text": "Try ChatGPT, Claude or Gemini.",
+		"creative_title": "Explore Creative Studio",
+		"creative_text": "15 creative tools.",
+		"video_title": "Try Video Studio",
+		"video_text": "Videos from a description or a photo.",
+		"later": "Later"
 	},
 	"packages": {
 		"credits_table_rate_image": "Credits per image",
@@ -1928,9 +2065,9 @@
 		"balance_one": "Balance: {{count}} credit",
 		"balance_other": "Balance: {{count}} credits",
 		"step2": "2. Choose the scenes",
-		"step2_note": "Every scene is a ready-made piece of the cartoon with your character. Tap to add it to the timeline.",
+		"step2_note": "Every scene is a ready-made piece of the cartoon with your character. Press “Add to cartoon” and the scene joins the timeline.",
 		"cat_all": "All",
-		"add": "Add",
+		"add": "Add to cartoon",
 		"step3": "3. Scene timeline",
 		"progress": "{{ready}} of {{total}} ready",
 		"spent": " · {{count}} credits spent",
@@ -1969,7 +2106,7 @@
 		"share_text": "My cartoon from EsAI Cartoon Studio 🎬 Try making your own:",
 		"share_preparing": "Preparing the link…",
 		"st_draft": "In the timeline",
-		"render_scene": "Shoot the scene",
+		"render_scene": "Generate scene",
 		"paywall_title": "Not enough credits",
 		"later": "Later",
 		"auth_character": "Sign in to upload your own character",
@@ -1983,14 +2120,14 @@
 		"download_scene": "Download the scene",
 		"short_note_character": "Your own character costs {{required}}, your balance is {{balance}}. For now you can take any character from the library — they are free.",
 		"show_more": "Show more",
-		"try_on": "Try your hero",
+		"try_on": "See your hero in the scene",
 		"try_on_hint": "Draw this scene with your character — the same frame is used for the shoot, so you pay only once",
 		"with_hero": "your hero",
-		"err_tryon": "Could not try the hero on",
+		"err_tryon": "Could not show your hero in the scene",
 		"scene_hero": "Scene character",
 		"scene_hero_change": "Change character",
-		"try_on_price": "Try on · {{credits}} cr",
-		"auth_tryon": "Sign in to try on your hero",
+		"try_on_price": "See your hero in the scene · {{credits}} cr",
+		"auth_tryon": "Sign in to see your hero in the scene",
 		"auth_render": "Sign in to film your cartoon",
 		"auth_note_keep": "Your hero and timeline are kept — after signing in you'll land right back in your project. It takes a minute, no separate sign-up needed.",
 		"guest_cta_title_one": "{{count}} scene in your timeline",
@@ -2192,7 +2329,7 @@
 		"scene_reshoot_duration_cfg": "This scene was shot at {{from}} s ({{was}}). To make it {{to}} s, it has to be re-shot — a new shot: {{config}} for {{credits}} cr, and the current clip will be replaced. Re-shoot?",
 		"scene_reshoot_duration_fmt": "This scene was shot at {{from}} s ({{was}}, {{was_aspect}} format). To make it {{to}} s, it has to be re-shot — a new shot: {{config}} in {{aspect}} format for {{credits}} cr, and the current clip will be replaced. Re-shoot?",
 		"reshoot_confirm_cfg": "Re-shoot this scene ({{config}})? {{credits}} credits will be charged and the current clip will be replaced.",
-		"scene_price_changed": "The price has changed: it is now {{credits}} cr. Check it and press “Shoot the scene” again.",
+		"scene_price_changed": "The price has changed: it is now {{credits}} cr. Check it and press “Generate scene” again.",
 		"scene_price_changed_retry": "The price has changed: it is now {{credits}} cr. Check it and press again.",
 		"scene_already_shot": "This scene has already been shot — to shoot it again, use “Re-shoot”",
 		"scene_err_busy": "This scene is being shot — wait until it's done",
@@ -2225,7 +2362,7 @@
 		"heroes_prev": "Scroll back",
 		"heroes_next": "Scroll forward",
 		"lib_title": "Scenes",
-		"lib_sub": "Ready-made pieces of the cartoon with your hero. Add the ones you like to the timeline.",
+		"lib_sub": "Ready-made pieces of the cartoon with your hero. Add the ones you like to your cartoon.",
 		"lib_pick_hero": "Pick a hero first — the scenes will show them",
 		"lib_hero_chip": "Hero: {{name}} — change",
 		"lib_choose_hero": "Pick a hero",
@@ -2253,7 +2390,10 @@
 		"tl_pause": "Pause",
 		"tl_sound_on": "Turn the sound on",
 		"tl_sound_off": "Turn the sound off",
-		"dock_done": "Done"
+		"dock_done": "Done",
+		"try_on_note": "See how your character will look in this scene",
+		"welcome_hero_note": "Let’s start with your hero: press “Upload your own” and pick a photo of yourself, a friend or a pet. Uploading is free.",
+		"welcome_scene_note": "Your hero is ready! Now pick any scene below and press “See your hero in the scene”."
 	},
 	"crypto": {
 		"title_invoice": "Pay with crypto",

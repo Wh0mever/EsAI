@@ -146,6 +146,8 @@ export type CartoonStudioModel = {
     cast: StudioCharacter[];
     selected: StudioCharacter | null;
     needHero: boolean;
+    /** Пришли из приветственного окна: "hero" — загрузить фото, "scene" — выбрать сцену. */
+    invite: "hero" | "scene" | null;
     audience: Audience;
     showAudience: boolean;
   };
@@ -277,6 +279,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   // Сцены видны сразу, без выбора героя (просьба клиента), поэтому нажатие
   // «В ленту» без героя не ошибка, а подсказка с прокруткой к первому шагу.
   const [needHero, setNeedHero] = useState(false);
+  // Приветственное окно после регистрации ведёт сюда с ?start=hero: подсказываем
+  // по шагам — загрузить фото, затем посмотреть героя в сцене (ТЗ Fara 05.12.2026).
+  const [invite, setInvite] = useState<"hero" | "scene" | null>(null);
   const [characters, setCharacters] = useState<StudioCharacter[]>([]);
   const [character, setCharacter] = useState<StudioCharacter | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -537,6 +542,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     const preset = { id: presetId };
     const wanted = aspect;
     trackFunnel("studio_tryon", { preset_id: preset.id, authed });
+    setInvite(null);
     setTryingOn(preset.id);
     // Гость шлёт запрос без токена: ответ «нужен вход» (403) иначе принимается
     // за истёкшую сессию и уводит со страницы. Ключ устройства — чтобы сервер
@@ -742,6 +748,27 @@ export function useCartoonStudio(): CartoonStudioModel {
       }
       setLoading(false);
       void loadBalance();
+      // ?start=hero — из приветственного окна: к героям, подсказка «загрузите фото».
+      // Параметр убираем из адреса, чтобы обновление страницы не повторяло подсказку.
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("start") === "hero") {
+          params.delete("start");
+          const rest = params.toString();
+          window.history.replaceState(
+            window.history.state,
+            "",
+            window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash,
+          );
+          setInvite("hero");
+          window.setTimeout(
+            () => heroRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
+            300,
+          );
+        }
+      } catch {
+        // адрес не трогаем — студия открывается как обычно
+      }
       if (imported) {
         window.setTimeout(
           () => timelineRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
@@ -908,6 +935,7 @@ export function useCartoonStudio(): CartoonStudioModel {
   }, [project?.id]);
 
   const addScene = async (preset: Preset) => {
+    if (character) setInvite(null);
     if (!authed) {
       // Гость собирает ленту без входа (просьба клиента): она живёт в браузере,
       // а войти мы попросим, когда он захочет снимать.
@@ -1108,6 +1136,7 @@ export function useCartoonStudio(): CartoonStudioModel {
   const pickHero = (c: StudioCharacter) => {
     setCharacter(c);
     setNeedHero(false);
+    setInvite((v) => (v === "hero" ? "scene" : v));
     trackFunnel("studio_hero_pick", { character_id: c.id, authed });
     // Первый выбранный герой становится героем мультфильма — с ним проект
     // переедет после входа. Дальше у каждой сцены свой.
@@ -1781,6 +1810,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       cast,
       selected: character,
       needHero,
+      invite,
       audience,
       showAudience: presets.some((p) => p.audience === "adults"),
     },

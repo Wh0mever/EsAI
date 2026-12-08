@@ -39,7 +39,8 @@ from .caps import KIND_VIDEO
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "google/gemini-2.5-flash"
+# Прежняя google/gemini-2.5-flash снята у OpenRouter 01.12.2026 (ai/service_llm.py).
+DEFAULT_MODEL = "google/gemini-3.5-flash-lite"
 # (connect, read) одного вызова — §4.8; обе попытки вместе — не дольше DEADLINE_S.
 TIMEOUT = (10, 30)
 DEADLINE_S = 60.0
@@ -399,15 +400,17 @@ def _ask(messages: list[dict], *, read_timeout: float) -> tuple[str, str]:
     if cfg.get("title"):
         headers["X-Title"] = cfg["title"]
     body = {
-        "model": assist_model(),
         "messages": messages,
         "temperature": TEMPERATURE,
         "max_tokens": MAX_TOKENS,
         "response_format": {"type": "json_object"},
     }
-    url = f"{str(cfg.get('base_url') or '').rstrip('/')}/chat/completions"
+    from ai.service_llm import post_chat
+
     try:
-        r = requests.post(url, json=body, headers=headers, timeout=(TIMEOUT[0], read_timeout))
+        # Модель — assist_model(); снятая у OpenRouter уступает запасной (ai/service_llm).
+        r = post_chat(body, setting="VSTUDIO_ASSIST_MODEL", timeout=(TIMEOUT[0], read_timeout),
+                      cfg=cfg, headers=headers)
     except requests.Timeout as exc:
         raise _ProviderError(f"таймаут: {exc}") from exc
     except requests.RequestException as exc:

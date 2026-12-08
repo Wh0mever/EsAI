@@ -287,9 +287,9 @@ test("forcedDuration: Veo + референсы → 8 с, только когда
 
 test("modelBadges: возможности модели", () => {
   const keys = (refs) => refs.map((r) => st.fillText(st.SETTINGS_RU[r.key], r.params));
-  assert.deepEqual(keys(sm.modelBadges(SEEDANCE, "video")), ["до 9 фото", "первый и последний кадр", "звук", "до 15 с", "до 1080p"]);
-  assert.deepEqual(keys(sm.modelBadges(VEO, "video")), ["первый и последний кадр", "звук", "до 8 с", "до 1080p"]);
-  assert.deepEqual(keys(sm.modelBadges(FIRST_ONLY, "video")), ["первый кадр", "до 15 с"]);
+  assert.deepEqual(keys(sm.modelBadges(SEEDANCE, "video")), ["до 9 фото", "первый и последний кадр", "звук", "до 15 сек", "до 1080p"]);
+  assert.deepEqual(keys(sm.modelBadges(VEO, "video")), ["первый и последний кадр", "звук", "до 8 сек", "до 1080p"]);
+  assert.deepEqual(keys(sm.modelBadges(FIRST_ONLY, "video")), ["первый кадр", "до 15 сек"]);
   assert.deepEqual(keys(sm.modelBadges(FLUX, "image")), ["до 8 фото"]);
 });
 
@@ -434,7 +434,7 @@ test("tx: ключ ns vstudio, русский по умолчанию, подс�
   assert.equal(st.tx(t, "settings.priceFrom", { n: st.fmtNum(1200) }), `от ${(1200).toLocaleString("ru-RU")} кр`);
   assert.deepEqual(seen[0], ["settings.priceFrom", "vstudio"]);
   assert.equal(st.txRef(fakeT, { key: "settings.durationForced", params: { model: "Veo", n: 8 } }),
-    "С фото-референсами Veo снимает только 8 с — другие значения недоступны");
+    "С фото-референсами Veo снимает только 8 сек — другие значения недоступны");
   // t вернул не строку (объект при returnObjects) — не падаем, берём русский.
   assert.equal(st.tx(() => ({}), "settings.title"), "Параметры запуска");
   assert.equal(st.fillText("{{a}} и {{b}}", { a: 1 }), "1 и ");

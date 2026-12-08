@@ -189,7 +189,7 @@ export function formatClock(totalSeconds: number): string {
 export function etaPhrase(seconds: number | null | undefined): Phrase | null {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
   if (seconds < 60) {
-    return { key: "run.time.sec", ru: "{{n}} с", params: { n: Math.max(5, Math.round(seconds / 5) * 5) } };
+    return { key: "run.time.sec", ru: "{{n}} сек", params: { n: Math.max(5, Math.round(seconds / 5) * 5) } };
   }
   return { key: "run.time.min", ru: "{{n}} мин", params: { n: Math.max(1, Math.round(seconds / 60)) } };
 }

@@ -114,7 +114,7 @@ test("switchModel: значения остаются, если модель их
   // 2.5 снимает до 30 с, Mini — до 15: 20 с превращаются в 15 с.
   const long = dl.switchModel(MODELS, { video_model: S25.id, resolution: "720p", duration: 20 }, MINI.id);
   assert.deepEqual(long.settings, { video_model: MINI.id, resolution: "720p", duration: 15 });
-  assert.equal(dl.fillDock(long.notices[0].key, long.notices[0].params), "Seedance Mini не снимает 20 с — выбрано 15 с");
+  assert.equal(dl.fillDock(long.notices[0].key, long.notices[0].params), "Seedance Mini не снимает 20 сек — выбрано 15 сек");
 
   // Без прежних значений — значения модели по умолчанию, без сообщений.
   const fresh = dl.switchModel(MODELS, null, S20.id);
@@ -202,8 +202,8 @@ test("adjustedNotices: ответ сервера — сообщениями до
     notes.map((n) => dl.fillDock(n.key, n.params)),
     [
       "Seedance Mini не снимает в 1080p — выбрано 720p",
-      "Сцена 3: 20 с не снять — выбрано 15 с",
-      "Seedance Mini не снимает 3 с — выбрано 4 с",
+      "Сцена 3: 20 сек не снять — выбрано 15 сек",
+      "Seedance Mini не снимает 3 сек — выбрано 4 сек",
     ],
   );
   assert.deepEqual(dl.adjustedNotices(undefined, "x", () => 0), []);
@@ -212,7 +212,7 @@ test("adjustedNotices: ответ сервера — сообщениями до
 test("clampSceneDurations: свои длительности черновика под новую модель", () => {
   const { scenes, notices } = dl.clampSceneDurations([{ duration: 20 }, {}, { duration: 10 }], MINI.caps.durations);
   assert.deepEqual(scenes, [{ duration: 15 }, {}, { duration: 10 }]);
-  assert.deepEqual(notices.map((n) => dl.fillDock(n.key, n.params)), ["Сцена 1: 20 с не снять — выбрано 15 с"]);
+  assert.deepEqual(notices.map((n) => dl.fillDock(n.key, n.params)), ["Сцена 1: 20 сек не снять — выбрано 15 сек"]);
 });
 
 test("presetsQuery: мультфильм, явные настройки гостя или как раньше", () => {
@@ -401,7 +401,7 @@ test("«Снять» шлёт цену с кнопки; отказ 409 price_cha
     assert.deepEqual(dl.quoteBody(bad), {}, String(bad));
   }
   const refusal = {
-    detail: "Цена изменилась: теперь 905 кр. Проверьте и нажмите «Снять» ещё раз.",
+    detail: "Цена изменилась: теперь 905 кр. Проверьте и нажмите «Сгенерировать сцену» ещё раз.",
     error_code: "price_changed",
     credits: 905,
     quoted: 35,
@@ -490,7 +490,7 @@ test("Вопрос о пересъёмке ради длительности н�
   const q = dl.reshootDurationQuestion({ shot: was, next: now, from: 5, to: 10, credits: 54 });
   assert.equal(q.key, "studio_ui.scene_reshoot_duration_cfg");
   assert.equal(dl.fillDock(q.key, q.params),
-    "Сцена снята на 5 с (Seedance 2.0 · 720p). Чтобы она стала 10 с, её нужно переснять — новая съёмка: " +
+    "Сцена снята на 5 сек (Seedance 2.0 · 720p). Чтобы она стала 10 сек, её нужно переснять — новая съёмка: " +
       "Seedance Mini · 480p за 54 кр, нынешний ролик заменится. Переснять?");
   // Только качество другое — тоже называем.
   assert.equal(dl.reshootDurationQuestion({ shot: was, next: { ...was, resolution: "1080p" }, from: 5, to: 10, credits: 9 }).key,
@@ -509,7 +509,7 @@ test("Вопрос о пересъёмке ради длительности н�
   const q = dl.reshootDurationQuestion({ shot: was, next: { ...was, aspect_ratio: "9:16" }, from: 5, to: 10, credits: 61 });
   assert.equal(q.key, "studio_ui.scene_reshoot_duration_fmt");
   assert.equal(dl.fillDock(q.key, q.params),
-    "Сцена снята на 5 с (Seedance Mini · 480p, формат 16:9). Чтобы она стала 10 с, её нужно переснять — новая съёмка: " +
+    "Сцена снята на 5 сек (Seedance Mini · 480p, формат 16:9). Чтобы она стала 10 сек, её нужно переснять — новая съёмка: " +
       "Seedance Mini · 480p в формате 9:16 за 61 кр, нынешний ролик заменится. Переснять?");
   // Формат сменился и модель тоже — один вопрос называет всё.
   const both = dl.reshootDurationQuestion({

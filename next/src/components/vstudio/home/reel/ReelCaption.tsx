@@ -102,7 +102,7 @@ function ReelCaption({ item, name, shown, quick = false, onUse }: ReelCaptionPro
       {source && <span className={vx(VS_ON_MEDIA, "min-w-0 truncate")}>{source}</span>}
       {seconds > 0 && (
         <span className={vx(VS_ON_MEDIA, "shrink-0 tabular-nums")}>
-          {t("home.reel.seconds", { defaultValue: "{{n}} с", n: seconds })}
+          {t("home.reel.seconds", { defaultValue: "{{n}} сек", n: seconds })}
         </span>
       )}
     </div>

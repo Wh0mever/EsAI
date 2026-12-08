@@ -188,9 +188,10 @@ export default function HomeHub() {
                     {t("hub.topup", { defaultValue: "Пополнить" })}
                   </span>
                 </Link>
-                <Link href={CHAT_PATH} className={clsx(btn, "border border-white/60 text-white hover:bg-white/10 focus-visible:ring-white")}>
-                  <FaComments aria-hidden="true" />
-                  {t("hub.open_chat", { defaultValue: "Открыть чат" })}
+                {/* Было «Открыть чат»; Fara 06.12.2026: главная ведёт в Мультстудию. Чат — в меню и в «Основных направлениях». */}
+                <Link href="/studio" className={clsx(btn, "border border-white/60 text-white hover:bg-white/10 focus-visible:ring-white")}>
+                  <FaClapperboard aria-hidden="true" />
+                  {t("hub.create_cartoon", { defaultValue: "Создать мультфильм" })}
                 </Link>
               </div>
             ) : (

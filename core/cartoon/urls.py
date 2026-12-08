@@ -7,6 +7,8 @@ app_name = "cartoon"
 urlpatterns = [
     path("presets/", views.PresetsView.as_view(), name="presets"),
     path("pricing/", views.PricingView.as_view(), name="pricing"),
+    # Приветственное окно после регистрации: цена «Посмотреть героя в сцене».
+    path("start/", views.StartView.as_view(), name="start"),
     # Док: модели с ценой сцены по качеству и длительности.
     path("models/", views.ModelsView.as_view(), name="models"),
     # Админка: что получают новые мультфильмы (модель, качество, длительность).

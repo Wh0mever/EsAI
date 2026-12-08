@@ -188,7 +188,7 @@ export default function UploadPanel({
       <div className="flex flex-col gap-0.5 text-xs leading-snug text-muted-2">
         <p>
           {t("merge.upload.limits", {
-            defaultValue: "MP4, MOV или WebM · до {{n}} своих видео в склейке · до {{mb}} МБ · до {{sec}} с",
+            defaultValue: "MP4, MOV или WebM · до {{n}} своих видео в склейке · до {{mb}} МБ · до {{sec}} сек",
             n: limits.max_per_project,
             mb: limits.max_mb,
             sec: limits.max_duration_s,

@@ -16,6 +16,13 @@ import { useBonusSettings } from "@/hooks/useBonusSettings";
 import { trackRegistration } from "@/tools/analytics";
 import { deviceKeyHeader } from "@/tools/deviceKey";
 import { rememberReturnPath, takeReturnPath } from "@/tools/authNext";
+import { markWelcome } from "@/components/onboarding/welcomeFlag";
+
+// Куда вести после входа, если «куда» не задано. Новый пользователь — на главную,
+// там его встречает приветственное окно (Fara 06.12.2026: «после регистрации — на
+// esai.kg, а не в ИИ-чат»); вернувшийся — как раньше, в чат.
+const AFTER_SIGNUP = "/";
+const AFTER_LOGIN = "/dashboard/text-chat";
 
 const INPUT_CLASS =
 	"w-full rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted-2 text-sm px-4 py-3 focus:border-accent focus:outline-none transition-colors";
@@ -51,7 +58,7 @@ function signin(response: any, setResponseData: any, t: any) {
 	// значит аккаунт действительно создан).
 	try {
 		if (payload.is_new) {
-			localStorage.setItem("esai-show-welcome", "1");
+			markWelcome();
 			try { (window as any).gtag_report_conversion?.(); } catch {}
 			// Уход отсюда происходит через 1.5 с (см. useEffect по responseData),
 			// так что ждать отправки не нужно — успевает.
@@ -63,6 +70,7 @@ function signin(response: any, setResponseData: any, t: any) {
 		status: "success",
 		title: t("status.success"),
 		message: t("status_extended.success"),
+		isNew: Boolean(payload.is_new),
 	});
 }
 
@@ -145,7 +153,7 @@ export default function SignIn() {
 					// Раньше здесь всегда был чат — и гость, пришедший из студии
 					// или тарифов «с возвратом», терял то, ради чего входил.
 					window.location.href = takeReturnPath(
-						"/dashboard/text-chat",
+						data.isNew ? AFTER_SIGNUP : AFTER_LOGIN,
 						new URLSearchParams(window.location.search).get("next"),
 					);
 				}, 1500);

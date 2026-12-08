@@ -615,7 +615,7 @@ test("новые тексты MA_FIX4 есть в ru/en/kg, подстановк
   const keys = {
     "merge.audio.voice.runningHintLong": "Текст длинный — это может занять до минуты.",
     "merge.audio.voice.pendingLong": "Голос озвучивается — длинный текст может занять до минуты.",
-    "merge.audio.music.busyWait": "Сейчас готовится много музыки — попробуйте через {{n}} с.",
+    "merge.audio.music.busyWait": "Сейчас готовится много музыки — попробуйте через {{n}} сек.",
   };
   for (const [key, ru] of Object.entries(keys)) {
     assert.equal(get("ru", key), ru, key);
@@ -643,7 +643,7 @@ test("плашка music_busy и отсчёт под «Создать» гово
   assert.equal(a.MUSIC_BUSY_COOLDOWN_MS / 1000, 60, "минута в тексте — минута ожидания");
   // Отсчёт — тем же советом: «попробуйте через {{n}} с.», в начале отсчёта n = 60.
   const ru = locale("ru").merge.audio.music.busyWait;
-  assert.equal(ru, "Сейчас готовится много музыки — попробуйте через {{n}} с.");
+  assert.equal(ru, "Сейчас готовится много музыки — попробуйте через {{n}} сек.");
   const en = locale("en").merge;
   assert.match(en.err.music_busy, /try again in a minute/);
   assert.match(en.audio.music.busyWait, /try again in \{\{n\}\} s\./);

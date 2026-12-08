@@ -44,7 +44,7 @@ function paramRows(t: Tr, take: TakeLite): Array<[string, string]> {
   if (e.duration != null) {
     rows.push([
       t("sent.param.duration", { defaultValue: "Длительность" }),
-      t("shot.seconds", { defaultValue: "{{n}} с", n: e.duration }),
+      t("shot.seconds", { defaultValue: "{{n}} сек", n: e.duration }),
     ]);
   }
   if (e.resolution) rows.push([t("sent.param.resolution", { defaultValue: "Качество" }), e.resolution]);

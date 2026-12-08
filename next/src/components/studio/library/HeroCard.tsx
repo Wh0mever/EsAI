@@ -111,6 +111,8 @@ export type HeroActionCardProps = {
   /** Карточка раскрывает форму: открыта ли она и как её найти. */
   expanded?: boolean;
   controls?: string;
+  /** Подсветить: человек пришёл из приветственного окна «Создать героя». */
+  highlight?: boolean;
 };
 
 /**
@@ -119,7 +121,7 @@ export type HeroActionCardProps = {
  * а способ его завести. Значок занимает всё место над подписью, поэтому
  * карточка ровно в высоту соседних, сколько бы строк ни заняла подпись.
  */
-export function HeroActionCard({ ref, icon, label, onClick, disabled, busy, expanded, controls }: HeroActionCardProps) {
+export function HeroActionCard({ ref, icon, label, onClick, disabled, busy, expanded, controls, highlight }: HeroActionCardProps) {
   return (
     <button
       ref={ref}
@@ -132,9 +134,10 @@ export function HeroActionCard({ ref, icon, label, onClick, disabled, busy, expa
       aria-controls={controls}
       title={label}
       className={vx(
-        expanded ? HOME_CARD_ON : HOME_CARD,
+        expanded || highlight ? HOME_CARD_ON : HOME_CARD,
         CARD_BODY,
         "!border-dashed disabled:cursor-not-allowed disabled:opacity-60",
+        highlight && "ring-2 ring-vs-accent/60 ring-offset-2 ring-offset-background",
       )}
     >
       <span

@@ -51,7 +51,13 @@ STUDIO_GUEST_TRYON_DAILY_CAP = env.int("STUDIO_GUEST_TRYON_DAILY_CAP", default=1
 STUDIO_GUEST_TRYON_PER_IP_DAY = env.int("STUDIO_GUEST_TRYON_PER_IP_DAY", default=3)
 # Своя сцена: описание человека превращает в промпт кадра и движения дешёвая
 # модель — доли цента за сцену, один раз.
-STUDIO_SCENE_MODEL = env.str("STUDIO_SCENE_MODEL", default="google/gemini-2.5-flash")
+# 01.12.2026 OpenRouter снял google/gemini-2.5-flash, стоявшую здесь по умолчанию, —
+# неделю не работали реплики, своя сцена и описание героя. Теперь новая модель того же
+# класса и цены, и у каждого служебного вызова есть запасные (ai/service_llm.py).
+STUDIO_SCENE_MODEL = env.str("STUDIO_SCENE_MODEL", default="google/gemini-3.5-flash-lite")
+# Запасные служебные модели: в них уходит вызов, если основной у OpenRouter больше нет.
+LLM_FALLBACK_MODELS = env.list("LLM_FALLBACK_MODELS", default=[
+    "google/gemini-3.1-flash-lite", "google/gemini-2.5-flash-lite"])
 # Звук студии (ElevenLabs). Ключ задаётся в админке (write-only), здесь запасной.
 # Цены — просьба клиента; тоже правятся в админке.
 ELEVENLABS_API_KEY = env.str("ELEVENLABS_API_KEY", default="")
@@ -166,6 +172,9 @@ AUTH_USER_MODEL = "users.User"
 
 # --- Middleware ---
 MIDDLEWARE = [
+    # Самый внешний: 502/504 из /api/ → 503, иначе Cloudflare подменяет наш ответ
+    # своей английской ошибкой (core/api_status.py).
+    "core.api_status.ApiUpstreamStatusMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -859,7 +868,7 @@ VSTUDIO_INLINE_REFS = env.bool("VSTUDIO_INLINE_REFS", default=False)
 # иначе провайдер отказал бы уже после того, как человек нажал «Создать».
 VSTUDIO_MIN_PROVIDER_USD = max(0.0, env.float("VSTUDIO_MIN_PROVIDER_USD", default=2.0))
 # Модель для «Сжать с ИИ»: дешёвая (около $0.001 за вызов), человеку бесплатно.
-VSTUDIO_ASSIST_MODEL = env.str("VSTUDIO_ASSIST_MODEL", default="google/gemini-2.5-flash")
+VSTUDIO_ASSIST_MODEL = env.str("VSTUDIO_ASSIST_MODEL", default="google/gemini-3.5-flash-lite")
 # Через сколько дней удалённые материалы стираются с диска, если на них
 # нет ссылок из кадров и дублей (purge_assets, ежедневно в 04:30). Меньше
 # суток не бывает: удаление по ошибке ещё можно разобрать.
@@ -1027,7 +1036,7 @@ CONTEXT_HISTORY_TOKEN_BUDGET = env.int("CONTEXT_HISTORY_TOKEN_BUDGET", default=8
 # Сколько последних строк истории вообще грузить из БД (страховка от тысяч строк).
 CONTEXT_MAX_HISTORY_ROWS = env.int("CONTEXT_MAX_HISTORY_ROWS", default=400)
 # Дешёвая модель для сворачивания старой части (та же, что у памяти).
-CONTEXT_SUMMARY_MODEL = env.str("CONTEXT_SUMMARY_MODEL", default="google/gemini-2.5-flash")
+CONTEXT_SUMMARY_MODEL = env.str("CONTEXT_SUMMARY_MODEL", default="google/gemini-3.5-flash-lite")
 # Потолок длины резюме (символы) — держим его компактным и предсказуемым.
 CONTEXT_SUMMARY_MAX_CHARS = env.int("CONTEXT_SUMMARY_MAX_CHARS", default=4000)
 # Страховка от неограниченного роста несвёрнутого «хвоста» в summarize_session_context
@@ -1075,7 +1084,7 @@ WEB_SEARCH_SURCHARGE_CREDITS = env.int("WEB_SEARCH_SURCHARGE_CREDITS", default=2
 #   модель OpenRouter для фонового извлечения фактов (см. users/tasks.extract_user_memory).
 MEMORY_MAX_FACTS = env.int("MEMORY_MAX_FACTS", default=50)
 MEMORY_INJECT_MAX_CHARS = env.int("MEMORY_INJECT_MAX_CHARS", default=1500)
-MEMORY_EXTRACT_MODEL = env.str("MEMORY_EXTRACT_MODEL", default="google/gemini-2.5-flash")
+MEMORY_EXTRACT_MODEL = env.str("MEMORY_EXTRACT_MODEL", default="google/gemini-3.5-flash-lite")
 
 # === Web Push (VAPID) ===
 # Ежедневный пуш «зачислен бонус» и прочие web-push уведомления (Push API).

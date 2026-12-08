@@ -44,7 +44,7 @@ export function paramsSummary(t: T, model: ModelJSON | null, kind: VsKind, param
   const ar = params.aspect_ratio;
   if (ar) parts.push(ar === "auto" ? t("settings.aspectAuto", { defaultValue: "Авто" }) : ar);
   if (kind === "video" && typeof params.duration === "number") {
-    parts.push(t("settings.seconds", { defaultValue: "{{n}} с", n: params.duration }));
+    parts.push(t("settings.seconds", { defaultValue: "{{n}} сек", n: params.duration }));
   }
   return parts.join(" · ");
 }

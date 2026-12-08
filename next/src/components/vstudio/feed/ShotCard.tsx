@@ -213,7 +213,7 @@ function ShotCard({ shot, takes, model, focusTake, highlighted, dispatch, onComp
     });
   }
   if (summary.duration != null) {
-    tags.push({ key: "duration", text: t("shot.seconds", { defaultValue: "{{n}} с", n: summary.duration }) });
+    tags.push({ key: "duration", text: t("shot.seconds", { defaultValue: "{{n}} сек", n: summary.duration }) });
   }
   if (summary.resolution) tags.push({ key: "resolution", text: summary.resolution });
   if (summary.audio === true) {

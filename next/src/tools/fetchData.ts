@@ -13,6 +13,7 @@ export const BACKEND = ORIGIN || ""; // used to prefix absolute media URLs if ne
 
 import Cookies from "js-cookie";
 import { isJwtExpired, isJwtValid } from "./jwt";
+import { originStatus, stripEdgeError } from "./edgeError";
 
 export type ApiResponse<T = any> = {
 	ok: boolean;
@@ -229,7 +230,12 @@ async function requestOnce<T = any>(
 
 	try {
 		const res = await fetch(url, init);
-		const data = (await parseResponse(res)) as T | null;
+		// Наш 502/504 едет через Cloudflare как 503 + X-Origin-Status — код на место.
+		const status = originStatus(res.status, res.headers);
+		// Отказ, сочинённый Cloudflare (502/504/52x), — без его английского detail:
+		// вызывающий код покажет свой переведённый текст (tools/edgeError.ts).
+		const parsed = (await parseResponse(res)) as T | null;
+		const data = (res.ok ? parsed : stripEdgeError(parsed, status)) as T | null;
 
 		let error: string | undefined;
         if (!res.ok) {
@@ -239,17 +245,17 @@ async function requestOnce<T = any>(
                 const s = (data || "").toString();
                 const looksHtml = /<html|<!DOCTYPE/i.test(s);
                 if (looksHtml) {
-                    error = `HTTP ${res.status}`;
+                    error = `HTTP ${status}`;
                 } else {
                     const line = s.split(/\r?\n/)[0];
                     error = line.length > 200 ? line.slice(0, 200) + "…" : line;
                 }
             } else {
-                error = `HTTP ${res.status}`;
+                error = `HTTP ${status}`;
             }
         }
 
-		return { ok: res.ok, status: res.status, url, data, error, headers: res.headers };
+		return { ok: res.ok, status, url, data, error, headers: res.headers };
 	} catch (e: any) {
 		return {
 			ok: false,

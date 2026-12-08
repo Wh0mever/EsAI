@@ -180,7 +180,7 @@ class SettingsEnvTests(SimpleTestCase):
         self.assertEqual(s["give_up_hours"], 6)
         self.assertIs(s["inline_refs"], False)
         self.assertEqual(s["min_provider_usd"], 2.0)
-        self.assertEqual(s["assist_model"], "google/gemini-2.5-flash")
+        self.assertEqual(s["assist_model"], "google/gemini-3.5-flash-lite")
         self.assertEqual(s["purge_days"], 30)
         self.assertEqual(s["rates"], SCOPES)
         self.assertEqual((s["vstudio_queue"], s["media_queue"], s["default_queue"]),

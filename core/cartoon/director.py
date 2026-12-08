@@ -112,9 +112,10 @@ def _call(system: str, payload: str, *, max_tokens: int, temperature: float, lim
           timeout: tuple = (10, 90)) -> dict:
     from ai.handlers import _openrouter_config
 
+    from ai.service_llm import post_chat
+
     cfg = _openrouter_config()
     body = {
-        "model": getattr(settings, "STUDIO_SCENE_MODEL", "google/gemini-2.5-flash"),
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": payload[:limit]}],
         "temperature": temperature,
@@ -122,10 +123,7 @@ def _call(system: str, payload: str, *, max_tokens: int, temperature: float, lim
         "response_format": {"type": "json_object"},
     }
     try:
-        r = requests.post(
-            f"{cfg['base_url'].rstrip('/')}/chat/completions", json=body,
-            headers={"Authorization": f"Bearer {cfg['api_key']}", "Content-Type": "application/json"},
-            timeout=timeout)
+        r = post_chat(body, setting="STUDIO_SCENE_MODEL", timeout=timeout, cfg=cfg)
     except Exception as exc:  # noqa: BLE001
         raise DirectorFailed(f"режиссёр: сеть: {exc}") from exc
     if not (200 <= r.status_code < 300):

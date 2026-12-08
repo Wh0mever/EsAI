@@ -81,7 +81,7 @@ export default function SoundMusic({ audio, items }: { audio: MergeAudioModel; i
   const hint =
     wait > 0
       ? t("merge.audio.music.busyWait", {
-          defaultValue: "Сейчас готовится много музыки — попробуйте через {{n}} с.",
+          defaultValue: "Сейчас готовится много музыки — попробуйте через {{n}} сек.",
           n: wait,
         })
       : refusal

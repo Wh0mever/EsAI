@@ -46,6 +46,8 @@ export type CharacterPickerProps = {
   fade?: EdgeFade;
   /** id заголовка секции — подпись списка героев. */
   labelledBy?: string;
+  /** Подсветить «Загрузить своего»: пришли из приветственного окна. */
+  inviteUpload?: boolean;
 };
 
 const NO_CAST: ReadonlySet<number> = new Set();
@@ -99,6 +101,7 @@ export default function CharacterPicker({
   stripRef,
   fade = "none",
   labelledBy,
+  inviteUpload = false,
 }: CharacterPickerProps) {
   const { t } = useTranslation("common");
   const [prompt, setPrompt] = useState("");
@@ -200,7 +203,7 @@ export default function CharacterPicker({
         className={vx(CS_STRIP, EDGE_FADE[fade], "mt-4 snap-x snap-proximity scroll-px-4 sm:scroll-px-6")}
       >
         <ul aria-labelledby={labelledBy} onKeyDown={moveFocus} className="flex w-max gap-2.5 sm:gap-3">
-          <li className={HERO_ITEM}>
+          <li className={HERO_ITEM} data-hero-upload="">
             <HeroActionCard
               icon={
                 busy === "upload" ? <FiLoader className="animate-spin motion-reduce:animate-none" /> : <FiUpload />
@@ -208,6 +211,7 @@ export default function CharacterPicker({
               label={uploadLabel}
               busy={busy === "upload"}
               disabled={busy !== null}
+              highlight={inviteUpload}
               onClick={() => {
                 // Гостю сюда нельзя: раньше он узнавал об этом строчкой под
                 // формой, которой не видно (жалоба клиента).

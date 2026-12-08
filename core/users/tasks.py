@@ -148,7 +148,8 @@ def extract_user_memory(user_id: int, user_text: str, assistant_text: str) -> di
         # Переиспользуем OpenRouter-клиент из чата (ключ/base_url из окружения).
         from ai.handlers import _make_openai_client
 
-        model_name = getattr(settings, "MEMORY_EXTRACT_MODEL", "google/gemini-2.5-flash")
+        from ai.service_llm import create_completion
+
         client = _make_openai_client()
 
         # Ограничиваем длину входа, чтобы извлечение оставалось дешёвым.
@@ -159,8 +160,10 @@ def extract_user_memory(user_id: int, user_text: str, assistant_text: str) -> di
             f"ОТВЕТ АССИСТЕНТА:\n{a}"
         )
 
-        completion = client.chat.completions.create(
-            model=model_name,
+        # MEMORY_EXTRACT_MODEL, снятая у OpenRouter уступает запасной (ai/service_llm).
+        completion = create_completion(
+            client,
+            setting="MEMORY_EXTRACT_MODEL",
             messages=[
                 {"role": "system", "content": _MEMORY_EXTRACT_SYSTEM},
                 {"role": "user", "content": payload},

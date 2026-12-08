@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import WelcomeModal from "@/components/dashboard/WelcomeModal";
+// Приветственное окно после регистрации — новое (ТЗ 05.12.2026); прежнее
+// components/dashboard/WelcomeModal больше не монтируется.
+import WelcomeGate from "@/components/onboarding/WelcomeGate";
 // import Header from "@/components/Header/Header";
 
 export const metadata: Metadata = {
@@ -14,7 +16,7 @@ export default function RootLayout({
 }>) {
 	return (
 		<>
-			<WelcomeModal />
+			<WelcomeGate />
 			{children}
 		</>
 	);

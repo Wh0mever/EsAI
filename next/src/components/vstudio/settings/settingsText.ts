@@ -34,9 +34,9 @@ export const SETTINGS_RU = {
   "settings.aspectUnsupported": "{{model}} не снимает в {{value}} — выберите другую пропорцию",
 
   "settings.duration": "Длительность",
-  "settings.seconds": "{{n}} с",
-  "settings.durationForced": "С фото-референсами {{model}} снимает только {{n}} с — другие значения недоступны",
-  "settings.durationUnsupported": "{{model}} не снимает {{n}} с — выберите другое значение",
+  "settings.seconds": "{{n}} сек",
+  "settings.durationForced": "С фото-референсами {{model}} снимает только {{n}} сек — другие значения недоступны",
+  "settings.durationUnsupported": "{{model}} не снимает {{n}} сек — выберите другое значение",
   "settings.showAll": "Все значения ({{n}})",
   "settings.showLess": "Свернуть",
 
@@ -69,7 +69,7 @@ export const SETTINGS_RU = {
   "settings.credits": "{{n}} кр",
   "settings.locked": "Доступно на платном тарифе",
   "settings.eta": "обычно {{t}}",
-  "settings.etaSec": "~{{n}} с",
+  "settings.etaSec": "~{{n}} сек",
   "settings.etaMin": "~{{n}} мин",
   "settings.disabledWhy": "Недоступно: {{reason}}",
 
@@ -77,7 +77,7 @@ export const SETTINGS_RU = {
   "settings.badge.frames": "первый и последний кадр",
   "settings.badge.firstFrame": "первый кадр",
   "settings.badge.audio": "звук",
-  "settings.badge.duration": "до {{n}} с",
+  "settings.badge.duration": "до {{n}} сек",
   "settings.badge.resolution": "до {{res}}",
 
   "settings.compat.refsOff": "Не работает с фото-референсами — у вас {{n}}",
@@ -85,7 +85,7 @@ export const SETTINGS_RU = {
   "settings.compat.noFrames": "Не умеет начинать видео с кадра",
   "settings.compat.noLastFrame": "Не умеет заканчивать видео кадром",
   "settings.compat.framesRefs": "Кадры и фото-референсы вместе не использует",
-  "settings.compat.forced": "С фото-референсами — только {{n}} с",
+  "settings.compat.forced": "С фото-референсами — только {{n}} сек",
   "settings.compat.imageFrames": "Кадры картинке не нужны",
 
   "settings.howRefsUsed": "Как модель использует ваши фото",

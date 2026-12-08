@@ -125,7 +125,7 @@ export const COMPOSER_RU = {
   "assist.failed": "Не получилось сжать текст. Попробуйте ещё раз или сократите вручную.",
   "assist.note": "Теги фото остались на местах. Проверьте, что смысл не потерялся.",
 
-  "price.video": "Видео {{s}} с · {{res}} · {{ar}} — {{credits}} кр",
+  "price.video": "Видео {{s}} сек · {{res}} · {{ar}} — {{credits}} кр",
   "price.videoShort": "Видео — {{credits}} кр",
   "price.refs": "Фото-референсы ×{{n}} — +{{credits}} кр",
   "price.image": "Картинка — {{credits}} кр",

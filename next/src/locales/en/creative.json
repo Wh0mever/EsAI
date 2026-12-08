@@ -51,7 +51,8 @@
 		"dir_merge_desc": "Join ready clips into one video",
 		"cta_title": "Try EsAI today",
 		"cta_text": "Create, experiment and bring ideas to life with AI",
-		"cta_button": "Create account"
+		"cta_button": "Create account",
+		"create_cartoon": "Create a cartoon"
 	},
 	"tools": {
 		"motion-transfer": {

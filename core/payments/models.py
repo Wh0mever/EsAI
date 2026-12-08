@@ -98,7 +98,10 @@ class FunnelEvent(models.Model):
              # «Скачать» на телефоне: все исходы, кроме сразу удачного сохранения
              # (шторка, отказ окна, файл не скачался, шаги в шторке). Анонимно;
              # meta — только белый список полей (payments/funnel.py, MEDIA_SAVE_FIELDS).
-             "media_save")
+             "media_save",
+             # Приветственное окно после регистрации (ТЗ 05.12.2026): показали и что
+             # нажали — meta {target: hero|chat|creative|video|later|close}.
+             "welcome_shown", "welcome_pick")
 
     name = models.CharField(max_length=32, db_index=True, verbose_name="Шаг")
     user = models.ForeignKey(
