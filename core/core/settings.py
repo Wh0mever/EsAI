@@ -628,6 +628,13 @@ CELERY_BEAT_SCHEDULE = {
         "task": "ai.tasks.recover_generations",
         "schedule": timedelta(minutes=3),
     },
+    # Каталог видеомоделей OpenRouter: списки моделей на сайте и в боте берут его
+    # только из кэша и прячут снятые модели (ai/video_listing.py) — держим свежим.
+    "ai:refresh_video_catalog": {
+        "task": "ai.tasks.refresh_video_catalog",
+        "schedule": timedelta(minutes=30),
+        "options": {"expire_seconds": 600},
+    },
     "payments:reconcile_token_payments": {
         "task": "payments.tasks.reconcile_pending_token_payments",
         "schedule": timedelta(minutes=2),

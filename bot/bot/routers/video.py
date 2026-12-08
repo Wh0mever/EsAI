@@ -99,6 +99,8 @@ register_texts({
                                  "Кредиты не списаны. Новый ролик: /video"),
         "vid_canceled": "⏹ Генерация отменена. Кредиты не списаны.",
         "vid_busy": "Одно видео уже генерируется — дождитесь его.",
+        "vid_model_gone": ("🎬 Эта модель сейчас недоступна у провайдера. Выберите другую: "
+                           "/video. Кредиты не списаны."),
         "vid_no_models": "Видео-модели сейчас недоступны.",
         "vid_cancel": "⏹ Отменить",
         "vid_ext": "⏩ Продлить",
@@ -149,6 +151,8 @@ register_texts({
                                  "No credits were charged. New clip: /video"),
         "vid_canceled": "⏹ Generation cancelled. No credits were charged.",
         "vid_busy": "A video is already being generated — please wait for it.",
+        "vid_model_gone": ("🎬 This model is no longer available from the provider. Choose "
+                           "another one: /video. No credits were charged."),
         "vid_no_models": "Video models are unavailable right now.",
         "vid_cancel": "⏹ Cancel",
         "vid_ext": "⏩ Extend",
@@ -199,6 +203,8 @@ register_texts({
                                  "Кредиттер алынган жок. Жаңы ролик: /video"),
         "vid_canceled": "⏹ Жаратуу токтотулду. Кредиттер алынган жок.",
         "vid_busy": "Бир видео жаратылып жатат — күтө туруңуз.",
+        "vid_model_gone": ("🎬 Бул модель провайдерде азыр жеткиликсиз. Башкасын тандаңыз: "
+                           "/video. Кредиттер алынган жок."),
         "vid_no_models": "Видео моделдери азыр жеткиликсиз.",
         "vid_cancel": "⏹ Токтотуу",
         "vid_ext": "⏩ Узартуу",
@@ -730,6 +736,9 @@ async def _launch_failed(message: Message, lang: str, exc: ApiError) -> None:
         await message.answer(t(lang, "vid_busy"))
     elif exc.code == "extend_not_owned":
         await message.answer(t(lang, "vid_extend_not_owned"))
+    elif exc.code == "model_unavailable":
+        # 409: модель сняли у OpenRouter (core/ai/video_listing.py) — не поломка сервера.
+        await message.answer(t(lang, "vid_model_gone"))
     elif exc.code == "price_unavailable":
         # 503 от режима цен «наценка»: у модели нет себестоимости. Это не поломка
         # сервера — «сервер не отвечает» было бы неправдой.
@@ -978,6 +987,11 @@ async def deliver(bot: Bot, chat_id: int, job: dict, lang: str) -> None:
                                           have=(job.get("result") or {}).get("balance_tokens", 0),
                                           need=(job.get("result") or {}).get("required_estimate", "—")),
                                parse_mode="HTML", reply_markup=paywall(lang, settings.site_base_url))
+        return
+    if error == "model_unavailable":
+        # Модель сняли у OpenRouter, пока ролик ждал очереди: «Повторить» упёрся
+        # бы в тот же отказ — кнопку не даём.
+        await bot.send_message(chat_id, t(lang, "vid_model_gone"))
         return
     if error == "extend_not_owned":
         # Ролик чужой. «Повторить» сбрасывает продление (см. again) и запустил

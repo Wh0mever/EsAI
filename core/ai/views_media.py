@@ -198,6 +198,12 @@ class GenerationJobCreateView(APIView):
         if not model_obj or getattr(model_obj, "category", "") != "video":
             return Response({"error": "video_model_required", "error_code": "bad_model"},
                             status=status.HTTP_400_BAD_REQUEST)
+        from .video_listing import gone, listed_video_ids, refusal
+
+        # Только кэш: очередь не ждёт OpenRouter (воркер всё равно проверит перед запуском).
+        if gone(model_obj, listed_video_ids()):
+            # Снята у OpenRouter — в очередь не ставим: задача упала бы у провайдера.
+            return Response(refusal(), status=status.HTTP_409_CONFLICT)
         if not can_use_model(user, model_obj):
             payload = _premium_locked_error()
             return Response(payload, status=int(payload.pop("http_status", 403) or 403))

@@ -39,7 +39,9 @@ register_texts({
            "chat_video_busy": ("🎬 Одно видео уже снимается — дождитесь его, потом "
                                "запускайте следующее. Кредиты не списаны."),
            "chat_extend_not_owned": ("Продлить можно только своё видео из этого аккаунта. "
-                                     "Кредиты не списаны.")},
+                                     "Кредиты не списаны."),
+           "chat_video_model_gone": ("🎬 Эта видеомодель сейчас недоступна у провайдера — "
+                                     "выберите другую в /model. Кредиты не списаны.")},
     "en": {"answer_stale": "This answer is outdated — the bot no longer keeps it. "
                            "Please ask again.",
            "chat_video_delayed": ("⏳ The video is taking longer than usual. The finished clip "
@@ -50,7 +52,10 @@ register_texts({
            "chat_video_busy": ("🎬 A video is already being made — wait for it, then start "
                                "the next one. No credits were charged."),
            "chat_extend_not_owned": ("You can only extend your own video from this account. "
-                                     "No credits were charged.")},
+                                     "No credits were charged."),
+           "chat_video_model_gone": ("🎬 This video model is no longer available from the "
+                                     "provider — choose another one in /model. No credits "
+                                     "were charged.")},
     "kg": {"answer_stale": "Бул жооп эскирди — бот аны эстебейт. "
                            "Суроону кайра жазыңыз.",
            "chat_video_delayed": ("⏳ Видео адаттагыдан узагыраак тартылып жатат. Даяр ролик "
@@ -61,7 +66,9 @@ register_texts({
            "chat_video_busy": ("🎬 Бир видео тартылып жатат — аны күтүп, анан кийинкисин "
                                "баштаңыз. Кредиттер алынган жок."),
            "chat_extend_not_owned": ("Бул аккаунттагы өзүңүздүн видеоңузду гана узарта аласыз. "
-                                     "Кредиттер алынган жок.")},
+                                     "Кредиттер алынган жок."),
+           "chat_video_model_gone": ("🎬 Бул видео модель провайдерде азыр жеткиликсиз — "
+                                     "/model аркылуу башкасын тандаңыз. Кредиттер алынган жок.")},
 })
 
 # Коды отказов видео-ветки чата (core/ai/generation.py) → свой честный текст.
@@ -71,6 +78,8 @@ VIDEO_ERROR_TEXTS = {
     "video_delayed": "chat_video_delayed",
     "video_in_progress": "chat_video_busy",
     "extend_not_owned": "chat_extend_not_owned",
+    # Модель сняли у OpenRouter (core/ai/video_listing.py): повтор не поможет.
+    "model_unavailable": "chat_video_model_gone",
 }
 
 

@@ -181,6 +181,16 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
         _spec = _openrouter_video_catalog(selected_model_name)
     except Exception:
         _spec = {}
+    if not _spec:
+        from .video_listing import gone, listed_video_ids, refusal
+
+        # Каталог только что прочитан ради спеки: кэша достаточно, в сеть не идём.
+        if gone(model_obj, listed_video_ids()):
+            # Модель сняли у OpenRouter (каталог есть, а её в нём нет): запуск
+            # упал бы у провайдера. Ничего не списано, слот дня возвращаем.
+            _release_daily_request(user)
+            yield {**refusal(), "done": True}
+            return
     # Считаем ровно то, что уйдёт провайдеру: один первый кадр (из панели или
     # картинка из вложений) и один последний; пропорции — как их поймёт submit ниже.
     _has_first = bool(first_frame) or any(

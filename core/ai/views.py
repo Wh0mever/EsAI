@@ -674,10 +674,15 @@ class AiModelsListAPIView(APIView):
     permission_classes = []
 
     def get(self, request):
+        from .video_listing import visible
+
         qs = GPTModels.objects.filter(is_active=True).order_by("sort_order", "id")
+        # Видеомодели, снятые у OpenRouter, не показываем: запуск всё равно
+        # упал бы у провайдера (Kling и Wan 2.7 провисели так две недели).
+        rows = visible(qs)
         # context["request"] нужен сериализатору для вычисления `locked` по тиру
         # текущего пользователя (гость → премиум заблокированы).
-        data = AiModelSerializer(qs, many=True, context={"request": request}).data
+        data = AiModelSerializer(rows, many=True, context={"request": request}).data
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -731,6 +736,14 @@ class VideoModelParamsAPIView(APIView):
             generate_audio = bool(spec.get("generate_audio"))
         except Exception:
             logger.exception("video params lookup failed for %s", model_ref)
+        if not spec:
+            from .video_listing import MODEL_GONE_CODE, gone, listed_video_ids
+
+            # Каталог только что прочитан выше: кэша достаточно, в сеть не идём.
+            if gone(obj, listed_video_ids()):
+                # Снята у OpenRouter: пустые длительности и цены только запутали бы.
+                return Response({"error": "video model not found", "error_code": MODEL_GONE_CODE},
+                                status=status.HTTP_404_NOT_FOUND)
 
         default_duration = int(getattr(settings, "VIDEO_GEN_DURATION", 5) or 5)
         if durations and default_duration not in durations:
@@ -804,8 +817,11 @@ class CartoonModelsListAPIView(APIView):
         )
         # context["request"] нужен сериализатору для вычисления `locked` по тиру
         # текущего пользователя — та же логика, что в ai/models/.
+        from .video_listing import visible
+
         grouped = {stage: [] for stage in self._STAGES}
-        for model in qs:
+        # Как в ai/models/: видеомодели, снятые у OpenRouter, не предлагаем.
+        for model in visible(qs):
             data = AiModelSerializer(model, context={"request": request}).data
             grouped[model.cartoon_stage].append(data)
         return Response(grouped, status=status.HTTP_200_OK)

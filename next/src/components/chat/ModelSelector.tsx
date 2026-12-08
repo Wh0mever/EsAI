@@ -199,6 +199,9 @@ export default function ModelSelector({ value, onChange, className }: Props) {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [lockedHint, setLockedHint] = useState<string | null>(null);
+  // Модель из ссылки (/chat?model=…) или прошлого раза пропала из списка: её сняли
+  // у провайдера или выключили. Говорим, какую выбрали вместо, а не подменяем молча.
+  const [goneNote, setGoneNote] = useState<string | null>(null);
   // Включённые фильтры возможностей из нижнего ряда (пусто = показываем всё).
   const [caps, setCaps] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -223,6 +226,11 @@ export default function ModelSelector({ value, onChange, className }: Props) {
           const firstFree = list.find((m) => !m.locked) || list[0];
           const chosen = storedModel && !storedModel.locked ? storedModel : firstFree;
           if (!value) onChange(modelKey(chosen), chosen);
+          if (stored && !storedModel && (!value || value === stored)) {
+            if (value === stored) onChange(modelKey(chosen), chosen);
+            try { localStorage.setItem(LS_MODEL, modelKey(chosen)); } catch {}
+            setGoneNote(chosen.name);
+          }
         }
       } catch {
         if (!cancelled) setModels([]);
@@ -233,6 +241,13 @@ export default function ModelSelector({ value, onChange, className }: Props) {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Подсказка о замене висит 10 секунд или до первого открытия выбора.
+  useEffect(() => {
+    if (!goneNote) return;
+    const tmr = setTimeout(() => setGoneNote(null), 10000);
+    return () => clearTimeout(tmr);
+  }, [goneNote]);
 
   // Esc закрывает; при открытии фокус в поиск и сброс запроса.
   useEffect(() => {
@@ -309,9 +324,20 @@ export default function ModelSelector({ value, onChange, className }: Props) {
 
   return (
     <div className={`relative ${className || ""}`}>
+      {goneNote && (
+        <p
+          role="status"
+          className="absolute bottom-full left-0 z-20 mb-2 w-64 max-w-[80vw] rounded-xl border border-border bg-surface px-3 py-2 text-xs leading-snug text-muted shadow-lg"
+        >
+          {t("chat.model.gone", {
+            defaultValue: "Эта модель сейчас недоступна — выбрали {{name}}.",
+            name: goneNote,
+          })}
+        </p>
+      )}
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { setGoneNote(null); setOpen(true); }}
         disabled={loading && models.length === 0}
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 hover:border-accent/60 text-foreground text-sm px-3 py-1.5 transition-colors cursor-pointer disabled:opacity-60"
         title={t("chat.model.select", { defaultValue: "Выбрать модель" })}

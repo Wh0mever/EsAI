@@ -61,7 +61,8 @@ FIELD_NAMES = tuple(name for name, _key in SETTING_FIELDS) + (PIN_LIVE,)
 
 SEEDANCE = "bytedance/seedance-2.0"
 MINI = "bytedance/seedance-2.0-mini"
-KLING = "kwaivgi/kling-v3.0-std"
+# Kling 3.0 OpenRouter снял 24.11 — вместо него самая дешёвая живая видеомодель.
+GROK_LITE = "x-ai/grok-imagine-video-1.5-lite"
 VEO_LITE = "google/veo-3.1-lite"
 FLUX_KLEIN = "black-forest-labs/flux.2-klein-4b"
 FLUX_FLEX = "black-forest-labs/flux.2-flex"
@@ -74,7 +75,7 @@ SAMPLES = (
     ("seedance_720_5", "video", SEEDANCE, "Seedance 2.0", {"seconds": 5, "resolution": "720p"}),
     ("mini_480_5", "video", MINI, "Seedance 2.0 Mini", {"seconds": 5, "resolution": "480p"}),
     ("mini_720_5", "video", MINI, "Seedance 2.0 Mini", {"seconds": 5, "resolution": "720p"}),
-    ("kling_720_5", "video", KLING, "Kling 3.0", {"seconds": 5, "resolution": "720p"}),
+    ("grok_lite_720_5", "video", GROK_LITE, "Grok Imagine 1.5 Lite", {"seconds": 5, "resolution": "720p"}),
     ("veo_lite_720_4", "video", VEO_LITE, "Veo 3.1 Lite", {"seconds": 4, "resolution": "720p"}),
     ("flux_klein", "image", FLUX_KLEIN, "FLUX Klein", {"refs": 0}),
     ("flux_flex_edit", "image", FLUX_FLEX, "FLUX Flex", {"refs": 1}),
@@ -686,6 +687,15 @@ def _model_info(model, context: dict) -> dict:
         if cfg.markup and chat["target"] is not None and chat["target"] != chat["credits"]:
             # Наценка не дошла до чата: тариф ждёт кнопки «Пересчитать тариф картинок в чате».
             flags.append("chat_tariff_stale")
+    from ai.video_listing import gone, is_video, listed_video_ids
+
+    if is_video(model):
+        if "_video_ids" not in context:
+            # Один раз на запрос: каталог OpenRouter общий для всех строк.
+            context["_video_ids"] = listed_video_ids(fetch=True)
+        if gone(model, context["_video_ids"]):
+            # Сняли у OpenRouter: на сайте и в боте модель скрыта, запуск отклоняется.
+            flags.append("not_in_catalog")
     info["flags"] = _unique(flags)
 
     shape = shape_text(kind, sample.shape)

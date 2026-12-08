@@ -153,7 +153,7 @@ class PricingSettingsTests(PricesCase):
 
         samples = self.get_samples(body)
         cells = {"seedance_720_5": (145, 122), "mini_480_5": (33, 28), "mini_720_5": (73, 61),
-                 "kling_720_5": (130, 101), "veo_lite_720_4": (68, 32), "flux_klein": (2, 3),
+                 "grok_lite_720_5": (29, 24), "veo_lite_720_4": (68, 32), "flux_klein": (2, 3),
                  "flux_flex_edit": (12, 20), "nano_frame": (4, 7), "cartoon_scene": (149, 129),
                  "gpt4o_message": (34, 34)}
         self.assertEqual(list(samples), list(cells))
@@ -170,6 +170,9 @@ class PricingSettingsTests(PricesCase):
                                              "name": "Seedance 2.0", "is_active": True})
         # Mini ещё не заведена: цена из каталога, тариф 1, отметка not_in_db.
         self.assertEqual(samples["mini_480_5"]["flags"], ["not_in_db"])
+        # Kling 3.0 OpenRouter снял: вместо него — Grok Imagine 1.5 Lite, $0,03 за секунду 720p.
+        self.assertEqual(samples["grok_lite_720_5"]["cost_usd"], "0.15")
+        self.assertEqual(samples["grok_lite_720_5"]["flags"], ["not_in_db"])
         self.assertIsNone(samples["mini_480_5"]["model"]["id"])
         self.assertEqual(samples["veo_lite_720_4"]["shape"], {"seconds": 4, "resolution": "720p",
                                                               "aspect": "16:9"})
@@ -377,6 +380,12 @@ class ModelsColumnsTests(PricesCase):
                           seedance["pricing"]["active"], seedance["pricing"]["mode"]), (145, 122, 145, "legacy"))
         self.assertEqual((seedance["pricing"]["markup_source"], seedance["pricing"]["effective_markup_pct"]),
                          ("global", "40"))
+        # Sora 2 Pro в каталоге OpenRouter нет: метка «нет у OpenRouter» (на сайте скрыта).
+        self.assertIn("not_in_catalog", rows["openai/sora-2-pro"]["pricing"]["flags"])
+        self.assertNotIn("not_in_catalog", seedance["pricing"]["flags"])
+        # Картинки и текст по видеокаталогу не проверяются.
+        self.assertNotIn("not_in_catalog", rows["black-forest-labs/flux.2-pro"]["pricing"]["flags"])
+        self.assertNotIn("not_in_catalog", rows["openai/gpt-4o"]["pricing"]["flags"])
 
         flex = rows["black-forest-labs/flux.2-flex"]
         self.assertEqual((flex["unit_cost_usd"], flex["ref_cost_usd"]), (0.06, 0.06))

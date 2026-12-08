@@ -217,7 +217,22 @@ class PackagesSaleView(StaffAPIView):
     этим. {"percent": 0} — снять акцию. Либо со всеми сразу, либо ни с одним:
     если хоть одному пакету процент не подходит, ничего не меняется.
     Цены пакетов не трогаются, поэтому кэши цен генераций не сбрасываются.
+
+    GET — до какой скидки генерации ещё окупаются (plans.sale.break_even):
+    {"break_even": {"percent", "by_package", "markup_pct", "source"} | null}.
     """
+
+    def get(self, request):
+        import logging
+
+        from plans.sale import break_even
+
+        try:
+            limit = break_even()
+        except Exception:  # noqa: BLE001 — подсказка не должна ломать страницу пакетов
+            logging.getLogger(__name__).exception("packages sale: предел скидки не посчитался")
+            limit = None
+        return Response({"break_even": limit})
 
     def post(self, request):
         from django.db import transaction

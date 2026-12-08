@@ -514,3 +514,87 @@ class AdminSaleTests(TestCase):
         client.force_authenticate(user)
         r = client.post("/api/manage/packages/sale/", {"percent": 20, "ends_at": self.soon}, format="json")
         self.assertEqual(r.status_code, 403)
+
+
+# ============================================== предел скидки без убытка ===
+
+@override_settings(CACHES=TEST_CACHES, VIDEO_MIN_MARGIN=0.4)
+class BreakEvenTests(TestCase):
+    """Подсказка в админке: до какой скидки генерации ещё окупаются (plans.sale.break_even).
+
+    Пакеты: «Старт» 500 кр за 500 сом (1 сом за кредит) и «Макс» 2500 кр за 2000 сом
+    (0,8 сом — самый дешёвый кредит, от него считаются цены генераций).
+    """
+
+    def setUp(self):
+        cache.clear()
+        self.small = TokenPackage.objects.create(name="Старт", tokens=500, price=Decimal("500"), sort_order=1)
+        self.big = TokenPackage.objects.create(name="Макс", tokens=2500, price=Decimal("2000"), sort_order=2)
+        TokenPackage.objects.create(name="Скрытый", tokens=10, price=Decimal("1"), is_active=False, sort_order=3)
+
+    def test_legacy_video_floor(self):
+        from ai import pricing
+        from plans.sale import break_even
+
+        # Видео не дешевле себестоимости / 0,6: себестоимость кредита ≤ 0,6 × 0,8 = 0,48 сом.
+        with pricing.override_config(mode="legacy", kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        self.assertEqual(limit["source"], "video_floor")
+        self.assertEqual(limit["markup_pct"], 66)
+        # «Макс»: 1 − 0,48 / 0,8 = 40 %; «Старт»: 1 − 0,48 / 1 = 52 %; скрытый пакет не считается.
+        self.assertEqual(limit["by_package"], {self.small.pk: 52, self.big.pk: 40})
+        self.assertEqual(limit["percent"], 40)
+
+    def test_markup_mode_takes_the_thinnest_model(self):
+        from ai import pricing
+        from ai.models import GPTModels
+        from plans.sale import break_even
+
+        GPTModels.objects.create(name="a", openrouter_id="t/a", max_tokens=100, markup_coefficient=1,
+                                 category="chat", is_active=True)
+        # Своя наценка 10 % ниже порога 25 % — действует порог.
+        GPTModels.objects.create(name="b", openrouter_id="t/b", max_tokens=100, markup_coefficient=1,
+                                 category="chat", is_active=True, markup_pct=Decimal("10"))
+        # Выключенная модель с наценкой 0 % предел не трогает.
+        GPTModels.objects.create(name="c", openrouter_id="t/c", max_tokens=100, markup_coefficient=1,
+                                 category="chat", is_active=False, markup_pct=Decimal("0"))
+        with pricing.override_config(mode="markup", markup_pct=Decimal("30"), floor_pct=Decimal("25"),
+                                     kgs_per_usd=Decimal("87.5")):
+            limit = break_even()
+        self.assertEqual((limit["source"], limit["markup_pct"]), ("markup", 25))
+        # Себестоимость кредита ≤ 0,8 / 1,25 = 0,64 сом: «Макс» — 20 %, «Старт» — 36 %.
+        self.assertEqual(limit["by_package"], {self.small.pk: 36, self.big.pk: 20})
+        self.assertEqual(limit["percent"], 20)
+
+    def test_no_packages_no_hint(self):
+        from ai import pricing
+        from plans.sale import break_even
+
+        TokenPackage.objects.all().delete()
+        with pricing.override_config(mode="legacy", kgs_per_usd=Decimal("87.5")):
+            self.assertIsNone(break_even())
+
+    def test_admin_endpoint(self):
+        users = get_user_model().objects
+        staff = users.create_user(email="staff@example.com", password="x", is_staff=True)
+        client = APIClient()
+        client.force_authenticate(staff)
+        # Курс — без похода в сеть: живого курса «нет», берётся запасной.
+        with patch("payments.crypto.rates.market_rate", return_value=None):
+            r = client.get("/api/manage/packages/sale/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIn("break_even", r.data)
+        # Ключи — номера пакетов строками (так их видит админка после JSON).
+        self.assertEqual(r.data["break_even"]["percent"], min(r.data["break_even"]["by_package"].values()))
+        user = users.create_user(email="u@example.com", password="x")
+        client.force_authenticate(user)
+        self.assertEqual(client.get("/api/manage/packages/sale/").status_code, 403)
+
+    def test_failure_does_not_break_the_page(self):
+        users = get_user_model().objects
+        staff = users.create_user(email="staff@example.com", password="x", is_staff=True)
+        client = APIClient()
+        client.force_authenticate(staff)
+        with patch("plans.sale.break_even", side_effect=RuntimeError("boom")):
+            r = client.get("/api/manage/packages/sale/")
+        self.assertEqual((r.status_code, r.data), (200, {"break_even": None}))

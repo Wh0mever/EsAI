@@ -52,6 +52,29 @@ type Editable = Pick<
 /** Больше сервер не примет (core/plans/sale.py, SALE_MAX_PERCENT). */
 const SALE_MAX_PERCENT = 90;
 
+/**
+ * До какой скидки генерации ещё окупаются (core/plans/sale.py, break_even):
+ * percent — для акции на все пакеты сразу, by_package — для каждого пакета.
+ */
+type BreakEven = {
+  percent: number;
+  by_package: Record<string, number>;
+  markup_pct: number;
+  source: "video_floor" | "markup";
+};
+
+function breakEvenBasis(limit: BreakEven): string {
+  return limit.source === "markup"
+    ? `самая низкая наценка у моделей — ${limit.markup_pct}%`
+    : `видео продаётся не дешевле себестоимости +${limit.markup_pct}%`;
+}
+
+/** Предупреждение, если скидка больше безубыточной; null — всё в порядке. */
+function overLimitText(percent: number, safe: number | undefined): string | null {
+  if (safe === undefined || !(percent > safe)) return null;
+  return `Скидка ${percent}% больше безубыточной (${safe}%): самые дешёвые по наценке генерации пойдут в минус.`;
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Время для поля «дата и время» — по часам этого компьютера (Бишкек у клиента). */
@@ -103,7 +126,15 @@ function saleStatus(p: Pkg): { tone: "live" | "over" | "none"; text: string } {
  * Одна акция сразу на все пакеты (ТЗ: «регулируемая скидка для всех
  * пакетов»). Отдельно у пакета можно поставить свою — в его карточке ниже.
  */
-function BulkSale({ packages, onApplied }: { packages: Pkg[]; onApplied: (list: Pkg[]) => void }) {
+function BulkSale({
+  packages,
+  limit,
+  onApplied,
+}: {
+  packages: Pkg[];
+  limit: BreakEven | null;
+  onApplied: (list: Pkg[]) => void;
+}) {
   const [percent, setPercent] = useState("");
   const [until, setUntil] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,7 +153,14 @@ function BulkSale({ packages, onApplied }: { packages: Pkg[]; onApplied: (list: 
         setMsg({ ok: false, text: "Укажите дату и время окончания акции." });
         return;
       }
-      if (!window.confirm(`Скидка ${pct}% на все пакеты до ${whenText(ends)}? Покупатели увидят её сразу.`)) return;
+      const over = overLimitText(pct, limit?.percent);
+      if (
+        !window.confirm(
+          `Скидка ${pct}% на все пакеты до ${whenText(ends)}? Покупатели увидят её сразу.${over ? `\n\n${over}` : ""}`
+        )
+      ) {
+        return;
+      }
     } else if (!window.confirm("Снять акцию со всех пакетов? Цены сразу станут обычными.")) {
       return;
     }
@@ -158,6 +196,12 @@ function BulkSale({ packages, onApplied }: { packages: Pkg[]; onApplied: (list: 
           ? `Сейчас акция идёт у ${live.length} из ${packages.length} пакетов.`
           : "Сейчас акции нет."}
       </p>
+      {limit && (
+        <p className="mt-1 text-xs text-muted-2">
+          Без убытка — скидка до {limit.percent}% на все пакеты ({breakEvenBasis(limit)}). Комиссии банка и
+          OpenRouter сюда не входят: настоящий запас на несколько процентов меньше.
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="block">
           <span className="mb-1 block text-xs text-muted">Скидка, %</span>
@@ -199,6 +243,9 @@ function BulkSale({ packages, onApplied }: { packages: Pkg[]; onApplied: (list: 
           </button>
         )}
       </div>
+      {overLimitText(Number(percent), limit?.percent) && (
+        <p className="mt-3 text-sm text-status-wait">{overLimitText(Number(percent), limit?.percent)}</p>
+      )}
       {msg && (
         <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-emerald-400" : "text-status-fail"}`}>
           {msg.text}
@@ -225,6 +272,19 @@ export default function AdminPackagesPage() {
   const [savedFlash, setSavedFlash] = useState<Record<number, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Предел скидки без убытка зависит от цен пакетов: перечитываем после правок.
+  const [limit, setLimit] = useState<BreakEven | null>(null);
+  const [limitVersion, setLimitVersion] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchData<{ break_even: BreakEven | null }>("manage/packages/sale/", "GET", null, true).then((res) => {
+      if (alive) setLimit(res.ok ? res.data?.break_even ?? null : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [limitVersion]);
 
   useEffect(() => {
     let alive = true;
@@ -280,6 +340,7 @@ export default function AdminPackagesPage() {
       });
       setSavedFlash((f) => ({ ...f, [id]: true }));
       setTimeout(() => setSavedFlash((f) => ({ ...f, [id]: false })), 2000);
+      setLimitVersion((v) => v + 1);
     } else {
       alert(`Не удалось сохранить: ${errorText(res)}`);
     }
@@ -289,6 +350,7 @@ export default function AdminPackagesPage() {
   // недосохранённые правки акции в них больше не к месту.
   const onBulkApplied = (list: Pkg[]) => {
     setPackages(list);
+    setLimitVersion((v) => v + 1);
     setEdits((prev) => {
       const out: Record<number, Partial<Editable>> = {};
       for (const [key, patch] of Object.entries(prev)) {
@@ -338,13 +400,14 @@ export default function AdminPackagesPage() {
         </p>
       </div>
 
-      <BulkSale packages={packages} onApplied={onBulkApplied} />
+      <BulkSale packages={packages} limit={limit} onApplied={onBulkApplied} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {merged.map((p) => {
           const dirty = Boolean(edits[p.id]);
           const saved = packages.find((x) => x.id === p.id) ?? p;
           const status = saleStatus(saved);
+          const over = overLimitText(p.sale_percent, limit?.by_package[String(p.id)]);
           return (
             <div
               key={p.id}
@@ -433,6 +496,7 @@ export default function AdminPackagesPage() {
                   >
                     {status.text}
                   </p>
+                  {over && <p className="mt-1 text-xs text-status-wait">{over}</p>}
                 </div>
                 <div className="flex items-center gap-5 pt-1">
                   <label className="inline-flex items-center gap-2 text-sm">

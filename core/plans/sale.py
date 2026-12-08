@@ -170,3 +170,79 @@ def any_sale_active(now=None) -> bool:
         if package_price(package, now).on_sale:
             return True
     return False
+
+
+def _package_usd_per_credit(package, cfg) -> Decimal | None:
+    """Доллары за кредит пакета по обычной цене — тем же курсом, что основа цен (ai/pricing)."""
+    credits = int(package.tokens or 0) + int(package.bonus_tokens or 0)
+    try:
+        price = Decimal(str(package.price or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if credits <= 0 or not price.is_finite() or price <= 0:
+        return None
+    currency = (package.currency or "KGS").upper()
+    if currency == "USD":
+        return price / credits
+    if currency != "KGS":
+        return None
+    if cfg.kgs_per_usd:
+        return price / (Decimal(credits) * cfg.kgs_per_usd)
+    from payments.crypto.rates import kgs_to_usd_rate
+
+    usd_per_kgs = Decimal(str(kgs_to_usd_rate()))
+    return price * usd_per_kgs / credits if usd_per_kgs > 0 else None
+
+
+def break_even() -> dict | None:
+    """До какой скидки покупка кредитов ещё окупает генерации — подсказка для админки.
+
+    Цены генераций в кредитах считаются от самого дешёвого кредита (ai/pricing.credit_basis)
+    и не опускаются ниже наценки: в режиме legacy видео не дешевле себестоимости
+    / (1 − VIDEO_MIN_MARGIN), в режиме markup — не ниже наценки модели или порога.
+    Значит, в самой «тонкой» генерации себестоимость кредита — доля share от
+    самого дешёвого кредита. Пакет со скидкой s окупает её, пока
+    кредит пакета × (1 − s) ≥ share × самый дешёвый кредит.
+
+    Комиссии банка и OpenRouter (5,5 % при пополнении картой) сюда не входят: настоящий
+    запас меньше на несколько процентов. None — посчитать не из чего (нет пакетов с ценой).
+    """
+    from ai import pricing
+
+    from .models import TokenPackage
+
+    cfg = pricing.current_config()
+    basis = pricing.credit_basis(cfg)
+    if basis is None or basis.usd <= 0:
+        return None
+    if cfg.markup:
+        from ai.models import GPTModels
+
+        marks = [pricing.effective_markup_pct(m, cfg) for m in GPTModels.objects.filter(is_active=True)]
+        markup = min(marks) if marks else max(cfg.markup_pct, cfg.floor_pct)
+        share = Decimal(100) / (Decimal(100) + markup)
+        source = "markup"
+    else:
+        from ai.video_cost import min_margin
+
+        margin = Decimal(str(min_margin()))
+        share = Decimal(1) - margin
+        markup = (Decimal(1) / share - 1) * 100 if share > 0 else Decimal(0)
+        source = "video_floor"
+    cost = share * basis.usd
+    by_package = {}
+    for package in TokenPackage.objects.filter(is_active=True).order_by("sort_order", "id"):
+        usd = _package_usd_per_credit(package, cfg)
+        if usd is None or usd <= 0:
+            continue
+        pct = ((Decimal(1) - cost / usd) * 100).to_integral_value(rounding=ROUND_FLOOR)
+        by_package[package.pk] = int(min(max(pct, Decimal(0)), Decimal(SALE_MAX_PERCENT)))
+    if not by_package:
+        return None
+    return {
+        # Скидка на все пакеты сразу: предел — самый «тонкий» пакет.
+        "percent": min(by_package.values()),
+        "by_package": by_package,
+        "markup_pct": int(markup.to_integral_value(rounding=ROUND_FLOOR)),
+        "source": source,
+    }

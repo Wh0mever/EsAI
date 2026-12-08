@@ -193,6 +193,17 @@ class TestDeliver:
         assert text == t("ru", "vid_busy")
         assert "v:re:abc" in _callbacks(kw.get("reply_markup"))
 
+    async def test_model_gone_has_no_retry(self):
+        # Модель сняли у OpenRouter: «Повторить» упёрся бы в тот же отказ.
+        bot = FakeBot()
+
+        await video.deliver(bot, 42, {"job_id": "abc", "status": "failed",
+                                      "error_code": "model_unavailable"}, "ru")
+
+        text, kw = bot.sent[0]
+        assert text == t("ru", "vid_model_gone")
+        assert _callbacks(kw.get("reply_markup")) == []
+
     async def test_real_failure_keeps_retry(self):
         bot = FakeBot()
 
@@ -211,6 +222,7 @@ class TestLaunchFailed:
         (ApiError(409, code="job_in_progress"), "vid_busy"),
         (ApiError(409, code="video_in_progress"), "vid_busy"),
         (ApiError(403, code="extend_not_owned"), "vid_extend_not_owned"),
+        (ApiError(409, code="model_unavailable"), "vid_model_gone"),
         (ApiError(429, code="Request was throttled."), "rate_limited"),
         (ApiError(503, code="transport"), "server_down"),
         (ApiError(502), "server_down"),
@@ -289,6 +301,7 @@ class TestChatVideoCodes:
         ("video_delayed", "chat_video_delayed"),
         ("video_in_progress", "chat_video_busy"),
         ("extend_not_owned", "chat_extend_not_owned"),
+        ("model_unavailable", "chat_video_model_gone"),
     ])
     async def test_video_codes_are_not_a_generic_failure(self, rig, code, key):
         message, failed = rig({"error": "…", "error_code": code, "done": True})

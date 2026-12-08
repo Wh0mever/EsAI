@@ -408,6 +408,12 @@ const FLAGS: Record<string, FlagView> = {
     title:
       "Картинка в чате списывается по тарифу за токены, и он не даёт цену по наценке — нажмите «Пересчитать тариф картинок в чате»",
   },
+  not_in_catalog: {
+    label: "нет у OpenRouter",
+    tone: "fail",
+    title:
+      "OpenRouter снял эту видеомодель: на сайте и в боте она скрыта, запуск отклоняется без списания. Вернётся сама, когда модель снова появится у OpenRouter",
+  },
 };
 
 export const flagViews = (flags: readonly string[]): FlagView[] =>

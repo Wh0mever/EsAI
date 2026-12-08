@@ -174,6 +174,28 @@ def recover_generations() -> dict:
     return recover_open_videos()
 
 
+@shared_task(name="ai.tasks.refresh_video_catalog")
+def refresh_video_catalog() -> dict:
+    """Держать каталог видеомоделей OpenRouter свежим и замечать снятые модели.
+
+    Списки моделей на сайте и в боте берут каталог только из кэша и прячут
+    видеомодели, которых в нём нет (ai/video_listing.py), — эта задача не даёт
+    кэшу остыть. Активную снятую модель пишем в журнал: на сайте она уже
+    скрыта, а в админке у неё метка «нет у OpenRouter».
+    """
+    from .models import GPTModels
+    from .video_listing import gone, listed_video_ids
+
+    ids = listed_video_ids(fetch=True)
+    if ids is None:
+        return {"status": "no_catalog"}
+    missing = sorted(m.openrouter_id for m in GPTModels.objects.filter(is_active=True) if gone(m, ids))
+    if missing:
+        logger.warning("OpenRouter: видеомоделей нет в каталоге, на сайте они скрыты: %s",
+                       ", ".join(missing))
+    return {"status": "ok", "catalog": len(ids), "missing": missing}
+
+
 @shared_task(name="ai.tasks.openrouter_autoswitch")
 def openrouter_autoswitch() -> dict:
     """Обновить балансы аккаунтов OpenRouter и включить запасной, если пора.
@@ -331,10 +353,20 @@ def _notify_job_result(job) -> None:
             }.get(lang, "⏳ Видео снимается дольше обычного. Пришлём его сюда, как только "
                         "будет готово, — кредиты спишутся только тогда.")
             tg_api("sendMessage", chat_id=chat.chat_id, text=text)
-        elif (job.error_code or "") in ("extend_not_owned", "video_in_progress"):
+        elif (job.error_code or "") in ("extend_not_owned", "video_in_progress", "model_unavailable"):
             # Это не сбой, повтор тут не поможет: «Повторить» в боте запустил бы
             # новый платный ролик — уже без продления, то есть не тот, что просили.
-            if job.error_code == "extend_not_owned":
+            if job.error_code == "model_unavailable":
+                # Модель сняли у OpenRouter, пока ролик ждал очереди: «Повторить»
+                # упёрся бы в тот же отказ.
+                text = {
+                    "en": "🎬 This model is no longer available from the provider. Choose another one: "
+                          "/video. No credits were charged.",
+                    "kg": "🎬 Бул модель провайдерде азыр жеткиликсиз. Башкасын тандаңыз: /video. "
+                          "Кредиттер алынган жок.",
+                }.get(lang, "🎬 Эта модель сейчас недоступна у провайдера. Выберите другую: /video. "
+                            "Кредиты не списаны.")
+            elif job.error_code == "extend_not_owned":
                 text = {
                     "en": "🔒 Only your own videos made in EsAI can be extended. No credits were charged.",
                     "kg": "🔒 EsAI'да өзүңүз тарткан видеону гана узартууга болот. Кредиттер алынган жок.",
