@@ -104,7 +104,10 @@ class FunnelEvent(models.Model):
              "media_save",
              # Приветственное окно после регистрации (ТЗ 05.12.2026): показали и что
              # нажали — meta {target: hero|chat|creative|video|later|close}.
-             "welcome_shown", "welcome_pick")
+             "welcome_shown", "welcome_pick",
+             # Подписки на /pricing (ТЗ Fara 08.12.2026, C2): нажали «Оформить» —
+             # meta {plan, period, authed}. Оплаты считаются по Payment (sub-…).
+             "subscription_click")
 
     name = models.CharField(max_length=32, db_index=True, verbose_name="Шаг")
     user = models.ForeignKey(

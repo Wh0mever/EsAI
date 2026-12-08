@@ -1052,6 +1052,14 @@ def _credit_token_package_for_payment(payment: "Payment", order_id: str, *,
     if bool(response.get("token_purchase_applied")):
         return
 
+    # Оплачена подписка, а не пакет: кредиты приходят понедельно, а не разом.
+    # Одна точка для всех путей (постбэк FreedomPay, ЮKassa, GoPay, Stars).
+    from subscriptions.service import activate_for_payment, is_subscription_payment
+
+    if is_subscription_payment(payment):
+        activate_for_payment(payment, order_id, defer_notify=defer_notify)
+        return
+
     info = (payment.request or {}).get("token_purchase") or {}
     package_id = info.get("package_id")
     if not payment.user or not package_id:
@@ -1117,6 +1125,41 @@ def _is_refund_signal(payload: dict) -> bool:
     return False
 
 
+def _drop_paid_tier_if_last(payment: "Payment", order_id: str, response: dict) -> None:
+    """Платный тариф держится на оплатах. Если других успешных, не возвращённых
+    покупок нет — человек снова на бесплатном (премиум-модели, лимиты).
+
+    Общая для возврата пакета и возврата подписки. response — ответ платежа,
+    куда пишется отметка paid_tier_revoked; сохраняет его вызывающий.
+    """
+    from plans.models import TokenTransaction
+
+    try:
+        # Флаг возврата лежит в JSON: exclude() по ключу выкинул бы и оплаты
+        # без этого ключа (NULL), поэтому проверяем в Python — оплат у человека мало.
+        others = [p for p in Payment.objects.filter(user=payment.user, success=True)
+                  .exclude(pk=payment.pk).only("response")
+                  if not (p.response or {}).get("token_purchase_clawed_back")]
+        # Одного success мало: крипто-счёт с недоплатой остаётся success=False,
+        # хотя кредиты по нему начислены. Смотрим и в леджер покупок — без
+        # этого заказа и без уже возвращённых.
+        clawed = {p.order_id for p in Payment.objects.filter(user=payment.user)
+                  .only("order_id", "response")
+                  if (p.response or {}).get("token_purchase_clawed_back")}
+        clawed.add(order_id)
+        ledger_paid = any(
+            (meta or {}).get("order_id") not in clawed
+            for meta in TokenTransaction.objects.filter(
+                user=payment.user, reason="purchase", delta__gt=0).values_list("meta", flat=True)
+        )
+        if getattr(payment.user, "is_paid", False) and not others and not ledger_paid:
+            payment.user.is_paid = False
+            payment.user.save(update_fields=["is_paid"])
+            response["paid_tier_revoked"] = True
+    except Exception:
+        logger.exception("clawback: не удалось пересчитать тариф order=%s", order_id)
+
+
 def _clawback_token_package_for_payment(payment: "Payment", order_id: str, payload: dict) -> None:
     """Изъять начисленные за заказ кредиты при возврате/chargeback. Идемпотентно.
 
@@ -1138,6 +1181,23 @@ def _clawback_token_package_for_payment(payment: "Payment", order_id: str, paylo
     if bool(response.get("token_purchase_clawed_back")):
         return
     if not payment.user:
+        return
+
+    from subscriptions.service import is_subscription_payment, revoke_for_payment
+
+    if is_subscription_payment(payment):
+        # Подписка: снимаем её (или укорачиваем на возвращённое продление), остаток
+        # нормы этой недели сгорает. Потраченное раньше не изымается — как у пакетов.
+        result = revoke_for_payment(payment)
+        response["token_purchase_clawed_back"] = True
+        response["subscription_refund"] = {k: v for k, v in result.items() if k != "found"}
+        payment.response = response
+        _drop_paid_tier_if_last(payment, order_id, response)
+        try:
+            log_event("payment", message=f"subscription_refund: order={order_id} {result}",
+                      user=payment.user, meta={"order_id": order_id, **result}, level="warning")
+        except Exception:
+            pass
         return
 
     # Сумма ВСЕХ начислений по заказу: криптосчёт зачисляется частями
@@ -1169,32 +1229,7 @@ def _clawback_token_package_for_payment(payment: "Payment", order_id: str, paylo
     if referral_taken:
         response["referral_clawback"] = referral_taken
 
-    # Платный тариф держится на оплатах. Если других успешных, не возвращённых
-    # покупок нет — человек снова на бесплатном (премиум-модели, лимиты).
-    try:
-        # Флаг возврата лежит в JSON: exclude() по ключу выкинул бы и оплаты
-        # без этого ключа (NULL), поэтому проверяем в Python — оплат у человека мало.
-        others = [p for p in Payment.objects.filter(user=payment.user, success=True)
-                  .exclude(pk=payment.pk).only("response")
-                  if not (p.response or {}).get("token_purchase_clawed_back")]
-        # Одного success мало: крипто-счёт с недоплатой остаётся success=False,
-        # хотя кредиты по нему начислены. Смотрим и в леджер покупок — без
-        # этого заказа и без уже возвращённых.
-        clawed = {p.order_id for p in Payment.objects.filter(user=payment.user)
-                  .only("order_id", "response")
-                  if (p.response or {}).get("token_purchase_clawed_back")}
-        clawed.add(order_id)
-        ledger_paid = any(
-            (meta or {}).get("order_id") not in clawed
-            for meta in TokenTransaction.objects.filter(
-                user=payment.user, reason="purchase", delta__gt=0).values_list("meta", flat=True)
-        )
-        if getattr(payment.user, "is_paid", False) and not others and not ledger_paid:
-            payment.user.is_paid = False
-            payment.user.save(update_fields=["is_paid"])
-            response["paid_tier_revoked"] = True
-    except Exception:
-        logger.exception("clawback: не удалось пересчитать тариф order=%s", order_id)
+    _drop_paid_tier_if_last(payment, order_id, response)
     try:
         log_event(
             "payment",
@@ -1238,7 +1273,8 @@ def _order_settled(payment: "Payment", order_id: str) -> bool:
     from plans.models import TokenTransaction
 
     response = payment.response or {}
-    if response.get("token_purchase_applied") or response.get("token_purchase_clawed_back"):
+    if (response.get("token_purchase_applied") or response.get("token_purchase_clawed_back")
+            or response.get("subscription_applied")):
         return True
     return TokenTransaction.objects.filter(
         user=payment.user, reason="purchase", meta__order_id=order_id).exists()

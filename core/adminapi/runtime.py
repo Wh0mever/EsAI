@@ -151,6 +151,12 @@ KEYS = (
     # читают creative.access.creative_mode и creative.pricing.global_markup_pct.
     "creative_mode",
     "creative_markup_pct",
+    # Подписки: режим off/staff/on поверх SUBSCRIPTIONS_MODE и допущение «оплата и
+    # налоги, % от цены» для расчёта экономики тарифов. Пишет панель
+    # /api/manage/subscriptions/settings/ (только главный администратор); читают
+    # subscriptions.access.mode и subscriptions.economics.fee_pct.
+    "subscriptions_mode",
+    "subscriptions_fee_pct",
 )
 
 # Сентинел «в кэше пусто» — None невалиден: мы кэшируем и None («ключа нет в БД»).

@@ -12,6 +12,7 @@
     "test:academy": "node --experimental-strip-types --test \"src/lib/academy/*.test.mjs\" \"src/app/admin-new/academy/*.test.mjs\"",
     "test:qrpay": "node --experimental-strip-types --test \"src/lib/qrpay.test.mjs\" \"src/lib/qrBannerWatch.test.mjs\" \"src/app/admin-new/payments/filters.test.mjs\"",
     "test:retention": "node --experimental-strip-types --test \"src/app/admin-new/retention/*.test.mjs\"",
+    "test:subscriptions": "node --experimental-strip-types --test \"src/lib/subscriptions.test.mjs\" \"src/app/admin-new/subscriptions/*.test.mjs\"",
     "check:i18n": "node scripts/i18n-parity.mjs vstudio home creators qrpay academy creative"
   },
   "dependencies": {

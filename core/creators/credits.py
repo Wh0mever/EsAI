@@ -139,6 +139,34 @@ def granted_total(user) -> int:
     return int(total or 0)
 
 
+def _weeks_exist(user_pk):
+    """Подзапрос «у человека есть недели подписки» — для аннотации первой выдачи."""
+    from django.db.models import BooleanField, Exists, Value
+
+    try:
+        from subscriptions.models import AllowanceWindow
+    except Exception:  # noqa: BLE001 — без приложения подписок недель нет
+        return Value(False, output_field=BooleanField())
+    return Exists(AllowanceWindow.objects.filter(subscription__user_id=user_pk))
+
+
+def _covered_by_subscription(user_pk, since) -> dict:
+    """Сколько каждого списания покрыла норма подписки ({id строки: кредиты}).
+
+    Подписок нет — пусто. Подсчёт не удался — тоже пусто (и предупреждение в
+    журнале): свёртка считает, как до подписок, весь расход — на Creator Credits.
+    """
+    try:
+        from subscriptions.service import allowance_covered
+
+        with transaction.atomic():
+            return allowance_covered(user_pk, since=since)
+    except Exception:  # noqa: BLE001
+        logger.warning("creators.credits: расход нормы подписки не прочитан user=%s", user_pk,
+                       exc_info=True)
+        return {}
+
+
 def _fold(user_pk):
     """Пройти леджер от первой выдачи и отдать строки, которые меняют остаток.
 
@@ -147,19 +175,30 @@ def _fold(user_pk):
     Одна реализация для remaining() и ledger(): цифра в кабинете и защита
     переводов не могут разойтись.
 
-    Правило: Creator Credits тратятся первыми. Любое списание, кроме перевода,
-    уменьшает остаток; перевод его не трогает (переводить эти кредиты нельзя,
-    значит ушли другие). Покупки и бонусы остаток не меняют.
+    Правило: Creator Credits тратятся первыми. Любое списание, кроме перевода
+    и сгорания нормы подписки, уменьшает остаток; перевод его не трогает
+    (переводить эти кредиты нельзя, значит ушли другие). Покупки и бонусы
+    остаток не меняют. Единственное, что идёт раньше Creator Credits, — недельная
+    норма подписки: она сгорает, поэтому тратится первой, и часть списания,
+    которую покрыла норма, остаток Creator Credits не уменьшает
+    (subscriptions.service.allowance_covered).
     """
     first = (TokenTransaction.objects
              .filter(user_id=user_pk, reason=REASON, delta__gt=0)
-             .order_by("created_at", "id").only("id", "created_at").first())
+             .order_by("created_at", "id").only("id", "created_at")
+             # Есть ли недели подписки — тем же запросом: у креатора без подписки
+             # свёртка не делает ни одного лишнего обращения к базе.
+             .annotate(has_weeks=_weeks_exist(user_pk))
+             .first())
     if first is None:
         return
+    covered = _covered_by_subscription(user_pk, first.created_at) if first.has_weeks else {}
     rows = (TokenTransaction.objects
             .filter(user_id=user_pk, created_at__gte=first.created_at)
             # Остальные строки свёртка всё равно пропустила бы — не тянем их из базы.
-            .filter(Q(reason=REASON, delta__gt=0) | (Q(delta__lt=0) & ~Q(reason="transfer_out")))
+            # Сгорание нормы подписки — уходит сама норма, а не Creator Credits.
+            .filter(Q(reason=REASON, delta__gt=0)
+                    | (Q(delta__lt=0) & ~Q(reason__in=("transfer_out", "subscription_expire"))))
             .order_by("created_at", "id")
             .only("id", "created_at", "delta", "reason", "balance_after"))
     rem = 0
@@ -169,7 +208,7 @@ def _fold(user_pk):
             rem += delta
             yield tx, "grant", 0, rem
             continue
-        consumed = min(rem, -delta)
+        consumed = min(rem, max(0, -delta - covered.get(tx.pk, 0)))
         if consumed > 0:
             rem -= consumed
             yield tx, "spend", consumed, rem

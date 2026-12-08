@@ -506,6 +506,10 @@ class TokenTransactionReason(models.TextChoices):
     CREATIVE_IMAGE = "creative_image", "Creative Studio: картинка"
     CREATIVE_VIDEO = "creative_video", "Creative Studio: видео"
     CREATIVE_CHARACTER = "creative_character", "Creative Studio: персонаж"
+    # Подписка (subscriptions/service.py): норма недели приходит на баланс и тратится
+    # первой, неистраченный за неделю остаток сгорает. Норма не переводится.
+    SUBSCRIPTION = "subscription", "Подписка: норма недели"
+    SUBSCRIPTION_EXPIRE = "subscription_expire", "Подписка: остаток недели сгорел"
 
 
 # Списания видеостудии. Метрики трат считают их вместе с чатом — иначе

@@ -34,6 +34,11 @@ type Props = {
    * в старой валюте, пока карточки уже показывали новую.
    */
   format?: (priceKgs: number, somLabel?: string) => string;
+  /**
+   * На витрине продаются подписки (core/subscriptions): «Никаких подписок» стало
+   * бы неправдой — заголовок и плашка говорят, что подписка по желанию.
+   */
+  subscriptions?: boolean;
 };
 
 /**
@@ -79,7 +84,12 @@ function fetchCheapest(): Promise<Cheapest | null> {
   return cheapestCache.promise;
 }
 
-export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false, format: parentFormat }: Props) {
+export default function PayAsYouGoBanner({
+  headingLevel = "h1",
+  compact = false,
+  format: parentFormat,
+  subscriptions = false,
+}: Props) {
   const { t, i18n } = useTranslation("common");
   const { cryptoEnabled, format: ownFormat, usdRate } = useCurrency();
   const format = parentFormat ?? ownFormat;
@@ -114,8 +124,14 @@ export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false,
         )
       : "";
 
+  const title = subscriptions
+    ? t("packages.payg_title_subs", { defaultValue: "Платите как удобно: пакетами или подпиской." })
+    : t("packages.payg_title", { defaultValue: "Никаких подписок. Платите только за то, что используете." });
+
   const checks = [
-    t("packages.payg_check_no_subscription", { defaultValue: "Без подписок" }),
+    subscriptions
+      ? t("packages.payg_check_optional_subscription", { defaultValue: "Подписка — по желанию" })
+      : t("packages.payg_check_no_subscription", { defaultValue: "Без подписок" }),
     t("packages.payg_check_no_hidden_fees", { defaultValue: "Без скрытых платежей" }),
     // Пока цена не пришла — плашку не показываем, чем показывать неправду.
     ...(cheapest !== null
@@ -136,11 +152,7 @@ export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false,
     // (лево в UserBalanceCard, центр — заворачивается снаружи в TopUpModal).
     return (
       <div className="flex flex-col gap-1">
-        <p className="text-xs font-semibold text-foreground">
-          {t("packages.payg_title", {
-            defaultValue: "Никаких подписок. Платите только за то, что используете.",
-          })}
-        </p>
+        <p className="text-xs font-semibold text-foreground">{title}</p>
         <p className="text-[11px] text-muted leading-snug">
           {t("packages.payg_subtitle", {
             defaultValue:
@@ -158,11 +170,7 @@ export default function PayAsYouGoBanner({ headingLevel = "h1", compact = false,
         {t("packages.payg_badge", { defaultValue: "PAY-AS-YOU-GO" })}
       </span>
 
-      <Heading className="text-2xl sm:text-3xl font-bold max-w-2xl">
-        {t("packages.payg_title", {
-          defaultValue: "Никаких подписок. Платите только за то, что используете.",
-        })}
-      </Heading>
+      <Heading className="text-2xl sm:text-3xl font-bold max-w-2xl">{title}</Heading>
 
       <p className="text-muted text-sm sm:text-base max-w-xl">
         {t("packages.payg_subtitle", {

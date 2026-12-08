@@ -31,12 +31,14 @@ import {
   FiMail,
   FiRepeat,
   FiAperture,
+  FiCalendar,
 } from "react-icons/fi";
 
 const NAV = [
   { href: "/admin-new", label: "Дашборд", icon: FiHome },
   { href: "/admin-new/models", label: "Модели", icon: FiCpu },
   { href: "/admin-new/packages", label: "Пакеты", icon: FiPackage },
+  { href: "/admin-new/subscriptions", label: "Подписки", icon: FiCalendar },
   { href: "/admin-new/users", label: "Пользователи", icon: FiUsers },
   { href: "/admin-new/payments", label: "Платежи", icon: FiCreditCard },
   { href: "/admin-new/funnel", label: "Воронка", icon: FiFilter },

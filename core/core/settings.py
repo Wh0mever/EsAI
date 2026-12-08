@@ -158,6 +158,8 @@ INSTALLED_APPS = [
     "creative.apps.CreativeConfig",
     "creators.apps.CreatorsConfig",
     "academy.apps.AcademyConfig",
+    # Подписки: недельная норма кредитов на месяц или год (ТЗ Fara 08.12.2026).
+    "subscriptions.apps.SubscriptionsConfig",
 ]
 
 SITE_ID = 1
@@ -635,6 +637,13 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": timedelta(minutes=30),
         "options": {"expire_seconds": 600},
     },
+    # Подписки: закрыть прошедшие недели (остаток нормы сгорает) и начислить новые.
+    # Витрина пересчитывает неделю человека и сама, задача — для тех, кто не заходит.
+    "subscriptions:roll_weeks": {
+        "task": "subscriptions.tasks.roll_weeks",
+        "schedule": timedelta(minutes=2),
+        "options": {"expire_seconds": 110},
+    },
     "payments:reconcile_token_payments": {
         "task": "payments.tasks.reconcile_pending_token_payments",
         "schedule": timedelta(minutes=2),
@@ -889,6 +898,14 @@ CREATIVE_MODES = ("off", "staff", "on")
 CREATIVE_MODE = env.str("CREATIVE_MODE", default="staff").strip().lower()
 if CREATIVE_MODE not in CREATIVE_MODES:
     CREATIVE_MODE = "staff"
+
+# === Подписки (приложение subscriptions) ===
+# off — тарифов на сайте нет (купленные работают до конца срока); staff — видят и
+# покупают только сотрудники (проверка перед запуском); on — все. Незнакомое — off.
+# Поверх — правка из админки (runtime subscriptions_mode, «Подписки»).
+SUBSCRIPTIONS_MODE = env.str("SUBSCRIPTIONS_MODE", default="off").strip().lower()
+if SUBSCRIPTIONS_MODE not in CREATIVE_MODES:
+    SUBSCRIPTIONS_MODE = "off"
 # Ключ API поставщика генераций (вид id:secret). Только сервер: уходит одним
 # заголовком и только на хост API поставщика; в логи и ответы не печатается.
 HF_KEY = env.str("HF_KEY", default="").strip()

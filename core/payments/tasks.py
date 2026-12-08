@@ -110,6 +110,13 @@ def _verify_and_credit(payment) -> str:
         )
         return "amount_mismatch"
 
+    from subscriptions.service import is_subscription_payment
+
+    if is_subscription_payment(payment):
+        # Подписка исполняется общей функцией (subscriptions.service): ветка ниже
+        # начислила бы пакет — по номеру из заказа, которого у подписки нет.
+        return _verify_and_activate_subscription(payment, st)
+
     pkg_id = _package_id_from_order(order_id)
     info = (payment.request or {}).get("token_purchase") or {}
     # Начисляем по снапшоту, зафиксированному в момент покупки (см. комментарий
@@ -177,6 +184,33 @@ def _verify_and_credit(payment) -> str:
     return "credited" if credited_now else "already"
 
 
+def _verify_and_activate_subscription(payment, st: dict) -> str:
+    """Оплата подписки подтверждена статусом FreedomPay: исполнить, как постбэк."""
+    from .models import Payment
+    from .views import _credit_token_package_for_payment, _order_settled
+
+    with transaction.atomic():
+        pp = Payment.objects.select_for_update().get(pk=payment.pk)
+        if _order_settled(pp, pp.order_id):
+            return "already"
+        resp = pp.response or {}
+        cbs = list(resp.get("callbacks") or [])
+        cbs.append({"type": "status_reconcile", "payload": st})
+        resp["callbacks"] = cbs
+        pp.response = resp
+        pp.success, pp.error = True, ""
+        try:
+            with transaction.atomic():
+                _credit_token_package_for_payment(pp, pp.order_id, defer_notify=True)
+        except Exception as exc:  # noqa: BLE001 — запишем и попробуем в следующий проход
+            logger.exception("reconcile: подписка не оформлена order=%s", pp.order_id)
+            pp.success, pp.error = False, f"token_purchase_apply_failed:{type(exc).__name__}"
+            pp.save(update_fields=["response", "success", "error"])
+            return "failed"
+        pp.save(update_fields=["response", "success", "error"])
+    return "credited"
+
+
 def _has_payment_marker(p) -> bool:
     for cb in (p.response or {}).get("callbacks") or []:
         payload = (cb or {}).get("payload") or {}
@@ -202,6 +236,8 @@ def reconcile_pending_token_payments() -> dict:
     if not cache.add(_RECON_LOCK, "1", timeout=110):
         return {"status": "busy"}
     try:
+        from django.db.models import Q
+
         from .models import Payment
         from plans.models import TokenTransaction
 
@@ -210,7 +246,9 @@ def reconcile_pending_token_payments() -> dict:
         recent = now - timedelta(hours=2)
         pays = (
             Payment.objects
-            .filter(order_id__startswith="tokpkg-", created_at__gte=window)
+            # sub- — подписки (subscriptions/checkout.py), исполняются своей веткой.
+            .filter(Q(order_id__startswith="tokpkg-") | Q(order_id__startswith="sub-"),
+                    created_at__gte=window)
             .exclude(user=None)
             # Крипту сверяет своя задача: у неё другой процессор, другой смысл
             # статусов и начисление по частям. Спрашивать про неё FreedomPay

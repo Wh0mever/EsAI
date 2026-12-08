@@ -69,7 +69,9 @@ export type FunnelStep =
   | "media_save"
   // Приветственное окно после регистрации: показали / что нажали { target }.
   | "welcome_shown"
-  | "welcome_pick";
+  | "welcome_pick"
+  // Подписки на /pricing: нажали «Оформить» { plan, period, authed }.
+  | "subscription_click";
 
 /**
  * Шаги, после которых страница сразу уходит в фон: нажали кнопку банка или

@@ -16,6 +16,9 @@ import { useExitDiscount } from "@/hooks/useExitDiscount";
 import { useCurrency } from "@/hooks/useCurrency";
 import { trackFunnel } from "@/tools/funnel";
 import { safeReturnPath } from "@/tools/returnPath";
+import { ensureAccess, fetchData } from "@/tools/fetchData";
+import SubscriptionPlans from "@/components/pricing/SubscriptionPlans";
+import type { SubsResponse } from "@/lib/subscriptions";
 
 export default function Pricing() {
 
@@ -33,6 +36,24 @@ export default function Pricing() {
 			: safeReturnPath(new URLSearchParams(window.location.search).get("from")) || undefined,
 	);
 	const [claiming, setClaiming] = useState(false);
+	// Подписки (core/subscriptions): тарифы, если продажа открыта, и своя подписка.
+	// Пока режим «выключено», ответ пустой и блока на странице нет.
+	const [subs, setSubs] = useState<SubsResponse | null>(null);
+	const [subsAuthed, setSubsAuthed] = useState(false);
+	useEffect(() => {
+		let alive = true;
+		void (async () => {
+			const authed = await ensureAccess();
+			const res = await fetchData<SubsResponse>("subscriptions/", "GET", null, authed);
+			if (!alive) return;
+			setSubsAuthed(authed);
+			if (res.ok && res.data && typeof res.data === "object") setSubs(res.data);
+		})().catch(() => {});
+		return () => {
+			alive = false;
+		};
+	}, []);
+	const subsShown = Boolean(subs && (subs.visible || subs.current));
 	// Переключатель валют KGS/RUB (задача клиента: показ цен для ЮKassa) —
 	// приоритет: ручной выбор > авто-детект по геолокации IP > KGS. См.
 	// next/src/hooks/useCurrency.ts. currency/convert прокидываются в
@@ -70,7 +91,7 @@ export default function Pricing() {
 			<Breadcrumb />
 
 			{/* format — от переключателя валюты страницы, иначе «Старт от» отстаёт от карточек */}
-			<PayAsYouGoBanner format={format} />
+			<PayAsYouGoBanner format={format} subscriptions={Boolean(subs?.visible)} />
 
 			{active && secondsLeft > 0 && (
 				// Скидка «при уходе» — минуты (мм:сс), по промокоду — дни («6 дн. 23 ч»).
@@ -93,7 +114,18 @@ export default function Pricing() {
 				onDecline={dismiss}
 			/>
 
+			{subs && subsShown && (
+				<div className="mb-8 mt-4">
+					<SubscriptionPlans data={subs} authed={subsAuthed} returnTo={fromPath} />
+				</div>
+			)}
+
 			<div className="flex flex-col items-center gap-3">
+				{subs?.visible && (
+					<h2 className="px-4 text-center text-2xl font-bold text-foreground sm:text-3xl">
+						{t("subscriptions.packages_heading", { defaultValue: "Или пакеты кредитов — разово и не сгорают" })}
+					</h2>
+				)}
 				<CurrencySwitch
 					value={currency}
 					onChange={setCurrency}

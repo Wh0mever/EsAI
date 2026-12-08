@@ -56,6 +56,8 @@ const REASON_LABELS: Record<string, string> = {
   chat: "Чат",
   refund: "Возврат",
   creator_credit: "Creator Credits",
+  subscription: "Подписка: норма недели",
+  subscription_expire: "Подписка: остаток недели сгорел",
 };
 
 export default function AdminUsersPage() {
