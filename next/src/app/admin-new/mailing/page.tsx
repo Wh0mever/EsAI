@@ -23,7 +23,7 @@ import { fetchData } from "@/tools/fetchData";
  */
 
 type Channel = "email" | "site" | "push";
-type AudienceKind = "all" | "paid" | "unpaid" | "new" | "old" | "list";
+type AudienceKind = "all" | "paid" | "unpaid" | "new" | "old" | "idle" | "list";
 type Audience = { kind: AudienceKind; days?: number; list?: string };
 type Stat = { total: number; sent: number; failed: number; pending: number; skipped: number };
 type Progress = { email: Stat; push: Stat; site: { total: number }; eta_minutes: number };
@@ -71,6 +71,7 @@ const AUDIENCES: { key: AudienceKind; label: string }[] = [
   { key: "unpaid", label: "Тем, кто ещё не платил" },
   { key: "new", label: "Зарегистрированным за последние N дней" },
   { key: "old", label: "Зарегистрированным раньше, чем N дней назад" },
+  { key: "idle", label: "Зарегистрировались за N дней и ещё ничего не создали" },
   { key: "list", label: "Отдельным людям (почты или ID)" },
 ];
 
@@ -110,6 +111,11 @@ function toForm(b: Broadcast): Form {
     button_url: b.button_url,
     audience: { kind: b.audience?.kind || "all", days: b.audience?.days, list: b.audience?.list },
   };
+}
+
+/** Выбор получателей с числом дней «N». */
+function withDays(kind: AudienceKind) {
+  return kind === "new" || kind === "old" || kind === "idle";
 }
 
 function audienceText(a: Audience) {
@@ -492,7 +498,7 @@ export default function AdminMailingPage() {
                     value={form.audience.kind}
                     onChange={(e) => {
                       const kind = e.target.value as AudienceKind;
-                      patch({ audience: { kind, days: kind === "new" || kind === "old" ? form.audience.days || 30 : undefined, list: kind === "list" ? form.audience.list || "" : undefined } });
+                      patch({ audience: { kind, days: withDays(kind) ? form.audience.days || (kind === "idle" ? 7 : 30) : undefined, list: kind === "list" ? form.audience.list || "" : undefined } });
                     }}
                   >
                     {AUDIENCES.map((a) => (
@@ -502,7 +508,7 @@ export default function AdminMailingPage() {
                     ))}
                   </select>
                 </label>
-                {(form.audience.kind === "new" || form.audience.kind === "old") && (
+                {withDays(form.audience.kind) && (
                   <label className="block space-y-1">
                     <span className="text-xs text-muted">N дней</span>
                     <input

@@ -31,7 +31,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import Broadcast, BroadcastRecipient, MailUnsubscribe
@@ -40,7 +40,10 @@ logger = logging.getLogger("mails")
 User = get_user_model()
 
 CHANNELS = ("email", "site", "push")
-AUDIENCE_KINDS = ("all", "paid", "unpaid", "new", "old", "list")
+AUDIENCE_KINDS = ("all", "paid", "unpaid", "new", "old", "idle", "list")
+# Списания, которые не значат «человек что-то создал»: перевод другому, сгорание
+# нормы подписки, возврат денег за пакет.
+NOT_CREATING = ("transfer_out", "subscription_expire", "refund")
 PLACEHOLDER_DOMAIN = "@social.esai.local"
 SUBJECT_MAX = 150
 BODY_MAX = 10000
@@ -90,7 +93,7 @@ def clean_audience(raw) -> dict:
     if kind not in AUDIENCE_KINDS:
         raise BroadcastError("audience_kind", "Неизвестный выбор получателей")
     out = {"kind": kind}
-    if kind in ("new", "old"):
+    if kind in ("new", "old", "idle"):
         try:
             days = int(raw.get("days") or 0)
         except (TypeError, ValueError):
@@ -134,6 +137,15 @@ def audience_users(audience: dict):
         qs = qs.filter(date_joined__gte=now - timedelta(days=audience["days"]))
     elif kind == "old":
         qs = qs.filter(date_joined__lt=now - timedelta(days=audience["days"]))
+    elif kind == "idle":
+        # Зарегистрировались за последние N дней и ещё ничего не создали: ни одного
+        # списания кредитов за генерацию (просьба Fara 05.12.2026 — вовлекать тех,
+        # кто получил бесплатные кредиты и не начал пользоваться).
+        from plans.models import TokenTransaction
+
+        spent = (TokenTransaction.objects.filter(user=OuterRef("pk"), delta__lt=0)
+                 .exclude(reason__in=NOT_CREATING))
+        qs = qs.filter(date_joined__gte=now - timedelta(days=audience["days"])).exclude(Exists(spent))
     elif kind == "list":
         ids, emails = _parse_list(audience.get("list", ""))
         if not ids and not emails:

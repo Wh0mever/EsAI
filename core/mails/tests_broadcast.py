@@ -63,6 +63,24 @@ class BroadcastTests(TestCase):
         listed = bc.audience_counts({"kind": "list", "list": f"a@gmail.com, {self.tg.pk}; nobody@x.y"})
         self.assertEqual((listed["site"], listed["email"]), (2, 1))
 
+    def test_idle_audience_is_recent_people_who_created_nothing(self):
+        from plans.models import TokenTransaction
+
+        # a уже создавал (списание за генерацию) — не «ничего не создал».
+        TokenTransaction.objects.create(user=self.a, delta=-5, balance_after=0, reason="image")
+        # b только перевёл кредиты — это не создание, b остаётся в списке.
+        TokenTransaction.objects.create(user=self.b, delta=-3, balance_after=2, reason="transfer_out")
+        # staff зарегистрировался 40 дней назад — за пределами N = 30.
+        User.objects.filter(pk=self.staff.pk).update(date_joined=timezone.now() - timedelta(days=40))
+        c = bc.audience_counts({"kind": "idle", "days": 30})
+        # активные за 30 дней без списаний: boss, b, tg, gone; письма — без заглушки tg и отписавшегося gone
+        self.assertEqual((c["site"], c["email"]), (4, 2))
+        with self.assertRaises(bc.BroadcastError):
+            bc.clean_audience({"kind": "idle"})
+        r = self.staff_api.post("/api/manage/mailing/audience/", {"audience": {"kind": "idle", "days": 30}}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["site"], 4)
+
     def test_content_validation(self):
         b = self._draft()
         self.assertEqual(b.button_url, "https://esai.kg/creative")
