@@ -55,6 +55,16 @@ function focusHeading(ref: RefObject<HTMLElement | null>) {
   );
 }
 
+/** Фокус на плитку «Добавить следующую сцену» в ленте; плитки нет — на заголовок ленты. */
+function focusAddNext(ref: RefObject<HTMLElement | null>) {
+  window.requestAnimationFrame(() =>
+    window.requestAnimationFrame(() => {
+      const tile = ref.current?.querySelector<HTMLElement>("ol > li[data-trailing] button");
+      (tile ?? ref.current?.querySelector<HTMLElement>("h2[tabindex]"))?.focus({ preventScroll: true });
+    }),
+  );
+}
+
 export default function CartoonStudio({ variant = "site" }: { variant?: "site" | "tg" }) {
   const { t } = useTranslation("common");
   const s = useCartoonStudio();
@@ -246,7 +256,9 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             pickNext={s.library.pickNext}
             onCancelPick={() => {
               actions.cancelPickNext();
-              focusHeading(s.refs.timeline);
+              // Фокус — туда, откуда пришли: на «Добавить следующую сцену». Она рядом с
+              // последней сценой, к которой прокручивает лента, — и не уезжает за экран.
+              focusAddNext(s.refs.timeline);
             }}
           />
 

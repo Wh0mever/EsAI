@@ -2310,6 +2310,8 @@
 		"dock_format_hint": "One format for the whole cartoon, so the scenes join cleanly.",
 		"dock_clamp_resolution": "{{model}} can't shoot in {{from}} — switched to {{to}}",
 		"dock_clamp_duration": "{{model}} can't shoot {{from}} s — switched to {{to}} s",
+		"dock_model_replaced": "{{from}} isn't available now — switched to {{to}}",
+		"dock_model_unavailable": "{{from}} isn't available now",
 		"dock_clamp_scene": "Scene {{n}}: {{from}} s isn't available — switched to {{to}} s",
 		"dock_model_off": "This cartoon's model is switched off right now — scenes will be shot with the library model. Pick another one.",
 		"dock_models_error": "Models didn't load",

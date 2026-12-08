@@ -372,6 +372,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   // отбрасываются ответы опроса старого проекта: иначе запрос, ушедший до
   // переключения, возвращал на экран прежний мультфильм.
   const currentIdRef = useRef<number | null>(null);
+  // Сколько раз человек сам переключал мультфильм (открыл другой, начал новый):
+  // долгий ответ «Создать следующую серию» не должен перехватить экран после этого.
+  const navSeq = useRef(0);
   const showProject = useCallback((p: Project | null) => {
     currentIdRef.current = p?.id ?? null;
     setProject(p);
@@ -1612,6 +1615,7 @@ export function useCartoonStudio(): CartoonStudioModel {
    *  чаще всего следующую историю снимают тем же персонажем. Старый проект
    *  никуда не девается, к нему можно вернуться списком ниже. */
   const startNewMovie = () => {
+    navSeq.current += 1;
     setPicking(null);
     setShare(null);
     showProject(null);
@@ -1624,6 +1628,7 @@ export function useCartoonStudio(): CartoonStudioModel {
   };
 
   const openProject = async (id: number) => {
+    navSeq.current += 1;
     setPicking(null);
     setShare(null);
     setShortfall(null);
@@ -1648,6 +1653,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     if (!from || !authed || sequelPending) return false;
     setSequelPending(true);
     setError("");
+    const seq = navSeq.current;
     const res = await fetchData<Project>(
       `cartoon/projects/${from.id}/sequel/?lang=${apiLang(i18n.language)}`, "POST", {}, true
     );
@@ -1656,6 +1662,12 @@ export function useCartoonStudio(): CartoonStudioModel {
     if (!fresh || typeof fresh.id !== "number") {
       const code = (res.data as { error_code?: string } | null)?.error_code;
       setError(t(code === "no_hero" ? "studio_ui.sequel_no_hero" : "studio_ui.err_sequel"));
+      return false;
+    }
+    if (navSeq.current !== seq || currentIdRef.current !== from.id) {
+      // Пока сервер заводил серию, человек открыл другой мультфильм или начал новый:
+      // экран не перехватываем. Пустая серия ждёт на сервере — следующее нажатие
+      // «Создать следующую серию» у того же мультфильма откроет её же.
       return false;
     }
     setShare(null);
@@ -1669,7 +1681,8 @@ export function useCartoonStudio(): CartoonStudioModel {
     if (fresh.character) setCharacter(fresh.character);
     const episode = fresh.episode ?? 2;
     setPicking({ episode, hero: fresh.character?.name ?? "" });
-    trackFunnel("studio_sequel", { from: from.id, episode });
+    // Повтор отдаёт ту же пустую серию (reused) — в воронке это не новая серия.
+    if (!fresh.reused) trackFunnel("studio_sequel", { from: from.id, episode });
     return true;
   };
 

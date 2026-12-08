@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from rest_framework.test import APIClient
 
@@ -46,10 +47,19 @@ class SequelTitleTests(SimpleTestCase):
         self.assertEqual(split_episode("101 далматинец"), ("101 далматинец", 1))
         self.assertEqual(split_episode("Мой мультфильм 2"), ("Мой мультфильм 2", 1))
 
+    def test_episode_word_must_stand_alone(self):
+        # «ep» внутри слова — не серия (ревью 08.12: «Little Sheep 2» → «Little She»).
+        for title in ("Little Sheep 2", "First Step 1", "Deep 3", "Мистерия 2"):
+            self.assertEqual(split_episode(title), (title, 1), title)
+        self.assertEqual(split_episode("Кот·серия 7"), ("Кот", 7))
+        self.assertEqual(split_episode("Sheep ep. 2"), ("Sheep", 2))
+
 
 class SequelApiTests(DockBase):
     def setUp(self):
         super().setUp()
+        # Связь «мультфильм → серия» живёт в кэше, а номера строк между тестами повторяются.
+        cache.clear()
         self.source = self.project(aspect="9:16", model=MINI, resolution="480p", duration=5)
         self.source.title = "Лис в лесу"
         self.source.hero_voices = {str(self.hero.pk): {"voice_id": "v1", "voice_name": "Георгий"}}
@@ -104,9 +114,31 @@ class SequelApiTests(DockBase):
         first = self.post()
         again = self.post()
         self.assertEqual(first.status_code, 201)
+        self.assertNotIn("reused", first.data)
         self.assertEqual(again.status_code, 200)
         self.assertEqual(again.data["id"], first.data["id"])
+        self.assertTrue(again.data["reused"])
         self.assertEqual(CartoonProject.objects.filter(user=self.user).count(), 2)
+
+    def test_repeat_from_another_movie_is_a_new_episode(self):
+        # Ревью 08.12: у двух мультфильмов одно название и герой — серия второго не должна
+        # оказаться серией первого (повтор привязан к мультфильму, а не к названию).
+        other = self.project(aspect="16:9")
+        other.title = self.source.title
+        other.save(update_fields=["title"])
+        self.scene(other, character=self.hero)
+        first = self.post()
+        second = self.post(other)
+        self.assertEqual(second.status_code, 201)
+        self.assertNotEqual(second.data["id"], first.data["id"])
+        self.assertEqual(CartoonProject.objects.get(pk=second.data["id"]).aspect_ratio, "16:9")
+
+    def test_simultaneous_request_is_refused_not_doubled(self):
+        cache.add(f"cartoon:sequel:{self.user.pk}:{self.source.pk}:lock", 1, 15)
+        response = self.post()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["error_code"], "busy")
+        self.assertEqual(CartoonProject.objects.filter(user=self.user).count(), 1)
 
     def test_started_episode_is_not_reused(self):
         first = CartoonProject.objects.get(pk=self.post().data["id"])
@@ -121,6 +153,24 @@ class SequelApiTests(DockBase):
         self.assertIn(APIClient().post(f"/api/cartoon/projects/{self.source.pk}/sequel/", {},
                                        format="json").status_code, (401, 403))
         self.assertEqual(CartoonProject.objects.count(), 1)
+
+    def test_hero_most_seen_in_the_scenes(self):
+        # Мультфильм начат с Лисом, а сцены переведены на своего героя: продолжаем с ним.
+        mine = CartoonCharacter.objects.create(name="Мой кот", image="cartoon/characters/cat.jpg",
+                                               user=self.user)
+        self.scene(self.source, character=mine, order=5)
+        self.scene(self.source, character=mine, order=6)
+        response = self.post()
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(CartoonProject.objects.get(pk=response.data["id"]).character_id, mine.pk)
+
+    def test_scene_without_hero_is_the_movie_hero(self):
+        mine = CartoonCharacter.objects.create(name="Мой кот", image="cartoon/characters/cat.jpg",
+                                               user=self.user)
+        self.scene(self.source, character=None, order=5)
+        self.scene(self.source, character=mine, order=6)
+        response = self.post()
+        self.assertEqual(CartoonProject.objects.get(pk=response.data["id"]).character_id, self.hero.pk)
 
     def test_scene_hero_when_the_movie_hero_is_gone(self):
         mine = CartoonCharacter.objects.create(name="Мой кот", image="cartoon/characters/cat.jpg",
@@ -152,6 +202,10 @@ class SequelApiTests(DockBase):
         created = CartoonProject.objects.get(pk=response.data["id"])
         self.assertIsNone(created.video_model_id)
         self.assertEqual(created.character_id, self.hero.pk)
+        # Молча не меняем: заметка о снятой модели — в adjusted.
+        note = response.data["adjusted"][0]
+        self.assertEqual(note["field"], "video_model")
+        self.assertTrue(note["from"])
 
     def test_funnel_step_is_accepted(self):
         from payments.models import FunnelEvent

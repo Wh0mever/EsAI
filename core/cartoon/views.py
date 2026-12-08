@@ -1010,16 +1010,19 @@ class ProjectSequelView(StudioAPIView):
 
     Тот же герой (та же запись — та же внешность и одежда), формат, настройки дока и
     голоса героев. Сцен нет: продолжение человек выбирает сам. Прежний мультфильм не
-    трогаем. Повтор в течение REPEAT_WINDOW_SECONDS (двойное нажатие, повтор запроса
-    после обрыва связи) отдаёт уже заведённую пустую серию, а не заводит вторую.
+    трогаем.
+
+    Повтор от того же мультфильма (двойное нажатие, повтор после обрыва связи, второй
+    заход завтра), пока в серии нет ни одной сцены, отдаёт ту же пустую серию
+    (reused: true) — пустые серии не копятся. Связь «мультфильм → серия» держим в кэше
+    (REUSE_SECONDS); два одновременных запроса разводит замок LOCK_SECONDS.
     """
 
-    REPEAT_WINDOW_SECONDS = 30
+    REUSE_SECONDS = 24 * 60 * 60
+    LOCK_SECONDS = 15
 
     def post(self, request, pk):
-        from datetime import timedelta
-
-        from django.utils import timezone
+        from django.core.cache import cache
 
         from .sequel import sequel_hero, sequel_title
         from .serializers import SettingsError, parse_project_settings
@@ -1033,15 +1036,28 @@ class ProjectSequelView(StudioAPIView):
                                        "и начните новый мультфильм",
                              "error_code": "no_hero"}, status=status.HTTP_409_CONFLICT)
         title, episode = sequel_title(source.title, lang)
-        since = timezone.now() - timedelta(seconds=self.REPEAT_WINDOW_SECONDS)
-        repeat = (CartoonProject.objects
-                  .filter(user=request.user, title=title, character=hero, created_at__gte=since,
-                          scenes__isnull=True)
-                  .exclude(pk=source.pk).order_by("-created_at").first())
-        if repeat is not None:
-            body = project_json(repeat, lang)
-            body["episode"] = episode
-            return Response(body)
+        key = f"cartoon:sequel:{request.user.pk}:{source.pk}"
+        try:
+            prev = cache.get(key)
+        except Exception:
+            # Кэш лёг — серия просто заводится заново, без защиты от повтора.
+            prev, key = None, ""
+        if isinstance(prev, int):
+            repeat = (CartoonProject.objects.filter(pk=prev, user=request.user, scenes__isnull=True)
+                      .exclude(pk=source.pk).first())
+            if repeat is not None:
+                body = project_json(repeat, lang)
+                body["episode"] = episode
+                body["reused"] = True
+                return Response(body)
+        if key:
+            try:
+                locked = cache.add(f"{key}:lock", 1, self.LOCK_SECONDS)
+            except Exception:
+                locked = True
+            if not locked:
+                return Response({"detail": "Следующая серия уже создаётся — подождите секунду",
+                                 "error_code": "busy"}, status=status.HTTP_409_CONFLICT)
 
         # Док прошлой серии. Модель с тех пор могли выключить, качество — убрать:
         # не отказ — берём ближайшее и говорим об этом (adjusted), как у ленты гостя.
@@ -1051,16 +1067,36 @@ class ProjectSequelView(StudioAPIView):
             dock, adjusted = parse_project_settings(data, lenient=True, memo={})
         except SettingsError:
             dock, adjusted = {}, []
-        project = CartoonProject.objects.create(
-            user=request.user,
-            title=title,
-            character=hero,
-            aspect_ratio=_aspect(source.aspect_ratio),
-            hero_voices=dict(source.hero_voices or {}),
-            **_new_project_dock(dock),
-        )
+        try:
+            project = CartoonProject.objects.create(
+                user=request.user,
+                title=title,
+                character=hero,
+                aspect_ratio=_aspect(source.aspect_ratio),
+                hero_voices=dict(source.hero_voices or {}),
+                **_new_project_dock(dock),
+            )
+        finally:
+            if key:
+                try:
+                    cache.delete(f"{key}:lock")
+                except Exception:
+                    pass
+        if key:
+            try:
+                cache.set(key, project.pk, self.REUSE_SECONDS)
+            except Exception:
+                pass
         body = project_json(project, lang)
         body["episode"] = episode
+        if source.video_model_id and project.video_model_id != source.video_model_id:
+            # Модель прошлой серии выключили — серия снимется на другой: говорим прямо.
+            from .pricing import short_name
+
+            now = (body.get("effective") or {}).get("model_name") or ""
+            adjusted = [{"field": "video_model", "from": short_name(source.video_model), "to": now,
+                         "message": f"{short_name(source.video_model)} сейчас недоступна"
+                                    + (f" — выбрана {now}" if now else "")}] + list(adjusted)
         if adjusted:
             body["adjusted"] = adjusted
         return Response(body, status=status.HTTP_201_CREATED)

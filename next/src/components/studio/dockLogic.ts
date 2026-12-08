@@ -99,6 +99,8 @@ export const DOCK_RU = {
   "studio_ui.dock_format_hint": "Один формат на весь мультфильм — так сцены склеятся ровно.",
   "studio_ui.dock_clamp_resolution": "{{model}} не снимает в {{from}} — выбрано {{to}}",
   "studio_ui.dock_clamp_duration": "{{model}} не снимает {{from}} сек — выбрано {{to}} сек",
+  "studio_ui.dock_model_replaced": "{{from}} сейчас недоступна — выбрана {{to}}",
+  "studio_ui.dock_model_unavailable": "{{from}} сейчас недоступна",
   "studio_ui.dock_clamp_scene": "Сцена {{n}}: {{from}} сек не снять — выбрано {{to}} сек",
   "studio_ui.dock_model_off": "Модель этого мультфильма сейчас выключена — сцены снимутся моделью из библиотеки. Выберите другую.",
   "studio_ui.dock_models_error": "Модели не загрузились",
@@ -452,6 +454,12 @@ export function adjustedNotices(
       out.push({ key: "studio_ui.dock_clamp_resolution", params: { model: modelName, from: a.from, to: a.to } });
     } else if (a.field === "duration") {
       out.push({ key: "studio_ui.dock_clamp_duration", params: { model: modelName, from: a.from, to: a.to } });
+    } else if (a.field === "video_model") {
+      // Следующая серия: модель прошлой серии выключили, серия снимется на другой.
+      out.push({
+        key: a.to ? "studio_ui.dock_model_replaced" : "studio_ui.dock_model_unavailable",
+        params: { from: a.from, to: a.to },
+      });
     }
   }
   return out;
