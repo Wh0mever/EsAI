@@ -26,6 +26,9 @@ export type FunnelStep =
   | "studio_auth_prompt"
   | "studio_render_click"
   | "studio_paywall"
+  // «Добавить следующую сцену» { slot } и «Создать следующую серию» { from, episode }.
+  | "studio_next_scene"
+  | "studio_sequel"
   // Крипта: между «выбрал монету» и «оплатил» человек уходит в свой кошелёк,
   // и без этих шагов видно только начало и конец пути.
   | "crypto_currency_pick"

@@ -1005,6 +1005,67 @@ class ProjectsView(StudioAPIView):
         return Response(body, status=status.HTTP_201_CREATED)
 
 
+class ProjectSequelView(StudioAPIView):
+    """POST — «Создать следующую серию» (ТЗ Fara 06.12.2026): новый мультфильм с тем же героем.
+
+    Тот же герой (та же запись — та же внешность и одежда), формат, настройки дока и
+    голоса героев. Сцен нет: продолжение человек выбирает сам. Прежний мультфильм не
+    трогаем. Повтор в течение REPEAT_WINDOW_SECONDS (двойное нажатие, повтор запроса
+    после обрыва связи) отдаёт уже заведённую пустую серию, а не заводит вторую.
+    """
+
+    REPEAT_WINDOW_SECONDS = 30
+
+    def post(self, request, pk):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .sequel import sequel_hero, sequel_title
+        from .serializers import SettingsError, parse_project_settings
+
+        source = get_object_or_404(CartoonProject.objects.select_related("video_model"),
+                                   pk=pk, user=request.user)
+        lang = _lang(request)
+        hero = sequel_hero(source, lambda cid: _pick_character(request, cid))
+        if hero is None:
+            return Response({"detail": "У этого мультфильма не осталось героя — выберите героя "
+                                       "и начните новый мультфильм",
+                             "error_code": "no_hero"}, status=status.HTTP_409_CONFLICT)
+        title, episode = sequel_title(source.title, lang)
+        since = timezone.now() - timedelta(seconds=self.REPEAT_WINDOW_SECONDS)
+        repeat = (CartoonProject.objects
+                  .filter(user=request.user, title=title, character=hero, created_at__gte=since,
+                          scenes__isnull=True)
+                  .exclude(pk=source.pk).order_by("-created_at").first())
+        if repeat is not None:
+            body = project_json(repeat, lang)
+            body["episode"] = episode
+            return Response(body)
+
+        # Док прошлой серии. Модель с тех пор могли выключить, качество — убрать:
+        # не отказ — берём ближайшее и говорим об этом (adjusted), как у ленты гостя.
+        data = {"video_model": source.video_model.openrouter_id if source.video_model_id else None,
+                "resolution": source.resolution, "duration": source.duration}
+        try:
+            dock, adjusted = parse_project_settings(data, lenient=True, memo={})
+        except SettingsError:
+            dock, adjusted = {}, []
+        project = CartoonProject.objects.create(
+            user=request.user,
+            title=title,
+            character=hero,
+            aspect_ratio=_aspect(source.aspect_ratio),
+            hero_voices=dict(source.hero_voices or {}),
+            **_new_project_dock(dock),
+        )
+        body = project_json(project, lang)
+        body["episode"] = episode
+        if adjusted:
+            body["adjusted"] = adjusted
+        return Response(body, status=status.HTTP_201_CREATED)
+
+
 def _new_project_dock(dock: dict) -> dict:
     """Настройки нового мультфильма: присланные, иначе — по умолчанию из админки.
 

@@ -3,7 +3,7 @@
 import { useId, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { FiLoader, FiMic, FiPlus } from "react-icons/fi";
-import { VS_BTN_GHOST, VS_H2, VS_SECTION, VS_SUB, vx } from "@/components/vstudio/ui/skin";
+import { VS_BTN_GHOST, VS_FOCUS, VS_H2, VS_SECTION, VS_SUB, vx } from "@/components/vstudio/ui/skin";
 import SceneTimeline, { type SceneNote, type StudioScene } from "./SceneTimeline";
 import { CS_ANCHOR, CS_GAP, CS_HEAD, CS_NOTE_GOLD } from "./ui/cartoonSkin";
 import FilmBlock from "./timeline/FilmBlock";
@@ -37,6 +37,10 @@ export type TimelinePanelProps = {
   /** Склейка идёт: запрос ушёл или мультфильм уже «собирается». */
   assembling: boolean;
   sectionRef: RefObject<HTMLDivElement | null>;
+  /** «Добавить следующую сцену» после последней сцены: есть хоть одна и место не кончилось. */
+  canAddNext: boolean;
+  /** К каталогу сцен: выбранная там сцена встанет в конец ленты. */
+  onAddNext: () => void;
   onRename: (value: string) => void;
   onNewMovie: () => void;
   onAssemble: () => void;
@@ -75,6 +79,8 @@ export default function TimelinePanel({
   audioEnabled,
   planning,
   sectionRef,
+  canAddNext,
+  onAddNext,
   onNewMovie,
   onVoiceAll,
 }: TimelinePanelProps) {
@@ -190,6 +196,36 @@ export default function TimelinePanel({
             tryOnLabel={frameCredits != null ? t("studio_ui.try_on_price", { credits: frameCredits }) : undefined}
             notes={notes}
             label={title}
+            trailing={
+              canAddNext ? (
+                // ТЗ Fara 06.12.2026: сразу после последней сцены; ведёт в каталог, выбранная
+                // там сцена встаёт в конец ленты — порядок и настройки прежних не трогаются.
+                <button
+                  type="button"
+                  onClick={() => onAddNext()}
+                  className={vx(
+                    "group flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-vs-accent/40 bg-accent/[0.04] px-4 py-6 text-center transition-colors hover:border-vs-accent/70 hover:bg-accent/[0.09]",
+                    VS_FOCUS,
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="grid size-11 place-items-center rounded-full bg-accent/[0.14] text-xl text-vs-accent transition-transform group-hover:scale-105 motion-reduce:transition-none"
+                  >
+                    <FiPlus />
+                  </span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {t("studio_ui.add_next", { defaultValue: "Добавить следующую сцену" })}
+                  </span>
+                  <span className="text-xs leading-snug text-muted">
+                    {t("studio_ui.add_next_sub", {
+                      defaultValue: "Сцена {{n}} встанет в конец ленты",
+                      n: scenes.length + 1,
+                    })}
+                  </span>
+                </button>
+              ) : null
+            }
           />
         )}
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import SaveMediaButton, { SAVE_CTA } from "@/components/ui/SaveMediaButton";
 import {
@@ -160,7 +161,10 @@ export default function SceneTimeline({
   notes,
   onDismissNote,
   label,
+  trailing,
 }: {
+  /** Плитка сразу после последней сцены — «Добавить следующую сцену» (ТЗ Fara 06.12.2026). */
+  trailing?: ReactNode;
   /** Док или формат едут на сервер: цены строк ещё прежние — «Снять» и «Переснять» ждут новые. */
   repricing?: boolean;
   /** Сообщения у строк (по id сцены): отказ «Снять», «цена изменилась», не сохранилось. */
@@ -685,6 +689,12 @@ export default function SceneTimeline({
             </li>
           );
         })}
+        {/* data-trailing: «показать последнюю сцену» (revealLastScene) ищет карточку сцены, а не плитку. */}
+        {trailing ? (
+          <li data-trailing className="flex w-60 shrink-0 snap-start md:w-auto">
+            {trailing}
+          </li>
+        ) : null}
       </ol>
     </div>
   );

@@ -76,6 +76,7 @@ import {
   type Category,
   type DockPrimary,
   type DockValue,
+  type PickNext,
   type Preset,
   type Project,
   type SceneHandlers,
@@ -123,7 +124,9 @@ function scrollBehavior(): ScrollBehavior {
 function revealLastScene(section: RefObject<HTMLElement | null>) {
   window.setTimeout(() => {
     const root = section.current;
-    const last = root?.querySelector<HTMLElement>("ol > li:last-child");
+    // Последняя карточка сцены, а не плитка «Добавить следующую сцену» после неё.
+    const cards = root?.querySelectorAll<HTMLElement>("ol > li:not([data-trailing])");
+    const last = cards && cards.length > 0 ? cards[cards.length - 1] : null;
     (last ?? root)?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "nearest" });
   }, 60);
 }
@@ -170,9 +173,13 @@ export type CartoonStudioModel = {
     tryingOn: number | null;
     customText: string;
     cardPrice: (p: Preset) => CardPrice;
+    /** Выбирают продолжение: какая это будет сцена ленты или серия (подсказка над сценами). */
+    pickNext: PickNext | null;
   };
   timeline: {
     show: boolean;
+    /** «Добавить следующую сцену» после последней сцены ленты: есть хоть одна и место не кончилось. */
+    canAddNext: boolean;
     scenes: StudioScene[];
     characters: TimelineCharacter[];
     busyIds: Set<number>;
@@ -191,7 +198,15 @@ export type CartoonStudioModel = {
     assembling: boolean;
     handlers: SceneHandlers;
   };
-  result: { video: string; shareUrl: string };
+  result: {
+    video: string;
+    shareUrl: string;
+    /** Ссылку для этого ролика получить не удалось — «Повторить» вместо вечного «Готовлю ссылку…». */
+    shareFailed: boolean;
+    retryShare: () => void;
+    /** «Создать следующую серию» ушла на сервер. */
+    sequelPending: boolean;
+  };
   dock: {
     models: CartoonModel[] | null;
     modelsError: boolean;
@@ -218,6 +233,7 @@ export type CartoonStudioModel = {
   refs: {
     heroes: RefObject<HTMLDivElement | null>;
     timeline: RefObject<HTMLDivElement | null>;
+    library: RefObject<HTMLElement | null>;
   };
   actions: {
     clearError: () => void;
@@ -233,6 +249,12 @@ export type CartoonStudioModel = {
     addCustomScene: () => Promise<void>;
     openProject: (id: number) => Promise<void>;
     startNewMovie: () => void;
+    /** «Добавить следующую сцену»: к каталогу, выбранная сцена встанет в конец ленты. */
+    pickNextScene: () => void;
+    /** Передумали: подсказку убрать, вернуться к ленте. */
+    cancelPickNext: () => void;
+    /** «Создать следующую серию»: новый мультфильм с тем же героем. true — заведён и открыт. */
+    startSequel: () => Promise<boolean>;
     renameMovie: (value: string) => Promise<void>;
     assemble: () => Promise<void>;
     planVoiceAll: () => Promise<void>;
@@ -257,6 +279,7 @@ export type CartoonStudioModel = {
     voiceStarted: () => void;
     scrollToHeroes: () => void;
     scrollToTimeline: () => void;
+    scrollToLibrary: () => void;
   };
 };
 
@@ -320,6 +343,12 @@ export function useCartoonStudio(): CartoonStudioModel {
   const pollRef = useRef<number | null>(null);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const timelineRef = useRef<HTMLDivElement | null>(null);
+  const libraryRef = useRef<HTMLElement | null>(null);
+  // Продолжение истории (ТЗ Fara 06.12.2026): «Добавить следующую сцену» в ленте и
+  // «Создать следующую серию» у готового мультфильма ведут к каталогу сцен — над ним
+  // подсказка, какая это будет сцена или серия. Номер сцены считается по ленте при показе.
+  const [picking, setPicking] = useState<"scene" | { episode: number; hero: string } | null>(null);
+  const [sequelPending, setSequelPending] = useState(false);
   // Примерка героя: кадр «этот герой в этой сцене». Готовые пары приходят с
   // сервера бесплатно и подставляются сами — клиент просил, чтобы выбранный
   // герой сразу был виден в примерах. Недостающие рисуются по кнопке.
@@ -957,6 +986,7 @@ export function useCartoonStudio(): CartoonStudioModel {
         scenes: [...d.scenes, { key: newSceneKey(), preset_id: preset.id, character_id: character.id }],
       }));
       trackFunnel("studio_scene_add", { preset_id: preset.id, authed: false });
+      setPicking(null);
       revealLastScene(timelineRef);
       return;
     }
@@ -983,6 +1013,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     setAdding(null);
     if (res.ok && res.data) {
       trackFunnel("studio_scene_add", { preset_id: preset.id, authed: true });
+      setPicking(null);
       await refresh(p.id, true);
       // Лента ниже сцен, и без прокрутки человек не понимает, куда делась
       // добавленная сцена.
@@ -1084,6 +1115,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       }));
       trackFunnel("studio_scene_add", { custom: true, authed: false });
       setCustomText("");
+      setPicking(null);
       scrollToTimeline();
       return;
     }
@@ -1101,6 +1133,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     if (res.ok && res.data) {
       trackFunnel("studio_scene_add", { custom: true, authed: true });
       setCustomText("");
+      setPicking(null);
       await refresh(p.id, true);
       scrollToTimeline();
     } else {
@@ -1579,6 +1612,7 @@ export function useCartoonStudio(): CartoonStudioModel {
    *  чаще всего следующую историю снимают тем же персонажем. Старый проект
    *  никуда не девается, к нему можно вернуться списком ниже. */
   const startNewMovie = () => {
+    setPicking(null);
     setShare(null);
     showProject(null);
     setShortfall(null);
@@ -1590,6 +1624,7 @@ export function useCartoonStudio(): CartoonStudioModel {
   };
 
   const openProject = async (id: number) => {
+    setPicking(null);
     setShare(null);
     setShortfall(null);
     setError("");
@@ -1601,6 +1636,43 @@ export function useCartoonStudio(): CartoonStudioModel {
     const fresh = await refresh(id, true);
     if (fresh?.character) setCharacter(fresh.character);
   };
+
+  /**
+   * «Создать следующую серию» (ТЗ Fara 06.12.2026): сервер заводит новый мультфильм
+   * с тем же героем — та же запись героя, значит та же внешность и одежда, — и с тем
+   * же форматом, доком и голосами. Прежний мультфильм не меняется и остаётся в
+   * «Моих мультфильмах». Открываем новую серию и ведём к каталогу выбирать сцены.
+   */
+  const startSequel = async (): Promise<boolean> => {
+    const from = project;
+    if (!from || !authed || sequelPending) return false;
+    setSequelPending(true);
+    setError("");
+    const res = await fetchData<Project>(
+      `cartoon/projects/${from.id}/sequel/?lang=${apiLang(i18n.language)}`, "POST", {}, true
+    );
+    setSequelPending(false);
+    const fresh = res.ok ? res.data : null;
+    if (!fresh || typeof fresh.id !== "number") {
+      const code = (res.data as { error_code?: string } | null)?.error_code;
+      setError(t(code === "no_hero" ? "studio_ui.sequel_no_hero" : "studio_ui.err_sequel"));
+      return false;
+    }
+    setShare(null);
+    setShortfall(null);
+    setDockError("");
+    setSceneNotes({});
+    setBusyIds(new Set());
+    setNotices(serverNotices(fresh));
+    showProject(fresh);
+    setProjects((prev) => [fresh, ...prev.filter((x) => x.id !== fresh.id)]);
+    if (fresh.character) setCharacter(fresh.character);
+    const episode = fresh.episode ?? 2;
+    setPicking({ episode, hero: fresh.character?.name ?? "" });
+    trackFunnel("studio_sequel", { from: from.id, episode });
+    return true;
+  };
+
 
   // Пустые черновики в список не берём: проект создаётся при первой сцене, и
   // брошенная попытка не должна засорять переключатель. Исключение — тот, что
@@ -1617,15 +1689,26 @@ export function useCartoonStudio(): CartoonStudioModel {
    */
   const resultVideo = project?.result_video || "";
   const shareUrl = share && share.video === resultVideo ? share.url : "";
-  const makeShareLink = useCallback(async () => {
+  // Для какого ролика ссылка уже не получилась. Сами больше не просим — только по
+  // «Повторить»: иначе неудачный запрос повторялся без паузы (конец запроса менял
+  // sharing и перезапускал эффект) и за минуту выбирал весь лимит запросов человека —
+  // студия отвечала 429 на всё, включая «Добавить в мультфильм» (найдено 08.12.2026).
+  const [shareFailed, setShareFailed] = useState("");
+  const makeShareLink = useCallback(async (force = false) => {
     if (!resultVideo || shareUrl || sharing) return;
+    if (!force && shareFailed === resultVideo) return;
     setSharing(true);
     const res = await fetchData<{ share_url: string }>(
       "ai/video/share/", "POST", { url: resultVideo }, true
     );
     setSharing(false);
-    if (res.ok && res.data?.share_url) setShare({ video: resultVideo, url: res.data.share_url });
-  }, [resultVideo, shareUrl, sharing]);
+    if (res.ok && res.data?.share_url) {
+      setShareFailed("");
+      setShare({ video: resultVideo, url: res.data.share_url });
+    } else {
+      setShareFailed(resultVideo);
+    }
+  }, [resultVideo, shareUrl, sharing, shareFailed]);
 
   // Готовый ролик появляется после склейки — ссылку готовим сразу, чтобы
   // кнопки соцсетей не заставляли ждать ещё один запрос.
@@ -1780,6 +1863,13 @@ export function useCartoonStudio(): CartoonStudioModel {
   };
 
   const assemblingNow = assembling || project?.status === "assembling";
+
+  /** «Добавить следующую сцену»: к каталогу — выбранная там сцена встанет в конец ленты. */
+  const pickNextScene = () => {
+    setPicking("scene");
+    trackFunnel("studio_next_scene", { slot: scenes.length + 1, authed });
+    libraryRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  };
   // Главная кнопка дока — только то, что на сайте уже есть: «Собрать мультфильм»,
   // а гостю — «Снять мультфильм», то есть вход. «Снять все» есть лишь в боте.
   const primary: DockPrimary | null =
@@ -1827,9 +1917,17 @@ export function useCartoonStudio(): CartoonStudioModel {
       tryingOn,
       customText,
       cardPrice,
+      pickNext:
+        picking === "scene"
+          ? { kind: "scene", slot: scenes.length + 1 }
+          : picking
+          ? { kind: "episode", episode: picking.episode, hero: picking.hero }
+          : null,
     },
     timeline: {
       show: Boolean(character) || scenes.length > 0,
+      // Гостю — пока черновик не полон: дальше «В ленту» всё равно откажет.
+      canAddNext: !loading && scenes.length > 0 && (authed || scenes.length < MAX_DRAFT_SCENES),
       scenes,
       characters: timelineCharacters.map((c) => ({ id: c.id, name: c.name, image: c.image })),
       busyIds,
@@ -1868,7 +1966,13 @@ export function useCartoonStudio(): CartoonStudioModel {
         onDismissNote: (s) => noteScene(s.id, null),
       },
     },
-    result: { video: resultVideo, shareUrl },
+    result: {
+      video: resultVideo,
+      shareUrl,
+      shareFailed: Boolean(resultVideo) && shareFailed === resultVideo && !sharing,
+      retryShare: () => void makeShareLink(true),
+      sequelPending,
+    },
     dock: {
       models: modelList,
       modelsError,
@@ -1897,7 +2001,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       audioCharacters: timelineCharacters.map((c) => ({ id: c.id, name: c.name })),
       voiceScene: scenes.find((x) => x.id === voiceSceneId) ?? null,
     },
-    refs: { heroes: heroRef, timeline: timelineRef },
+    refs: { heroes: heroRef, timeline: timelineRef, library: libraryRef },
     actions: {
       clearError: () => setError(""),
       pickAudience,
@@ -1918,6 +2022,12 @@ export function useCartoonStudio(): CartoonStudioModel {
       addCustomScene,
       openProject,
       startNewMovie,
+      pickNextScene,
+      cancelPickNext: () => {
+        setPicking(null);
+        revealLastScene(timelineRef);
+      },
+      startSequel,
       renameMovie,
       assemble,
       planVoiceAll,
@@ -1947,6 +2057,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       },
       scrollToHeroes: () => heroRef.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() }),
       scrollToTimeline: () => timelineRef.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() }),
+      scrollToLibrary: () => libraryRef.current?.scrollIntoView({ block: "start", behavior: scrollBehavior() }),
     },
   };
 }

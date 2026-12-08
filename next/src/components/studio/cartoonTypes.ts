@@ -48,6 +48,8 @@ export type Project = {
   effective?: DockEffective | null;
   /** Что сервер подогнал к модели сам (только в ответе на правку). */
   adjusted?: AdjustedNote[];
+  /** Номер серии — только в ответе «Создать следующую серию». */
+  episode?: number;
   /** Голоса героев на весь мультфильм; {} — пока ничего не закреплено. */
   hero_voices?: HeroVoices;
   /** Идёт озвучка всего мультфильма: сколько реплик готово из скольких. */
@@ -61,6 +63,15 @@ export type Project = {
 };
 
 export type AuthReason = "character" | "scene" | "tryon" | "render";
+
+/**
+ * Человек вернулся к каталогу выбрать продолжение (ТЗ Fara 06.12.2026): «Добавить
+ * следующую сцену» в ленте или «Создать следующую серию» у готового мультфильма.
+ * Над сценами — подсказка, какая это будет сцена или серия.
+ */
+export type PickNext =
+  | { kind: "scene"; slot: number }
+  | { kind: "episode"; episode: number; hero: string };
 
 export type Audience = "all" | "kids" | "adults";
 

@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { FiFilm, FiLoader, FiPlus, FiScissors } from "react-icons/fi";
+import { FiFilm, FiLoader, FiPlus, FiScissors, FiSkipForward } from "react-icons/fi";
 import SaveMediaButton, { SAVE_CTA } from "@/components/ui/SaveMediaButton";
 import ShareButtons from "@/components/ui/ShareButtons";
 import VideoPlayer from "@/components/video/VideoPlayer";
-import { VS_BTN_GHOST, VS_CARD, VS_H2, VS_LABEL, VS_SECTION, vx } from "@/components/vstudio/ui/skin";
+import { VS_BTN_GHOST, VS_BTN_LINK, VS_CARD, VS_H2, VS_LABEL, VS_SECTION, vx } from "@/components/vstudio/ui/skin";
 import { prefersReducedMotion } from "@/components/vstudio/ui/useAutoplayAllowed";
 import { addHref } from "@/components/merge/mergeLogic";
 import { CS_ANCHOR, CS_GAP, CS_HEAD, CS_NOTE_FAIL } from "./ui/cartoonSkin";
@@ -20,10 +20,16 @@ export type ResultPanelProps = {
   project: Project | null;
   /** Ссылка на страницу мультфильма; пусто — ещё готовится. */
   shareUrl: string;
+  /** Ссылка не получилась: вместо «Готовлю ссылку…» — «Повторить». */
+  shareFailed?: boolean;
+  onRetryShare?: () => void;
   readyCount: number;
   assembling: boolean;
   onAssemble: () => void;
   onNewMovie: () => void;
+  /** «Создать следующую серию»: новый мультфильм с тем же героем; нет — кнопки нет. */
+  onSequel?: () => void;
+  sequelPending?: boolean;
 };
 
 /** Кадр не выше этой доли окна: вертикальный мультфильм иначе не помещался бы на экран. */
@@ -62,9 +68,21 @@ function typingNow(): boolean {
  * конце ленты: началась склейка или пришёл новый ролик — карточка сама
  * докручивается до экрана (как новый дубль у видеостудии).
  */
-export default function ResultPanel({ project, shareUrl, readyCount, assembling, onAssemble, onNewMovie }: ResultPanelProps) {
+export default function ResultPanel({
+  project,
+  shareUrl,
+  shareFailed = false,
+  onRetryShare,
+  readyCount,
+  assembling,
+  onAssemble,
+  onNewMovie,
+  onSequel,
+  sequelPending = false,
+}: ResultPanelProps) {
   const { t } = useTranslation("common");
   const headingId = useId();
+  const sequelHintId = useId();
   const rootRef = useRef<HTMLElement | null>(null);
   // Склейка — страница сайта: из Mini App в Telegram туда не уводим.
   const inTelegram = (usePathname() ?? "").startsWith("/tg/");
@@ -188,6 +206,25 @@ export default function ResultPanel({ project, shareUrl, readyCount, assembling,
                 <FiPlus aria-hidden />
                 {t("studio_ui.rail_new", { defaultValue: "Новый мультфильм" })}
               </button>
+              {/* ТЗ Fara 06.12.2026: рядом с «Новый мультфильм» — продолжение с тем же
+                  героем отдельным мультфильмом; этот не меняется. */}
+              {onSequel && (
+                <button
+                  type="button"
+                  onClick={() => onSequel()}
+                  disabled={sequelPending}
+                  aria-busy={sequelPending || undefined}
+                  aria-describedby={sequelHintId}
+                  className={VS_BTN_GHOST}
+                >
+                  {sequelPending ? (
+                    <FiLoader className="animate-spin motion-reduce:animate-none" aria-hidden />
+                  ) : (
+                    <FiSkipForward className="text-vs-accent" aria-hidden />
+                  )}
+                  {t("studio_ui.sequel_btn", { defaultValue: "Создать следующую серию" })}
+                </button>
+              )}
               {/* Склеить мультфильм с другими роликами: склейка откроется уже с ним. Пока он
                   пересобирается, склейка его не примет — ссылку прячем. */}
               {!assembling && !inTelegram && (
@@ -197,6 +234,13 @@ export default function ResultPanel({ project, shareUrl, readyCount, assembling,
                 </Link>
               )}
             </div>
+            {onSequel && (
+              <p id={sequelHintId} className="-mt-1 text-xs leading-snug text-muted-2">
+                {t("studio_ui.sequel_hint", {
+                  defaultValue: "Следующая серия — новый мультфильм с тем же героем. Этот останется как есть.",
+                })}
+              </p>
+            )}
 
             {/* Поделиться. Ссылка ведёт на страницу мультфильма, а не на
                 файл: там ролик играет прямо в мессенджере и стоит призыв
@@ -207,6 +251,13 @@ export default function ResultPanel({ project, shareUrl, readyCount, assembling,
               <p className="mb-2.5 text-xs leading-snug text-muted">{t("studio_ui.share_note")}</p>
               {shareUrl ? (
                 <ShareButtons url={shareUrl} text={t("studio_ui.share_text")} />
+              ) : shareFailed && onRetryShare ? (
+                <span role="status" className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                  {t("studio_ui.share_failed", { defaultValue: "Не удалось подготовить ссылку" })}
+                  <button type="button" onClick={() => onRetryShare()} className={vx(VS_BTN_LINK, "!px-0 !text-vs-accent")}>
+                    {t("studio_ui.share_retry", { defaultValue: "Повторить" })}
+                  </button>
+                </span>
               ) : (
                 <span role="status" className="inline-flex items-center gap-2 text-sm text-muted">
                   <FiLoader className="animate-spin motion-reduce:animate-none" aria-hidden />

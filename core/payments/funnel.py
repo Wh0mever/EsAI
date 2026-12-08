@@ -296,6 +296,9 @@ def studio_report(since) -> list:
         ("studio_render_click", "Нажали «Снять сцену»", counts.get("studio_render_click", 0)),
         ("studio_paywall", "Не хватило кредитов", counts.get("studio_paywall", 0)),
         ("paid", "Оплатили из студии", paid),
+        # Продолжение истории (ТЗ Fara 06.12.2026) — не шаг к оплате, а то, пользуются ли им.
+        ("studio_next_scene", "Нажали «Добавить следующую сцену»", counts.get("studio_next_scene", 0)),
+        ("studio_sequel", "Создали следующую серию", counts.get("studio_sequel", 0)),
     ]
     return _shares(rows)
 

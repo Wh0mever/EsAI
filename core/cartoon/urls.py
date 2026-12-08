@@ -27,6 +27,8 @@ urlpatterns = [
     path("projects/<int:pk>/", views.ProjectDetailView.as_view(), name="project-detail"),
     path("projects/<int:pk>/scenes/", views.ProjectScenesView.as_view(), name="project-scenes"),
     path("projects/<int:pk>/assemble/", views.ProjectAssembleView.as_view(), name="project-assemble"),
+    # «Создать следующую серию»: новый мультфильм с тем же героем (ТЗ Fara 06.12.2026).
+    path("projects/<int:pk>/sequel/", views.ProjectSequelView.as_view(), name="project-sequel"),
     path("scenes/<int:pk>/", views.SceneDetailView.as_view(), name="scene-detail"),
     path("scenes/<int:pk>/render/", views.SceneRenderView.as_view(), name="scene-render"),
     # Звук: голоса, музыка, эффекты, свой голос и сведение со сценой.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { FiChevronDown, FiChevronRight, FiEdit3, FiLoader, FiPlus, FiUser } from "react-icons/fi";
 import { EDGE_FADE, useEdgeFade } from "@/components/vstudio/home/strip/useEdgeFade";
@@ -16,9 +16,9 @@ import {
   vx,
 } from "@/components/vstudio/ui/skin";
 import type { StudioCharacter } from "./CharacterPicker";
-import type { Audience, CardPrice, Category, Preset } from "./cartoonTypes";
+import type { Audience, CardPrice, Category, PickNext, Preset } from "./cartoonTypes";
 import SceneCard, { SceneGridSkeleton } from "./library/SceneCard";
-import { CS_CHIP, CS_EMPTY, CS_GAP, CS_HEAD, CS_SKELETON } from "./ui/cartoonSkin";
+import { CS_ANCHOR, CS_CHIP, CS_EMPTY, CS_GAP, CS_HEAD, CS_NOTE_GOLD, CS_SKELETON } from "./ui/cartoonSkin";
 
 export type SceneLibraryProps = {
   loading: boolean;
@@ -55,6 +55,12 @@ export type SceneLibraryProps = {
   onHeroes: () => void;
   onCustomText: (text: string) => void;
   onAddCustom: () => void;
+  /** Куда прокручивают «Добавить следующую сцену» и «Создать следующую серию». */
+  sectionRef?: RefObject<HTMLElement | null>;
+  /** Выбирают продолжение: какая это будет сцена ленты или серия. */
+  pickNext?: PickNext | null;
+  /** «Вернуться к ленте» — передумали добавлять следующую сцену. */
+  onCancelPick?: () => void;
 };
 
 /** Сколько заглушек показываем, пока грузится витрина: одна «горсть» (PAGE_SIZE). */
@@ -91,6 +97,9 @@ export default function SceneLibrary({
   onHeroes,
   onCustomText,
   onAddCustom,
+  sectionRef,
+  pickNext = null,
+  onCancelPick,
 }: SceneLibraryProps) {
   const { t } = useTranslation("common");
   const headingId = useId();
@@ -133,10 +142,16 @@ export default function SceneLibrary({
   const empty = !loading && presets.length === 0 && restCount === 0;
 
   return (
-    <section aria-labelledby={headingId} aria-busy={loading || undefined} className={vx(VS_SECTION, CS_GAP)}>
+    <section
+      ref={sectionRef}
+      aria-labelledby={headingId}
+      aria-busy={loading || undefined}
+      className={vx(VS_SECTION, CS_GAP, CS_ANCHOR)}
+    >
       <div className={CS_HEAD}>
         <div className="min-w-0">
-          <h2 id={headingId} className={VS_H2}>
+          {/* tabIndex -1: сюда ставится фокус после «Добавить следующую сцену» и «Создать следующую серию». */}
+          <h2 id={headingId} tabIndex={-1} className={vx(VS_H2, "outline-none")}>
             {t("studio_ui.lib_title", { defaultValue: "Сцены" })}
           </h2>
           <p className={vx(VS_SUB, "mt-1.5 max-w-xl")}>
@@ -177,6 +192,42 @@ export default function SceneLibrary({
           </button>
         )}
       </div>
+
+      {/* Пришли из ленты («Добавить следующую сцену») или от готового мультфильма
+          («Создать следующую серию»): какая это будет сцена или серия. */}
+      {pickNext && (
+        <div role="status" className={vx(CS_NOTE_GOLD, "mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1")}>
+          <div className="min-w-0">
+            <p className="font-semibold leading-snug">
+              {pickNext.kind === "scene"
+                ? t("studio_ui.next_pick_note", {
+                    defaultValue: "Выберите сцену №{{n}} — она встанет в конец ленты. Всё, что уже в ленте, останется на своих местах.",
+                    n: pickNext.slot,
+                  })
+                : pickNext.hero
+                ? t("studio_ui.sequel_pick_note", {
+                    defaultValue: "Серия {{n}}: {{name}} уже с вами — выберите сцены, чтобы продолжить историю.",
+                    n: pickNext.episode,
+                    name: pickNext.hero,
+                  })
+                : t("studio_ui.sequel_pick_note_nohero", {
+                    defaultValue: "Серия {{n}}: выберите сцены, чтобы продолжить историю.",
+                    n: pickNext.episode,
+                  })}
+            </p>
+            {pickNext.kind === "episode" && (
+              <p className="mt-0.5 text-xs text-muted">
+                {t("studio_ui.sequel_prev_note", { defaultValue: "Прошлая серия сохранена в «Моих мультфильмах»." })}
+              </p>
+            )}
+          </div>
+          {pickNext.kind === "scene" && onCancelPick && (
+            <button type="button" onClick={() => onCancelPick()} className={vx(VS_BTN_LINK, "!px-0 !text-vs-accent")}>
+              {t("studio_ui.next_pick_back", { defaultValue: "Вернуться к ленте" })}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Своя сцена: второй путь рядом с библиотекой — описать словами, что
           делает герой. Сцена встаёт в ленту черновиком; студия сама

@@ -121,6 +121,22 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
     focusHeading(s.refs.timeline);
   };
 
+  // «Добавить следующую сцену» (ТЗ Fara 06.12.2026): к каталогу; выбранная там сцена встанет в конец ленты.
+  const addNext = () => {
+    actions.pickNextScene();
+    focusHeading(s.refs.library);
+  };
+
+  // «Создать следующую серию»: новая серия открыта — к каталогу, выбирать сцены продолжения.
+  // После перерисовки: блок готового ролика у пустой серии исчезает, и лента становится короче.
+  const sequel = async () => {
+    if (!(await actions.startSequel())) return;
+    window.requestAnimationFrame(() => {
+      actions.scrollToLibrary();
+      focusHeading(s.refs.library);
+    });
+  };
+
   const openMovie = (id: number) => {
     void actions.openProject(id);
     // Открыли мультфильм из списка — показываем его ленту: на прежнем месте
@@ -226,6 +242,12 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             onHeroes={toHeroes}
             onCustomText={actions.setCustomText}
             onAddCustom={() => void actions.addCustomScene()}
+            sectionRef={s.refs.library}
+            pickNext={s.library.pickNext}
+            onCancelPick={() => {
+              actions.cancelPickNext();
+              focusHeading(s.refs.timeline);
+            }}
           />
 
           <TimelinePanel
@@ -252,6 +274,8 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             planning={s.timeline.planning}
             assembling={s.timeline.assembling}
             sectionRef={s.refs.timeline}
+            canAddNext={s.timeline.canAddNext}
+            onAddNext={addNext}
             onRename={(v) => void actions.renameMovie(v)}
             onNewMovie={newMovie}
             onAssemble={() => void actions.assemble()}
@@ -262,10 +286,14 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
           <ResultPanel
             project={s.project}
             shareUrl={s.result.shareUrl}
+            shareFailed={s.result.shareFailed}
+            onRetryShare={s.result.retryShare}
             readyCount={s.timeline.readyCount}
             assembling={s.timeline.assembling}
             onAssemble={() => void actions.assemble()}
             onNewMovie={newMovie}
+            onSequel={s.authed ? () => void sequel() : undefined}
+            sequelPending={s.result.sequelPending}
           />
         </div>
       }

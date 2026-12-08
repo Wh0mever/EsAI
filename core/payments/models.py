@@ -74,6 +74,9 @@ class FunnelEvent(models.Model):
              # их не отправлял — неделя рекламы прошла без единой цифры.
              "studio_view", "studio_hero_pick", "studio_scene_add", "studio_tryon",
              "studio_auth_prompt", "studio_render_click", "studio_paywall",
+             # «Добавить следующую сцену» в ленте и «Создать следующую серию» у готового
+             # мультфильма (ТЗ Fara 06.12.2026): пользуются ли продолжением истории.
+             "studio_next_scene", "studio_sequel",
              # Крипта: между «выбрал монету» и «оплатил» человек уходит в свой
              # кошелёк, и без этих шагов видно только начало и конец пути.
              "crypto_currency_pick", "crypto_invoice_created", "crypto_paid",
