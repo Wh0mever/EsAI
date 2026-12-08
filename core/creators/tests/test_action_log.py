@@ -24,6 +24,8 @@ SPEC_ACTIONS = {
     "commission.release", "commission.restore", "withdrawal.approve", "withdrawal.reject",
     "withdrawal.mark_paid", "withdrawal.fix_txid", "withdrawal.reopen", "credits.grant",
     "level.edit", "settings.edit", "payment.mark_refunded",
+    # Рассылки из новой админки (29.11.2026): запуск, отмена, продолжение.
+    "broadcast.start", "broadcast.cancel", "broadcast.resume",
 }
 
 

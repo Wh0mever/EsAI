@@ -141,6 +141,30 @@ class BroadcastTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(b.recipients.filter(status="skipped").count(), 4)
 
+    @mock.patch("mails.broadcast._queue_tick")
+    def test_each_button_writes_one_journal_row(self, queue):
+        from audit.models import AdminActionLog
+
+        b = self._draft(channels=["email"])
+        steps = (
+            (self.boss_api, "start", "broadcast.start", self.boss),
+            (self.boss_api, "resume", "broadcast.resume", self.boss),
+            (self.staff_api, "cancel", "broadcast.cancel", self.staff),
+        )
+        for api, button, action, actor in steps:
+            with self.subTest(button=button):
+                before = AdminActionLog.objects.count()
+                r = api.post(f"/api/manage/mailing/{b.pk}/{button}/")
+                self.assertEqual(r.status_code, 200, r.content)
+                rows = list(AdminActionLog.objects.order_by("pk")[before:])
+                self.assertEqual([row.action for row in rows], [action])
+                self.assertEqual(rows[0].actor_id, actor.pk)
+                self.assertEqual(rows[0].target_id, str(b.pk))
+        # Повтор отмены — отказ без строки в журнале.
+        before = AdminActionLog.objects.count()
+        self.assertEqual(self.staff_api.post(f"/api/manage/mailing/{b.pk}/cancel/").status_code, 409)
+        self.assertEqual(AdminActionLog.objects.count(), before)
+
     def test_started_cannot_be_edited_or_deleted(self):
         b = self._draft(channels=["site"])
         bc.start(b, self.boss)

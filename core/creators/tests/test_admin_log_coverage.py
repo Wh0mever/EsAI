@@ -248,8 +248,10 @@ class OneRowPerActionTests(LogCoverageBase):
                 self.assertIn(row.action, ADMIN_ACTIONS)
                 seen.add(action)
         # Таблица покрывает все коды действий админки (кроме смены адреса
-        # выплат — её делает сам креатор, см. ниже).
-        self.assertEqual(seen, set(ADMIN_ACTIONS) - {"creator.payout_address_change"})
+        # выплат — её делает сам креатор, см. ниже, и рассылок — у них свой раздел,
+        # строку журнала на каждую кнопку проверяет mails/tests_broadcast.py).
+        broadcasts = {"broadcast.start", "broadcast.cancel", "broadcast.resume"}
+        self.assertEqual(seen, set(ADMIN_ACTIONS) - {"creator.payout_address_change"} - broadcasts)
 
     def test_a_refused_mutation_writes_nothing(self):
         """Тот же запрос второй раз (или без обязательных полей) — отказ и пустой журнал."""

@@ -379,6 +379,12 @@ class IpnViewTests(TestCase):
 @override_settings(CACHES=TEST_CACHES)
 class PurchaseTests(TestCase):
     def setUp(self):
+        # Лимит «10 счетов в минуту» (plans.views, crypto:purchase:<id>) лежит в кэше.
+        # В SQLite id пользователя после отката теста повторяется, и счётчик прошлых
+        # тестов отказывал этому («crypto_too_often» вместо проверяемого ответа).
+        from django.core.cache import cache
+
+        cache.clear()
         self.user = get_user_model().objects.create_user(
             email="buyer@example.com", password="testpass123")
         self.package = TokenPackage.objects.create(

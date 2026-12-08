@@ -182,7 +182,11 @@ class SettingsWiringTests(f.CreatorsTestCase):
 
     def test_settings_declared(self):
         self.assertIn("creators.apps.CreatorsConfig", settings.INSTALLED_APPS)
-        self.assertEqual(settings.INSTALLED_APPS[-1], "creators.apps.CreatorsConfig")
+        # Раньше creators было последним приложением; после него появились академия
+        # и подписки. Важен порядок относительно денег: creators грузится после них.
+        apps = list(settings.INSTALLED_APPS)
+        for money_app in ("plans.apps.PlansConfig", "payments.apps.PaymentsConfig"):
+            self.assertLess(apps.index(money_app), apps.index("creators.apps.CreatorsConfig"))
         self.assertEqual(settings.CREATORS_HOLD_DAYS, 14)
         self.assertIs(settings.CREATORS_PAYOUTS_ENABLED, True)
         self.assertTrue(settings.CREATORS_LINK_BASE.startswith("http"))
