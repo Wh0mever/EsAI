@@ -22,6 +22,14 @@ class BlogPost(models.Model):
         help_text="ЧПУ-адрес статьи (генерируется из заголовка, если пусто)")
     excerpt = models.TextField(
         blank=True, default="", help_text="Краткое описание / анонс")
+    # Анонс на английском и кыргызском (Fara 09.12.2026: статьи блога не переводились).
+    # Пустой — сайт возьмёт начало переведённого текста.
+    excerpt_en = models.TextField(blank=True, default="", help_text="Анонс на английском")
+    excerpt_kg = models.TextField(blank=True, default="", help_text="Анонс на кыргызском")
+    # Кто и с какого русского текста перевёл: {"en": {"src": sha1, "at": iso, "model": id,
+    # "auto": true}, …}. По src видно, что русский потом правили и автоперевод устарел;
+    # перевод без записи здесь (руками, из старой выгрузки) автоматически не трогаем.
+    translations = models.JSONField(blank=True, default=dict)
     cover = models.ImageField(
         upload_to='media/blog_covers/', blank=True, null=True,
         help_text="Обложка статьи")

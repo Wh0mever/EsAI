@@ -435,10 +435,22 @@ class PaymentAdminSerializer(PaymentShortSerializer):
 
 
 class BlogPostListSerializer(serializers.ModelSerializer):
+    i18n_state = serializers.SerializerMethodField()
+    translating = serializers.SerializerMethodField()
+
     class Meta:
         model = BlogPost
         fields = ["id", "slug", "title_ru", "is_published", "published_at",
-                  "created_at"]
+                  "created_at", "i18n_state", "translating"]
+
+    def get_i18n_state(self, obj):
+        from content import i18n
+
+        return i18n.states(obj)
+
+    def get_translating(self, obj):
+        # Список: view заранее одним запросом к кэшу собирает, что сейчас переводится.
+        return obj.pk in self.context.get("translating_ids", ())
 
 
 class BlogPostFullSerializer(serializers.ModelSerializer):
@@ -453,14 +465,34 @@ class BlogPostFullSerializer(serializers.ModelSerializer):
     title_kg = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     content_en = serializers.CharField(required=False, allow_blank=True, default="")
     content_kg = serializers.CharField(required=False, allow_blank=True, default="")
+    # Переводы (Fara 09.12.2026): состояние по языкам, отметки автоперевода, идёт ли перевод.
+    i18n_state = serializers.SerializerMethodField()
+    i18n_outdated = serializers.SerializerMethodField()
+    translating = serializers.SerializerMethodField()
 
     class Meta:
         model = BlogPost
         fields = [
             "id", "slug", "title_ru", "title_en", "title_kg",
             "content_ru", "content_en", "content_kg",
-            "excerpt", "meta_title", "meta_description", "author",
-            "is_published", "published_at",
+            "excerpt", "excerpt_en", "excerpt_kg", "meta_title", "meta_description", "author",
+            "is_published", "published_at", "translations", "i18n_state", "i18n_outdated", "translating",
         ]
-        # published_at выставляется правилом публикации (model.save), не руками
-        read_only_fields = ["id", "published_at"]
+        # published_at выставляется правилом публикации (model.save), не руками;
+        # translations пишет только перевод (content/translate.py).
+        read_only_fields = ["id", "published_at", "translations"]
+
+    def get_i18n_state(self, obj):
+        from content import i18n
+
+        return i18n.states(obj)
+
+    def get_i18n_outdated(self, obj):
+        from content import i18n
+
+        return i18n.outdated(obj)
+
+    def get_translating(self, obj):
+        from content.tasks import is_translating
+
+        return is_translating(obj.pk) if obj.pk else False

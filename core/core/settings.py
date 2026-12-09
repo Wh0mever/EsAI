@@ -55,6 +55,11 @@ STUDIO_GUEST_TRYON_PER_IP_DAY = env.int("STUDIO_GUEST_TRYON_PER_IP_DAY", default
 # неделю не работали реплики, своя сцена и описание героя. Теперь новая модель того же
 # класса и цены, и у каждого служебного вызова есть запасные (ai/service_llm.py).
 STUDIO_SCENE_MODEL = env.str("STUDIO_SCENE_MODEL", default="google/gemini-3.5-flash-lite")
+# Перевод статей блога на английский и кыргызский (Fara 09.12.2026). Кыргызский —
+# язык не из самых частых: берём не lite, а полноценную flash (~$0.03 за статью на оба языка).
+BLOG_TRANSLATE_MODEL = env.str("BLOG_TRANSLATE_MODEL", default="google/gemini-3.5-flash")
+# Публикация или правка опубликованной статьи сама ставит перевод в очередь.
+BLOG_AUTO_TRANSLATE = env.bool("BLOG_AUTO_TRANSLATE", default=True)
 # Запасные служебные модели: в них уходит вызов, если основной у OpenRouter больше нет.
 LLM_FALLBACK_MODELS = env.list("LLM_FALLBACK_MODELS", default=[
     "google/gemini-3.1-flash-lite", "google/gemini-2.5-flash-lite"])
@@ -319,6 +324,11 @@ REST_FRAMEWORK = {
         "vstudio_upload": env.str("DRF_THROTTLE_VSTUDIO_UPLOAD", default="40/min"),
         # «Сжать с ИИ» для человека бесплатно, а вызов модели оплачиваем мы.
         "vstudio_assist": env.str("DRF_THROTTLE_VSTUDIO_ASSIST", default="20/hour"),
+        # Статьи блога и настройки сайта читает сервер Next, рисуя страницы: все его
+        # запросы идут с одного адреса сервера. Под анонимными 30 в минуту обход блога
+        # поисковиком упирался в 429, и статья отдавалась пустой (django.log, 7–8 дек.:
+        # ~500 отказов с адреса самого сервера, агент node).
+        "content_read": env.str("DRF_THROTTLE_CONTENT_READ", default="600/min"),
         # Creative Studio: свои счётчики, как у видеостудии (опрос работ и пересчёт
         # цены на каждую правку формы не должны съедать общий лимит 120 в минуту).
         "creative_read": env.str("DRF_THROTTLE_CREATIVE_READ", default="120/min"),

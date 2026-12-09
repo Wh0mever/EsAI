@@ -39,6 +39,7 @@ urlpatterns = [
          name="payments-mark-refunded"),
     path("blog/", views.BlogListCreateView.as_view(), name="blog-list"),
     path("blog/<int:pk>/", views.BlogDetailView.as_view(), name="blog-detail"),
+    path("blog/<int:pk>/translate/", views.BlogTranslateView.as_view(), name="blog-translate"),
     path("promo-codes/", views.PromoCodesListView.as_view(), name="promo-codes-list"),
     path("promo-codes/<int:pk>/", views.PromoCodeDetailView.as_view(), name="promo-codes-detail"),
     path("config/", views.ConfigView.as_view(), name="config"),

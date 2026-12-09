@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchData } from "@/tools/fetchData";
 import { FiPlus } from "react-icons/fi";
+import { I18N_LANGS, LANG_TITLE, stateInfo } from "./blogI18n";
 
 type BlogItem = {
   id: number;
@@ -12,6 +13,15 @@ type BlogItem = {
   is_published: boolean;
   published_at: string | null;
   created_at: string;
+  // Переводы (Fara 09.12.2026)
+  i18n_state?: Partial<Record<"en" | "kg", string>>;
+  translating?: boolean;
+};
+
+const CHIP: Record<"ok" | "warn" | "bad", string> = {
+  ok: "bg-emerald-400/10 text-emerald-400",
+  warn: "bg-amber-400/10 text-amber-400",
+  bad: "bg-rose-400/10 text-rose-400",
 };
 
 const fmtDate = (s: string | null) => {
@@ -45,6 +55,10 @@ export default function AdminBlogPage() {
     };
   }, []);
 
+  const untranslated = posts.filter(
+    (p) => p.is_published && I18N_LANGS.some((lang) => stateInfo(p.i18n_state?.[lang]).tone === "bad")
+  ).length;
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -62,6 +76,11 @@ export default function AdminBlogPage() {
           <p className="mt-1 text-sm text-muted">
             SEO-статьи сайта. Нажмите на статью, чтобы отредактировать.
           </p>
+          {untranslated > 0 && (
+            <p className="mt-1 text-xs text-amber-400">
+              Без перевода на английский или кыргызский: {untranslated} — на сайте они показываются по-русски.
+            </p>
+          )}
         </div>
         <button
           onClick={() => router.push("/admin-new/blog/new")}
@@ -82,12 +101,13 @@ export default function AdminBlogPage() {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-2">
                 <th className="px-4 py-3 font-medium">Заголовок</th>
                 <th className="px-4 py-3 font-medium">URL</th>
                 <th className="px-4 py-3 font-medium">Статус</th>
+                <th className="px-4 py-3 font-medium">Перевод</th>
                 <th className="px-4 py-3 font-medium">Дата</th>
               </tr>
             </thead>
@@ -108,6 +128,27 @@ export default function AdminBlogPage() {
                     ) : (
                       <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
                         Черновик
+                      </span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    {p.translating ? (
+                      <span className="text-xs text-accent">Переводится…</span>
+                    ) : (
+                      <span className="inline-flex gap-1">
+                        {I18N_LANGS.map((lang) => {
+                          const info = stateInfo(p.i18n_state?.[lang]);
+                          return (
+                            <span
+                              key={lang}
+                              title={`${LANG_TITLE[lang]}: ${info.label}`}
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${CHIP[info.tone]}`}
+                            >
+                              {lang}
+                              <span className="sr-only"> — {info.label}</span>
+                            </span>
+                          );
+                        })}
                       </span>
                     )}
                   </td>

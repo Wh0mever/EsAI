@@ -8,6 +8,7 @@ import os
 import requests as http_requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -17,7 +18,10 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from ai.models import GPTModels
+from content.i18n import TRANSLATION_FIELDS, note_manual_edits
+from content.i18n import states as i18n_states
 from content.models import BlogPost, SiteSettings
+from content.tasks import schedule_translation, translating_ids
 from payments.models import Payment
 from plans.models import (ExitDiscountOffer, PromoCode, TokenPackage, TokenTransaction,
                           CREATIVE_SPEND_REASONS, MERGE_SPEND_REASONS, VSTUDIO_SPEND_REASONS)
@@ -436,22 +440,27 @@ class PaymentsListView(StaffAPIView):
 
 # ------------------------------------------------------------------- blog ---
 
+def _blog_text(value) -> str:
+    return str(value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 def _fill_blog_lang_defaults(validated_data):
-    """en/kg-версии по умолчанию равны ru-версии (правило контракта на POST)."""
-    if not validated_data.get("title_en"):
-        validated_data["title_en"] = validated_data.get("title_ru", "")
-    if not validated_data.get("title_kg"):
-        validated_data["title_kg"] = validated_data.get("title_ru", "")
-    if not validated_data.get("content_en"):
-        validated_data["content_en"] = validated_data.get("content_ru", "")
-    if not validated_data.get("content_kg"):
-        validated_data["content_kg"] = validated_data.get("content_ru", "")
+    """Пустые en/kg-версии остаются пустыми (Fara 09.12.2026).
+
+    Раньше сюда копировался русский текст. После правки русского в en/kg оставалась его
+    старая версия — сайт и админка принимали её за перевод, а автоперевод её не трогал.
+    Пустой язык — это «нет перевода»: после публикации его заполнит автоперевод, а до тех
+    пор сайт показывает русскую статью с пометкой.
+    """
+    for field in ("title_en", "title_kg", "content_en", "content_kg"):
+        validated_data[field] = str(validated_data.get(field) or "")
 
 
 class BlogListCreateView(StaffAPIView):
     def get(self, request):
-        qs = BlogPost.objects.all().order_by("-created_at")
-        return Response(BlogPostListSerializer(qs, many=True).data)
+        posts = list(BlogPost.objects.all().order_by("-created_at"))
+        busy = translating_ids(p.pk for p in posts)
+        return Response(BlogPostListSerializer(posts, many=True, context={"translating_ids": busy}).data)
 
     def post(self, request):
         ser = BlogPostFullSerializer(data=request.data)
@@ -460,6 +469,8 @@ class BlogListCreateView(StaffAPIView):
         _fill_blog_lang_defaults(ser.validated_data)
         # published_at при is_published=True проставит BlogPost.save (правило публикации)
         post = ser.save()
+        # Опубликованная статья без перевода сама уходит в перевод (Fara 09.12.2026).
+        schedule_translation(post, automatic=True)
         return Response(
             BlogPostFullSerializer(post).data, status=status.HTTP_201_CREATED
         )
@@ -471,17 +482,52 @@ class BlogDetailView(StaffAPIView):
         return Response(BlogPostFullSerializer(post).data)
 
     def patch(self, request, pk):
-        post = get_object_or_404(BlogPost, pk=pk)
-        ser = BlogPostFullSerializer(post, data=request.data, partial=True)
-        if not ser.is_valid():
-            return Response({"detail": ser.errors}, status=status.HTTP_400_BAD_REQUEST)
-        post = ser.save()  # правило публикации — в BlogPost.save
+        # Под блокировкой строки: сохранение пишет статью целиком, и перевод, записанный
+        # между чтением и записью, иначе откатился бы (перевод пишет под той же блокировкой).
+        with transaction.atomic():
+            post = get_object_or_404(BlogPost.objects.select_for_update(), pk=pk)
+            ser = BlogPostFullSerializer(post, data=request.data, partial=True)
+            if not ser.is_valid():
+                return Response({"detail": ser.errors}, status=status.HTTP_400_BAD_REQUEST)
+            before = {f: _blog_text(getattr(post, f)) for f in TRANSLATION_FIELDS if f in ser.validated_data}
+            post = ser.save()  # правило публикации — в BlogPost.save
+            # Перевод поправили руками — запоминаем, чтобы автоперевод его не затёр.
+            # Пробелы по краям и переводы строк \r\n→\n (так их отдаёт textarea) правкой не считаем.
+            edited = [f for f, old in before.items() if _blog_text(getattr(post, f)) != old]
+            if edited and note_manual_edits(post, edited):
+                post.save(update_fields=["translations"])
+            # Публикация или правка русского текста: недостающий или устаревший автоперевод
+            # обновится сам; перевод, сделанный не автоматически, не трогаем.
+            schedule_translation(post, automatic=True)
         return Response(BlogPostFullSerializer(post).data)
 
     def delete(self, request, pk):
         post = get_object_or_404(BlogPost, pk=pk)
         post.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BlogTranslateView(StaffAPIView):
+    """POST blog/<pk>/translate/ {force?, langs?} — перевести статью на английский и кыргызский.
+
+    Перевод идёт в фоне (Celery) 1–3 минуты; состояние — в GET blog/<pk>/ (i18n_state,
+    translating, translations.errors). force — перевести заново и готовый перевод.
+    """
+
+    def post(self, request, pk):
+        post = get_object_or_404(BlogPost, pk=pk)
+        body = request.data if isinstance(request.data, dict) else {}
+        force = body.get("force") is True
+        langs = body.get("langs")
+        if langs is not None and (not isinstance(langs, list) or not all(isinstance(x, str) for x in langs)):
+            return Response({"detail": "langs — список языков: en, kg."}, status=status.HTTP_400_BAD_REQUEST)
+        queued = schedule_translation(post, force=force, langs=langs)
+        return Response({
+            "queued": queued,
+            "i18n_state": i18n_states(post),
+            "detail": ("Перевод запущен — 1–3 минуты." if queued
+                       else "Переводы уже есть. Чтобы перевести заново, нажмите «Перевести заново»."),
+        }, status=status.HTTP_202_ACCEPTED if queued else status.HTTP_200_OK)
 
 
 # ----------------------------------------------------------------- config ---

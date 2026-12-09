@@ -121,6 +121,8 @@ export function articleJsonLd(input: {
   author?: string;
   datePublished?: string;
   dateModified?: string;
+  /** Язык текста статьи: ru, en, ky. */
+  inLanguage?: string;
 }) {
   const node: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -140,6 +142,7 @@ export function articleJsonLd(input: {
   if (input.datePublished) node.datePublished = input.datePublished;
   if (input.dateModified || input.datePublished)
     node.dateModified = input.dateModified || input.datePublished;
+  if (input.inLanguage) node.inLanguage = input.inLanguage;
   return node;
 }
 

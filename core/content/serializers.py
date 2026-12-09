@@ -1,5 +1,15 @@
 from rest_framework import serializers
+from . import i18n
 from .models import BlogPost, SiteSettings, PageSeo
+
+
+class _TranslatedMixin(serializers.Serializer):
+    # {en: bool, kg: bool}: есть ли настоящий перевод (не заглушка и не копия русского) —
+    # по нему сайт показывает статью на языке посетителя или русскую с пометкой.
+    translated = serializers.SerializerMethodField()
+
+    def get_translated(self, obj):
+        return i18n.showable(obj)
 
 
 class BlogPostSerializer(serializers.ModelSerializer):
@@ -16,14 +26,14 @@ class BlogPostSerializer(serializers.ModelSerializer):
         ]
 
 
-class ArticleListSerializer(serializers.ModelSerializer):
+class ArticleListSerializer(_TranslatedMixin, serializers.ModelSerializer):
     """Краткое представление статьи (список опубликованных)."""
     class Meta:
         model = BlogPost
         fields = [
             'id', 'slug',
             'title_ru', 'title_en', 'title_kg',
-            'excerpt',
+            'excerpt', 'excerpt_en', 'excerpt_kg', 'translated',
             'image', 'cover', 'cover_url',
             'meta_title', 'meta_description',
             'author',
@@ -32,14 +42,14 @@ class ArticleListSerializer(serializers.ModelSerializer):
         ]
 
 
-class ArticleDetailSerializer(serializers.ModelSerializer):
+class ArticleDetailSerializer(_TranslatedMixin, serializers.ModelSerializer):
     """Полное представление статьи (детально)."""
     class Meta:
         model = BlogPost
         fields = [
             'id', 'slug',
             'title_ru', 'title_en', 'title_kg',
-            'excerpt',
+            'excerpt', 'excerpt_en', 'excerpt_kg', 'translated',
             'content_ru', 'content_en', 'content_kg',
             'image', 'cover', 'cover_url',
             'meta_title', 'meta_description',

@@ -6,6 +6,9 @@ type TocItem = { id: string; text: string; level: number };
 
 type Props = {
   items: TocItem[];
+  /** Подпись над списком и для читалок экрана — на языке статьи (блог на en/kg). */
+  label?: string;
+  ariaLabel?: string;
 };
 
 /**
@@ -22,7 +25,7 @@ type Props = {
  * (e.g. `className="hidden lg:block sticky top-24 self-start"`). This component is
  * self-contained and looks good standalone.
  */
-export default function ArticleOutline({ items }: Props) {
+export default function ArticleOutline({ items, label = "Содержание", ariaLabel = "Содержание статьи" }: Props) {
   // Stable list of valid items (must have an id + text).
   const toc = useMemo(
     () => items.filter((it) => it && it.id && it.text),
@@ -199,11 +202,11 @@ export default function ArticleOutline({ items }: Props) {
   return (
     <nav
       ref={navRef}
-      aria-label="Содержание статьи"
+      aria-label={ariaLabel}
       className="relative text-sm"
     >
       <p className="mb-3 pl-4 text-xs font-semibold uppercase tracking-wide text-muted-2">
-        Содержание
+        {label}
       </p>
 
       {/* Static rail behind the links */}

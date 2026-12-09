@@ -5,7 +5,9 @@
 // `js-cookie`). The API base is resolved from NEXT_PUBLIC_SITE_URL and falls
 // back to the canonical SITE_URL. Every helper is best-effort: on any error or
 // non-OK response it returns an empty/`null` result so the page can render a
-// graceful empty state instead of crashing the build.
+// graceful empty state instead of crashing the build. The exception is
+// `loadArticle` (the article page): it tells a missing article (404) from an API
+// failure, so a temporary failure is not served to search engines as a 404.
 
 import { SITE_URL } from "@/lib/seo/site";
 
@@ -57,19 +59,47 @@ export type SiteSettings = {
 
 const REVALIDATE = 300; // seconds — ISR window for content endpoints
 
-async function getJson<T>(url: string): Promise<T | null> {
+/** Ответы, которые стоит повторить: лимит запросов, сбой прокси или Cloudflare. */
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+const RETRY_DELAY_MS = 500;
+const RETRY_TIMEOUT_MS = 8000;
+
+/** status 0 — сеть оборвалась или пришёл не JSON (страница ошибки прокси). */
+type JsonResult<T> = { ok: true; data: T } | { ok: false; status: number };
+
+async function fetchJsonOnce<T>(url: string, retry: boolean): Promise<JsonResult<T>> {
   try {
     const res = await fetch(url, {
       headers: { Accept: "application/json" },
       next: { revalidate: REVALIDATE },
+      // Повтор — с signal: одинаковые запросы за один рендер Next склеивает и вернул бы
+      // тот же неудачный ответ, а запрос с signal он не склеивает.
+      ...(retry ? { signal: AbortSignal.timeout(RETRY_TIMEOUT_MS) } : {}),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { ok: false, status: res.status };
     const ct = res.headers.get("content-type") || "";
-    if (!ct.includes("application/json")) return null;
-    return (await res.json()) as T;
+    if (!ct.includes("application/json")) return { ok: false, status: 0 };
+    return { ok: true, data: (await res.json()) as T };
   } catch {
-    return null;
+    return { ok: false, status: 0 };
   }
+}
+
+/**
+ * GET к API с одним повтором при временном сбое. Страницы блога рисует сервер Next,
+ * и все его запросы приходят в API с одного адреса: короткий всплеск (обход блога
+ * поисковиком) раньше упирался в лимит, и статья пропадала со страницы.
+ */
+async function fetchJson<T>(url: string): Promise<JsonResult<T>> {
+  const first = await fetchJsonOnce<T>(url, false);
+  if (first.ok || !(first.status === 0 || RETRY_STATUS.has(first.status))) return first;
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+  return fetchJsonOnce<T>(url, true);
+}
+
+async function getJson<T>(url: string): Promise<T | null> {
+  const result = await fetchJson<T>(url);
+  return result.ok ? result.data : null;
 }
 
 /**
@@ -90,14 +120,39 @@ export async function getArticles(): Promise<Article[]> {
   return toList<Article>(data);
 }
 
+function articleFrom(data: unknown): Article | null {
+  if (!data || typeof data !== "object") return null;
+  // Some backends wrap detail responses in `{ data: {...} }`.
+  const article = ((data as { data?: unknown }).data ?? data) as Article | null;
+  return article && typeof article === "object" && (article.slug || article.title) ? article : null;
+}
+
 /** Fetch a single article by slug (best-effort, returns null when missing). */
 export async function getArticle(slug: string): Promise<Article | null> {
   if (!slug) return null;
-  const data = await getJson<any>(apiUrl(`content/articles/${encodeURIComponent(slug)}/`));
-  if (!data) return null;
-  // Some backends wrap detail responses in `{ data: {...} }`.
-  const article = (data?.data ?? data) as Article;
-  return article && (article.slug || article.title) ? article : null;
+  return articleFrom(await getJson<unknown>(apiUrl(`content/articles/${encodeURIComponent(slug)}/`)));
+}
+
+/** Статью не удалось получить из-за сбоя API — это не «такой статьи нет». */
+export class ArticleUnavailableError extends Error {
+  constructor(slug: string, status: number) {
+    super(`blog article "${slug}" is unavailable: API status ${status || "network error"}`);
+    this.name = "ArticleUnavailableError";
+  }
+}
+
+/**
+ * Статья для страницы /blog/[slug]. null — только если API ответил «нет такой» (404);
+ * при сбое (лимит, 5xx, обрыв) — исключение, и страница отвечает 500. Раньше любой сбой
+ * превращался в 404, а на 404 поисковик выкидывает живую статью из выдачи; 500 он
+ * считает временным и заходит позже.
+ */
+export async function loadArticle(slug: string): Promise<Article | null> {
+  if (!slug) return null;
+  const result = await fetchJson<unknown>(apiUrl(`content/articles/${encodeURIComponent(slug)}/`));
+  if (result.ok) return articleFrom(result.data);
+  if (result.status === 404) return null;
+  throw new ArticleUnavailableError(slug, result.status);
 }
 
 /**
@@ -126,7 +181,8 @@ export async function getSiteSettings(): Promise<SiteSettings | null> {
 
 /** Best available cover image URL for an article (absolute or site-relative). */
 export function articleCover(a: Article): string {
-  return (a.cover || a.image || "").toString();
+  // cover_url — «внешний URL обложки» из админки: раньше сайт его не показывал.
+  return (a.cover || a.cover_url || a.image || "").toString();
 }
 
 /** Best available publish date (ISO string) for an article. */

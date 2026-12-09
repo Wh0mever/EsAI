@@ -3,6 +3,7 @@ import { SITE_URL } from "@/lib/seo/site";
 import { SEO_MODELS } from "@/lib/seo/models";
 import { SEO_FUNCTIONS } from "@/lib/seo/functions";
 import { getArticles, articleDate } from "@/lib/content";
+import { BLOG_LANGS, availableLangs, hreflangMap, langUrl } from "@/lib/blog/lang";
 import { CREATIVE_TOOLS } from "@/lib/creative/tools";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -58,6 +59,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: now,
     changeFrequency: "weekly" as const,
     priority,
+    // Блог на трёх языках (Fara 09.12.2026): версии списка — /blog?lang=en|kg.
+    ...(path === "/blog" ? { alternates: { languages: absoluteLanguages(hreflangMap("/blog", BLOG_LANGS)) } } : {}),
+  }));
+
+  // Английская и кыргызская версии списка блога — своими записями карты, с теми же
+  // hreflang-связями, что у /blog (одних ссылок xhtml:link поисковикам мало).
+  const blogLangPages: MetadataRoute.Sitemap = BLOG_LANGS.filter((l) => l !== "ru").map((l) => ({
+    url: `${SITE_URL}${langUrl("/blog", l)}`,
+    lastModified: now,
+    changeFrequency: "weekly" as const,
+    priority: 0.5,
+    alternates: { languages: absoluteLanguages(hreflangMap("/blog", BLOG_LANGS)) },
   }));
 
   const modelPages: MetadataRoute.Sitemap = SEO_MODELS.map((m) => ({
@@ -78,16 +91,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const articles = await getArticles();
   const articlePages: MetadataRoute.Sitemap = articles
     .filter((a) => a?.slug)
-    .map((a) => {
+    .flatMap((a) => {
       const d = articleDate(a);
       const lm = d ? new Date(d) : now;
-      return {
-        url: `${SITE_URL}/blog/${a.slug}`,
+      // Переведённая статья: у каждой языковой версии своя запись, все связаны hreflang.
+      const langs = availableLangs(a);
+      const path = `/blog/${a.slug}`;
+      const alternates =
+        langs.length > 1 ? { alternates: { languages: absoluteLanguages(hreflangMap(path, langs)) } } : {};
+      return langs.map((lang) => ({
+        url: `${SITE_URL}${langUrl(path, lang)}`,
         lastModified: Number.isNaN(lm.getTime()) ? now : lm,
         changeFrequency: "monthly" as const,
-        priority: 0.6,
-      };
+        priority: lang === "ru" ? 0.6 : 0.5,
+        ...alternates,
+      }));
     });
 
-  return [...home, ...modelPages, ...functionPages, ...staticPages, ...articlePages];
+  return [...home, ...modelPages, ...functionPages, ...staticPages, ...blogLangPages, ...articlePages];
+}
+
+function absoluteLanguages(map: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(map).map(([lang, path]) => [lang, `${SITE_URL}${path}`]));
 }

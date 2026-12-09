@@ -1,8 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CHAT_PATH } from "@/lib/nav/paths";
 import SeoShell from "@/components/seo/SeoShell";
-import { SITE_NAME, absoluteUrl } from "@/lib/seo/site";
-import { breadcrumbJsonLd } from "@/lib/seo/jsonLd";
+import { SITE_NAME, absoluteUrl, OG_IMAGE_META } from "@/lib/seo/site";
+import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo/jsonLd";
 import {
   getArticles,
   getSiteSettings,
@@ -10,9 +11,23 @@ import {
   articleDate,
   type Article,
 } from "@/lib/content";
+import {
+  BLOG_LANGS,
+  BLOG_TEXT,
+  articleLangView,
+  blogHref,
+  formatBlogDate,
+  hreflangMap,
+  htmlLang,
+  langUrl,
+  type BlogLang,
+} from "@/lib/blog/lang";
+import { blogLangFromRequest } from "@/lib/blog/serverLang";
 
 // Revalidate the list periodically; the underlying fetches are cached with ISR.
 export const revalidate = 300;
+
+type Search = { lang?: string | string[] };
 
 function toAbs(url: string): string {
   if (!url) return "";
@@ -20,30 +35,47 @@ function toAbs(url: string): string {
   return absoluteUrl(url);
 }
 
-function formatDate(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  try {
-    return d.toLocaleDateString("ru-RU", { year: "numeric", month: "long", day: "numeric" });
-  } catch {
-    return d.toISOString().slice(0, 10);
-  }
+// Список на языке посетителя (Fara 09.12.2026): подписи, заголовки и анонсы
+// переведённых статей; ?lang= в адресе — явный выбор языка (переключатель, hreflang).
+export async function generateMetadata(
+  { searchParams }: { searchParams: Promise<Search> }
+): Promise<Metadata> {
+  const { lang } = await blogLangFromRequest((await searchParams)?.lang);
+  const t = BLOG_TEXT[lang];
+  // Адрес версии на языке страницы, даже если язык выбран браузером или cookie.
+  const canonical = langUrl("/blog", lang);
+  return {
+    title: t.listMetaTitle,
+    description: t.listMetaDescription,
+    alternates: { canonical: absoluteUrl(canonical), languages: hreflangMap("/blog", BLOG_LANGS) },
+    openGraph: {
+      title: t.listMetaTitle,
+      description: t.listMetaDescription,
+      url: absoluteUrl(canonical),
+      siteName: SITE_NAME,
+      type: "website",
+      // openGraph страницы заменяет корневой целиком — картинку сайта указываем сами.
+      images: [OG_IMAGE_META],
+    },
+  };
 }
 
-function ArticleCard({ a }: { a: Article }) {
+function ArticleCard({ a, lang, explicit }: { a: Article; lang: BlogLang; explicit: boolean }) {
+  const view = articleLangView(a, lang);
+  const t = BLOG_TEXT[lang];
   const cover = toAbs(articleCover(a));
-  const date = formatDate(articleDate(a));
+  const date = formatBlogDate(articleDate(a), lang);
+  const title = view.title || a.slug;
   return (
     <Link
-      href={`/blog/${a.slug}`}
+      href={blogHref(a.slug, lang, explicit)}
       className="group flex flex-col rounded-2xl border border-border bg-surface overflow-hidden hover:border-accent/60 transition-colors"
     >
       {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={cover}
-          alt={a.title || ""}
+          alt={title}
           className="w-full aspect-[16/9] object-cover"
           loading="lazy"
         />
@@ -52,65 +84,84 @@ function ArticleCard({ a }: { a: Article }) {
           <img src="/esai-mark.svg" alt={SITE_NAME} className="h-10 opacity-50" />
         </div>
       )}
-      <div className="flex flex-col gap-2 p-5">
+      <div className="flex flex-col gap-2 p-5" lang={htmlLang(view.lang)}>
         <h2 className="text-lg font-bold leading-snug group-hover:text-accent-strong transition-colors">
-          {a.title}
+          {title}
         </h2>
-        {a.excerpt && <p className="text-sm text-muted leading-relaxed line-clamp-3">{a.excerpt}</p>}
-        {date && <p className="text-xs text-muted-2 mt-1">{date}</p>}
+        {view.excerpt && <p className="text-sm text-muted leading-relaxed line-clamp-3">{view.excerpt}</p>}
+        <p className="text-xs text-muted-2 mt-1 flex items-center gap-2" lang={htmlLang(lang)}>
+          {date && <span>{date}</span>}
+          {view.fallback && (
+            <span
+              title={t.onlyRussianShort}
+              className="rounded-full border border-border px-1.5 py-px text-[10px] font-semibold tracking-wide"
+            >
+              RU<span className="sr-only"> — {t.onlyRussianShort}</span>
+            </span>
+          )}
+        </p>
       </div>
     </Link>
   );
 }
 
-export default async function BlogListPage() {
+export default async function BlogListPage({ searchParams }: { searchParams: Promise<Search> }) {
   // Fetch list + settings in parallel; both are best-effort.
-  const [articles, settings] = await Promise.all([getArticles(), getSiteSettings()]);
+  const [articles, settings, { lang, explicit }] = await Promise.all([
+    getArticles(),
+    getSiteSettings(),
+    searchParams.then((sp) => blogLangFromRequest(sp?.lang)),
+  ]);
+  const t = BLOG_TEXT[lang];
 
   const breadcrumb = breadcrumbJsonLd([
-    { name: "Главная", url: "/" },
-    { name: "Блог", url: "/blog" },
+    { name: t.home, url: "/" },
+    { name: t.blog, url: langUrl("/blog", lang) },
   ]);
 
   return (
-    <SeoShell settings={settings}>
+    <SeoShell
+      settings={settings}
+      lang={lang}
+      langLinks={BLOG_LANGS.map((l) => ({ lang: l, href: `/blog?lang=${l}`, active: l === lang }))}
+    >
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumb) }}
       />
 
-      <nav aria-label="breadcrumbs" className="text-sm text-muted mb-6">
-        <ol className="flex flex-wrap items-center gap-1">
-          <li><Link href="/" className="hover:text-foreground">Главная</Link></li>
-          <li aria-hidden>/</li>
-          <li className="text-foreground">Блог</li>
-        </ol>
-      </nav>
+      <div lang={htmlLang(lang)}>
+        <nav aria-label={t.breadcrumbs} className="text-sm text-muted mb-6">
+          <ol className="flex flex-wrap items-center gap-1">
+            <li><Link href="/" className="hover:text-foreground">{t.home}</Link></li>
+            <li aria-hidden>/</li>
+            <li className="text-foreground">{t.blog}</li>
+          </ol>
+        </nav>
 
-      <header className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Блог {SITE_NAME}</h1>
-        <p className="mt-3 text-base sm:text-lg text-muted leading-relaxed">
-          Гайды по нейросетям, разбор моделей и советы, как выжать максимум из ИИ.
-        </p>
-      </header>
+        <header className="mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold leading-tight">{t.listTitle}</h1>
+          <p className="mt-3 text-base sm:text-lg text-muted leading-relaxed">{t.listLead}</p>
+        </header>
 
-      {articles.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-surface p-10 text-center text-muted">
-          <p>Скоро здесь появятся статьи.</p>
-          <Link
-            href={CHAT_PATH}
-            className="mt-4 inline-flex items-center rounded-full bg-accent text-on-accent font-semibold px-6 py-3 hover:bg-accent-strong transition-colors"
-          >
-            Открыть чат
-          </Link>
-        </div>
-      ) : (
-        <div className="grid sm:grid-cols-2 gap-5">
-          {articles.map((a) => (
-            <ArticleCard key={String(a.id ?? a.slug)} a={a} />
-          ))}
-        </div>
-      )}
+        {articles.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface p-10 text-center text-muted">
+            <p>{t.empty}</p>
+            <Link
+              href={CHAT_PATH}
+              className="mt-4 inline-flex items-center rounded-full bg-accent text-on-accent font-semibold px-6 py-3 hover:bg-accent-strong transition-colors"
+            >
+              {t.openChat}
+            </Link>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-5">
+            {articles.map((a) => (
+              <ArticleCard key={String(a.id ?? a.slug)} a={a} lang={lang} explicit={explicit} />
+            ))}
+          </div>
+        )}
+      </div>
     </SeoShell>
   );
 }

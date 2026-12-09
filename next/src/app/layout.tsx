@@ -19,6 +19,7 @@ import ChatSeoFallback from "@/components/chat/ChatSeoFallback";
 import AcademySeoFallback from "@/components/academy/AcademySeoFallback";
 import { homeJsonLd } from "@/lib/seo/jsonLd";
 import { localeFromAcceptLanguage } from "@/lib/localeDetect";
+import { htmlLang, parseBlogLang } from "@/lib/blog/lang";
 import { i18nSsrEnabled, routeI18n, type Language } from "@/i18n/settings";
 import { loadI18nResources } from "@/i18n/server";
 import { AuthHintProvider } from "@/components/bootstrap/AuthHint";
@@ -107,6 +108,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	const fpMerchantId = process.env.NEXT_PUBLIC_FREEDOM_PAY_MERCHANT_ID || process.env.FREEDOM_PAY_MERCHANT_ID || "";
 
 	const path = hdrs.get("x-esai-path");
+	// Блог: язык, заданный адресом (?lang=en — так эту версию объявляет hreflang), важнее
+	// языка интерфейса, иначе /blog/…?lang=en приходил поисковику с <html lang="ru">.
+	const blogPage = path === "/blog" || (path || "").startsWith("/blog/");
+	const blogLang = blogPage ? parseBlogLang(new URLSearchParams(hdrs.get("x-esai-search") || "").get("lang")) : null;
 	const authPath = (path || "").startsWith("/auth");
 	// /save?f=/media/… — в адресе путь к личному файлу, открыть его может любой со ссылкой.
 	// Метрика (webvisor, url:location.href) и gtag записали бы его в отчёты: здесь их нет.
@@ -131,7 +136,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 		) : null;
 
 	return (
-		<html lang={lang === "kg" ? "ky" : lang} className="dark" data-theme="dark" suppressHydrationWarning>
+		<html lang={blogLang ? htmlLang(blogLang) : lang === "kg" ? "ky" : lang} className="dark" data-theme="dark" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
 				{/* Яндекс.Метрика (id 111652637, запрос клиента) и Google tag (AW-18298490299).

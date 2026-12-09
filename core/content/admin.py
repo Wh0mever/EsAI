@@ -30,10 +30,25 @@ class BlogAdmin(admin.ModelAdmin):
         }),
     )
 
+    def save_model(self, request, obj, form, change):
+        """Как в новой админке: ручная правка перевода помечается (автоперевод её не затрёт),
+        опубликованная статья без перевода уходит в перевод сама."""
+        super().save_model(request, obj, form, change)
+        from .i18n import TRANSLATION_FIELDS, note_manual_edits
+        from .tasks import schedule_translation
+
+        edited = [field for field in TRANSLATION_FIELDS if change and field in form.changed_data]
+        if edited and note_manual_edits(obj, edited):
+            obj.save(update_fields=["translations"])
+        schedule_translation(obj, automatic=True)
+
     def make_published(self, request, queryset):
+        from .tasks import schedule_translation
+
         for post in queryset:
             post.is_published = True
             post.save()
+            schedule_translation(post, automatic=True)
     make_published.short_description = 'Опубликовать выбранные'
 
     def make_unpublished(self, request, queryset):

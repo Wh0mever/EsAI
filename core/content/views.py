@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.throttling import AnonRateThrottle
 from django.shortcuts import get_object_or_404
 
 from .models import BlogPost, SiteSettings, PageSeo
@@ -12,6 +13,34 @@ from .serializers import (
     SiteSettingsSerializer,
     PageSeoSerializer,
 )
+
+
+READ_RATE = "600/min"
+
+
+class ContentReadThrottle(AnonRateThrottle):
+    """Свой счётчик на чтение статей и настроек сайта вместо общего анонимного (30 в минуту).
+
+    Страницы блога собирает сервер Next, и все его запросы приходят с одного адреса
+    (адрес самого сервера: Next ходит за статьями через esai.kg). Под общим лимитом
+    обход блога поисковиком упирался в 429, и статья отдавалась пустой страницей:
+    в django.log за 7–8 декабря ~500 отказов на /api/content/articles/ с агентом node.
+    Ответы маленькие, только чтение опубликованного. Ставку можно сменить
+    через content_read в DEFAULT_THROTTLE_RATES (как academy_read у академии).
+
+    Только то, что читает сайт: список статей, статья и настройки сайта. Старые
+    /blog/ (все статьи целиком на трёх языках, без страниц) и /page-seo/ сайт не
+    вызывает — им остаётся общий анонимный лимит.
+    """
+
+    scope = "content_read"
+
+    def get_rate(self):
+        return self.THROTTLE_RATES.get(self.scope) or READ_RATE
+
+
+class _ContentReadThrottle:
+    throttle_classes = [ContentReadThrottle]
 
 
 class BlogPostListAPIView(APIView):
@@ -27,7 +56,7 @@ class BlogPostListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class ArticleListAPIView(ListAPIView):
+class ArticleListAPIView(_ContentReadThrottle, ListAPIView):
     """GET /api/content/articles/ — список опубликованных статей."""
     authentication_classes = []
     permission_classes = []
@@ -37,7 +66,7 @@ class ArticleListAPIView(ListAPIView):
         return BlogPost.objects.filter(is_published=True).order_by('-published_at', '-created_at')
 
 
-class ArticleDetailAPIView(RetrieveAPIView):
+class ArticleDetailAPIView(_ContentReadThrottle, RetrieveAPIView):
     """GET /api/content/articles/<slug>/ — опубликованная статья детально."""
     authentication_classes = []
     permission_classes = []
@@ -48,7 +77,7 @@ class ArticleDetailAPIView(RetrieveAPIView):
         return BlogPost.objects.filter(is_published=True)
 
 
-class SiteSettingsAPIView(APIView):
+class SiteSettingsAPIView(_ContentReadThrottle, APIView):
     """GET /api/content/site-settings/ — глобальные настройки сайта."""
     authentication_classes = []
     permission_classes = []
