@@ -1,20 +1,47 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FaArrowLeft } from "react-icons/fa6";
+import { FiBookOpen, FiExternalLink } from "react-icons/fi";
 import { CREATIVE_TOOLS, toolById, type CreativeTool } from "@/lib/creative/tools";
 import { CREATIVE_CATEGORIES } from "@/lib/nav/menu";
 import { CREATIVE_PATH } from "@/lib/nav/paths";
+import { FOCUS } from "./run/ui";
 import ToolArt from "./ToolArt";
 import ToolCard from "./ToolCard";
 
 /**
- * Куски страницы инструмента: шапка (картинка, название, описание), метка
- * «скоро» и соседние инструменты категории. Страница с формой — ToolView;
- * ToolSoon целиком — прежняя заглушка, когда инструмент закрыт.
+ * Куски страницы инструмента: шапка (картинка, название, описание, кнопка
+ * «Как пользоваться инструментом»), метка «скоро» и соседние инструменты
+ * категории. Страница с формой — ToolView; ToolSoon целиком — прежняя заглушка,
+ * когда инструмент закрыт.
  */
+
+/** «Как пользоваться инструментом»: статья блога в новой вкладке (Fara 09.12). Видна всем —
+ *  и гостю, и пока проверяется доступ, и у закрытого инструмента. */
+export function ToolGuideLink({ tool }: { tool: CreativeTool }) {
+  const { t } = useTranslation("creative");
+  return (
+    <a
+      href={tool.guide}
+      target="_blank"
+      rel="noopener"
+      data-guide={tool.id}
+      className={clsx(
+        "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:border-[#F5C518]/60",
+        FOCUS,
+      )}
+    >
+      <FiBookOpen aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent-text)]" />
+      {t("tool.guide", { defaultValue: "Как пользоваться инструментом" })}
+      <FiExternalLink aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+      <span className="sr-only"> {t("tool.new_tab", { defaultValue: "(откроется в новой вкладке)" })}</span>
+    </a>
+  );
+}
 
 /** Ссылка «Все инструменты». */
 export function ToolBack() {
@@ -30,8 +57,9 @@ export function ToolBack() {
   );
 }
 
-/** Первый экран: картинка, категория, название, описание; slot — под описанием. */
-export function ToolHero({ tool, children }: { tool: CreativeTool; children?: ReactNode }) {
+/** Первый экран: картинка, категория, название, описание; под описанием — строка кнопок
+ *  («Как пользоваться» первой, следом actions: цена, «Мои работы»), ниже — children. */
+export function ToolHero({ tool, actions, children }: { tool: CreativeTool; actions?: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation("creative");
   const tHome = useTranslation("home").t;
   const cat = CREATIVE_CATEGORIES.find((c) => c.id === tool.cat)!;
@@ -56,6 +84,10 @@ export function ToolHero({ tool, children }: { tool: CreativeTool; children?: Re
             ? t("tool.output_image", { defaultValue: "Результат: изображение" })
             : t("tool.output_video", { defaultValue: "Результат: видео" })}
         </p>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <ToolGuideLink tool={tool} />
+          {actions}
+        </div>
         {children}
       </div>
     </section>

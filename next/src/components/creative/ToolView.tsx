@@ -117,24 +117,26 @@ export default function ToolView({ id }: { id: string }) {
   return (
     <main className="mx-auto max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32 lg:px-8">
       <ToolBack />
-      <ToolHero tool={tool}>
-        {gate.kind === "checking" && <Skeleton className="mt-6 h-12 max-w-xs" />}
-        {gate.kind === "soon" && <SoonNotice />}
-        {gate.kind === "form" && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            {priceHint != null && (
+      <ToolHero
+        tool={tool}
+        actions={
+          <>
+            {gate.kind === "checking" && <Skeleton className="h-9 w-32" />}
+            {gate.kind === "form" && priceHint != null && (
               <span className="inline-flex min-h-9 items-center rounded-lg bg-[#F5C518]/15 px-3 text-sm font-semibold text-[var(--accent-text)]">
                 {ct("run.price_hint", { n: priceHint })}
               </span>
             )}
-            {showWorks && (
+            {gate.kind === "form" && showWorks && (
               <a href="#works" className={clsx("inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:border-[#F5C518]/60", FOCUS)}>
                 <FiArrowDown aria-hidden="true" className="size-3.5" />
                 {ct("run.tab_works")}
               </a>
             )}
-          </div>
-        )}
+          </>
+        }
+      >
+        {gate.kind === "soon" && <SoonNotice />}
       </ToolHero>
 
       {gate.kind === "checking" && (

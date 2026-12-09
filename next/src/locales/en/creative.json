@@ -20,7 +20,9 @@
 		"soon_text": "We are preparing this tool. Meanwhile, try other EsAI sections.",
 		"output_image": "Output: image",
 		"output_video": "Output: video",
-		"other": "More tools in this category"
+		"other": "More tools in this category",
+		"guide": "How to use this tool",
+		"new_tab": "(opens in a new tab)"
 	},
 	"hub": {
 		"meta_title": "EsAI — everything for creating and working with AI: chat, video, cartoons, images",
