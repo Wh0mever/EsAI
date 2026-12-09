@@ -295,3 +295,73 @@ class JsonTests(SimpleTestCase):
         veo = caps.to_json(make_caps("google/veo-3.1-fast"))
         self.assertEqual(veo["ref_forces_duration"], 8)
         self.assertTrue(veo["negative"])
+
+
+class NewModelsDec09Tests(SimpleTestCase):
+    """Fara 09.12.2026: HappyWan Prime, Seedance 2.5 Flash, Nano Banana 3 (каталог OpenRouter 10.12)."""
+
+    HAPPYWAN_PRIME = {
+        "id": "alibaba/happywan-prime",
+        "supported_durations": list(range(2, 46)),
+        "supported_resolutions": ["480p", "720p", "1080p"],
+        "supported_aspect_ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+        "supported_frame_images": ["first_frame", "last_frame"],
+        "generate_audio": True,
+        "seed": True,
+        "allowed_passthrough_parameters": ["reference_task_type"],
+    }
+    SEEDANCE_25_FLASH = {
+        "id": "bytedance/seedance-2.5-flash",
+        "supported_durations": [-1, *range(4, 31)],
+        "supported_resolutions": ["480p", "720p"],
+        "supported_aspect_ratios": ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
+        "supported_frame_images": ["first_frame", "last_frame"],
+        "generate_audio": True,
+        "seed": True,
+        "allowed_passthrough_parameters": ["watermark", "req_key", "output_format"],
+    }
+
+    def test_lookup(self):
+        self.assertEqual(caps.lookup("alibaba/happywan-prime"), ("happywan", None))
+        self.assertEqual(caps.lookup("alibaba/happywan"), ("happywan", None))
+        self.assertEqual(caps.lookup("bytedance/seedance-2.5-flash"), ("seedance25", None))
+        self.assertEqual(caps.lookup("google/gemini-nano-banana-3"),
+                         ("nano_banana_2", caps.IMAGE_REFS_VERIFIED))
+        self.assertEqual(caps.lookup("google/gemini-nano-banana-2.1:batch")[0], "nano_banana_2")
+
+    def test_happywan_prime(self):
+        c = make_caps("alibaba/happywan-prime", spec=self.HAPPYWAN_PRIME)
+        self.assertEqual((c.kind, c.family), ("video", "happywan"))
+        self.assertEqual(c.durations, tuple(range(2, 46)))
+        self.assertEqual(c.resolutions, ("480p", "720p", "1080p"))
+        self.assertEqual(c.frames, frozenset({"first_frame", "last_frame"}))
+        self.assertTrue(c.audio)
+        self.assertTrue(c.seed)
+        # Референсы через OpenRouter не пробовали, негатива в passthrough нет.
+        self.assertFalse(c.refs_enabled)
+        self.assertFalse(c.negative)
+
+    def test_happywan_refs_cannot_be_switched_on_by_admin(self):
+        c = make_caps("alibaba/happywan-prime", overrides={"refs_verified": "2026-12-10", "max_image_refs": 3},
+                      spec=self.HAPPYWAN_PRIME)
+        self.assertEqual(c.max_image_refs, 0)
+
+    def test_seedance_25_flash(self):
+        c = make_caps("bytedance/seedance-2.5-flash", spec=self.SEEDANCE_25_FLASH)
+        self.assertEqual(c.family, "seedance25")
+        # -1 у вендора — «длительность по выбору модели», в студии её нет.
+        self.assertEqual(c.durations, tuple(range(4, 31)))
+        self.assertEqual(c.resolutions, ("480p", "720p"))
+        self.assertEqual(c.frames, frozenset({"first_frame", "last_frame"}))
+        self.assertIsNone(c.verified)
+        self.assertEqual(c.max_image_refs, 0)
+        # После пробы админка включает референсы так же, как у Seedance 2.5.
+        probed = make_caps("bytedance/seedance-2.5-flash", overrides={"refs_verified": "2026-12-10"},
+                           spec=self.SEEDANCE_25_FLASH)
+        self.assertEqual(probed.max_image_refs, 9)
+
+    def test_nano_banana_3(self):
+        c = caps.for_model(model("google/gemini-nano-banana-3"))
+        self.assertEqual((c.kind, c.family), ("image", "nano_banana_2"))
+        self.assertEqual(c.max_image_refs, 6)
+        self.assertEqual(c.mention_template, "image {n}")

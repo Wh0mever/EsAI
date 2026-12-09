@@ -189,7 +189,9 @@ def _is_image_gen_model(model_ref) -> bool:
     name = str(model_ref or "").lower().split(":")[0]
     parts = name.split("/")
     tail = parts[1] if len(parts) > 1 else parts[0]
-    return "image" in tail
+    # google/gemini-nano-banana-3 (и 2.1) — первые рисующие id без слова «image»:
+    # без этой проверки чат отправил бы их как текстовую модель, без картинки в ответе.
+    return "image" in tail or "nano-banana" in tail
 
 
 # _is_flux_image_model / _flux_charge_credits: см. импорт из .model_billing

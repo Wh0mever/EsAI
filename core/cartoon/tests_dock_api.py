@@ -642,7 +642,11 @@ class DefaultsAdminTests(DockBase):
         body = self.staff.get(self.url).json()
         self.assertEqual((body["model"], body["resolution"], body["duration"]), (MINI, "480p", 5))
         self.assertEqual(body["effective"]["source"], "settings")
-        self.assertEqual([m["id"] for m in body["models"]][:4], [MINI, FAST, S20, S25])
+        # 2.5 Flash (Fara 09.12.2026) известна коду и стоит между 2.0 и 2.5; строки у неё в тесте нет.
+        ids = [m["id"] for m in body["models"]]
+        self.assertEqual(ids[:5], [MINI, FAST, S20, "bytedance/seedance-2.5-flash", S25])
+        flash = body["models"][3]
+        self.assertEqual((flash["exists"], flash["offered"], flash["short"]), (False, False, "Seedance 2.5 Flash"))
         self.assertEqual(body["warnings"], [])
         self.assertEqual(body["stored"], {"model": False, "resolution": False, "duration": False})
 

@@ -191,6 +191,14 @@ FAMILIES: dict[str, Family] = {
         frames_with_refs="none", mention_template="Image {n}", mention_style="none",
         prompt_soft_words=150, prompt_hard_chars=5000, prompt_lang="any", eta_s=180,
         fallback_durations=tuple(range(2, 31))),
+    # HappyWan (Alibaba, 07.12.2026): 2–45 с, первый и последний кадр, звук. Референсы
+    # вендор заявляет (reference_task_type), но через OpenRouter их никто не пробовал —
+    # выключены, как у Wan 3.0; негатива в allowed_passthrough_parameters нет.
+    "happywan": Family(
+        kind=KIND_VIDEO, frames=_BOTH, vendor_max_image_refs=0, enabled_refs=0,
+        frames_with_refs="none", mention_template="Image {n}", mention_style="none",
+        prompt_soft_words=150, prompt_hard_chars=5000, prompt_lang="any", eta_s=180,
+        fallback_durations=tuple(range(2, 46))),
     "grok": Family(
         kind=KIND_VIDEO, frames=_FIRST, vendor_max_image_refs=7, enabled_refs=7,
         frames_with_refs="block", mention_template="<IMAGE_{n}>", mention_style="indexed",
@@ -232,6 +240,8 @@ MODELS: dict[str, tuple[str, str | None]] = {
     "bytedance/seedance-2.0-fast": ("seedance2", None),
     "bytedance/seedance-2.0-mini": ("seedance2", None),
     "bytedance/seedance-2.5": ("seedance25", None),
+    # Быстрый и дешёвый Seedance 2.5 (480p/720p, 4–30 с). Референсы — после пробы.
+    "bytedance/seedance-2.5-flash": ("seedance25", None),
     "google/veo-3.1": ("veo", None),
     "google/veo-3.1-fast": ("veo", None),
     "google/veo-3.1-lite": ("veo_lite", None),
@@ -243,11 +253,16 @@ MODELS: dict[str, tuple[str, str | None]] = {
     "alibaba/wan-2.7": ("wan27", None),
     "alibaba/wan-3.0": ("wan30", None),
     "alibaba/wan-3.0-prime": ("wan30", None),
+    "alibaba/happywan": ("happywan", None),
+    "alibaba/happywan-prime": ("happywan", None),
     "x-ai/grok-imagine-video": ("grok", None),
     "runway/gen-4.5": ("runway", None),
     "google/gemini-2.5-flash-image": ("nano_banana", IMAGE_REFS_VERIFIED),
     "google/gemini-3.1-flash-image": ("nano_banana_2", IMAGE_REFS_VERIFIED),
     "google/gemini-3-pro-image": ("nano_banana_2", IMAGE_REFS_VERIFIED),
+    # Nano Banana 2.1 и 3 — тот же chat-интерфейс и те же фото-образцы, что у Nano Banana 2.
+    "google/gemini-nano-banana-2.1": ("nano_banana_2", IMAGE_REFS_VERIFIED),
+    "google/gemini-nano-banana-3": ("nano_banana_2", IMAGE_REFS_VERIFIED),
     "black-forest-labs/flux.2-pro": ("flux2", IMAGE_REFS_VERIFIED),
     "black-forest-labs/flux.2-flex": ("flux2", IMAGE_REFS_VERIFIED),
     "black-forest-labs/flux.2-max": ("flux2", IMAGE_REFS_VERIFIED),

@@ -119,10 +119,11 @@ function isImageGen(m: AiModel): boolean {
   // слова "image" нет, попадала в группу «Изображения», но фильтром «Текст»
   // при этом считалась текстовой — группа была, а моделей в ней не было.
   if ((m.category || "").toLowerCase() === "image") return true;
-  // google/gemini-2.5-flash-image → второй сегмент содержит "image" = генерация картинок
+  // google/gemini-2.5-flash-image → второй сегмент содержит "image" = генерация картинок;
+  // google/gemini-nano-banana-3 — рисует, хотя слова "image" в id нет (как ai/handlers.py).
   const id = (m.openrouter_id || "").toLowerCase();
   const seg = id.split("/")[1] || "";
-  return seg.includes("image");
+  return seg.includes("image") || seg.includes("nano-banana");
 }
 function isVideoGen(m: AiModel): boolean {
   return (m.category || "").toLowerCase() === "video";
