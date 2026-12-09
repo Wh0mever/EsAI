@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHAT_PATH } from "@/lib/nav/paths";
 import Cookies from "js-cookie";
 import { useTranslation } from "react-i18next";
 import { trackRegistration } from "@/tools/analytics";
 import { takeReturnPath } from "@/tools/authNext";
 import { markWelcome } from "@/components/onboarding/welcomeFlag";
+
+// Куда уводить после соц-входа, если страница входа не запомнила «куда»: на главную —
+// и нового пользователя (приветственное окно), и вернувшегося (Fara 09.12.2026).
+const AFTER_AUTH = "/";
 
 /**
  * AuthCallback — принимает JWT из соц-входа (query `?access&refresh&user`),
@@ -28,7 +31,7 @@ export default function AuthCallback() {
   useEffect(() => {
     let navigated = false;
     // Куда уводят страховки ниже (bfcache, таймаут): туда же, куда и основной путь.
-    let dest = CHAT_PATH;
+    let dest = AFTER_AUTH;
     const go = (url: string) => {
       if (navigated) return;
       navigated = true;
@@ -56,10 +59,11 @@ export default function AuthCallback() {
       } catch {}
 
       // Новый соц-пользователь (бэк прислал welcome=1) — на главную, к
-      // приветственному окну (Fara 06.12.2026); вернувшийся — как раньше, в чат.
+      // приветственному окну (Fara 06.12.2026); вернувшийся — тоже на главную,
+      // а не в чат (Fara 09.12.2026).
       const isNew = Boolean(get("welcome"));
-      let nextUrl = isNew ? "/" : "/dashboard/text-chat";
-      dest = isNew ? "/" : CHAT_PATH;
+      let nextUrl = AFTER_AUTH;
+      dest = AFTER_AUTH;
 
       const secure = window.location.protocol === "https:";
 
@@ -97,7 +101,7 @@ export default function AuthCallback() {
         go("/auth/signin");
       }
     } catch {
-      go(CHAT_PATH);
+      go(AFTER_AUTH);
     }
 
     // Вкладка вернулась из bfcache (частый кейс in-app браузеров) → уводим.
@@ -123,7 +127,7 @@ export default function AuthCallback() {
     <div className="w-full min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6 text-center">
       <span className="text-muted">{t("common.processing", { defaultValue: "Обработка..." })}</span>
       {stuck && (
-        <a href={CHAT_PATH} className="text-accent-strong underline underline-offset-2">
+        <a href={AFTER_AUTH} className="text-accent-strong underline underline-offset-2">
           {t("common.continue", { defaultValue: "Продолжить" })}
         </a>
       )}

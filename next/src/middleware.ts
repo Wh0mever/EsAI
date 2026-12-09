@@ -244,12 +244,12 @@ export async function middleware(request: NextRequest) {
     res = NextResponse.redirect(new URL(`/auth/signin?next=${nextUrl}`, request.url));
   } else if (isAuthRoute && hasAccess) {
     // Уже вошёл — уводим со входа туда, куда его и собирались вернуть (?next=),
-    // а не всегда в чат. Только живой access: иначе мёртвый refresh давал бы
-    // петлю signin → dashboard → signin.
+    // а без «куда» — на главную, как после самого входа (Fara 09.12.2026: не в чат).
+    // Только живой access: иначе мёртвый refresh давал бы петлю signin → … → signin.
     // Проверка общая с клиентом (tools/returnPath): «/%09/evil.example» без неё
     // уводил вошедшего человека на чужой сайт. Сверяем с origin самого запроса —
     // за nginx он внутренний, но и цель разбирается от него же.
-    const target = safeReturnPath(request.nextUrl.searchParams.get('next'), request.url) || '/dashboard/text-chat';
+    const target = safeReturnPath(request.nextUrl.searchParams.get('next'), request.url) || '/';
     res = NextResponse.redirect(new URL(target, request.url));
     // Пришёл по ссылке с промокодом, уже войдя: код не теряем — его применит
     // components/bootstrap/PromoAutoApply на следующей странице.

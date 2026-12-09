@@ -18,11 +18,12 @@ import { deviceKeyHeader } from "@/tools/deviceKey";
 import { rememberReturnPath, takeReturnPath } from "@/tools/authNext";
 import { markWelcome } from "@/components/onboarding/welcomeFlag";
 
-// Куда вести после входа, если «куда» не задано. Новый пользователь — на главную,
-// там его встречает приветственное окно (Fara 06.12.2026: «после регистрации — на
-// esai.kg, а не в ИИ-чат»); вернувшийся — как раньше, в чат.
+// Куда вести после входа, если «куда» не задано: всех — на главную. Новый пользователь
+// там видит приветственное окно (Fara 06.12.2026: «после регистрации — на esai.kg, а не
+// в ИИ-чат»); вернувшийся — тоже на главную, не в чат (Fara 09.12.2026: «после входа так
+// же в чат идёт переход»).
 const AFTER_SIGNUP = "/";
-const AFTER_LOGIN = "/dashboard/text-chat";
+const AFTER_LOGIN = "/";
 
 const INPUT_CLASS =
 	"w-full rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted-2 text-sm px-4 py-3 focus:border-accent focus:outline-none transition-colors";
