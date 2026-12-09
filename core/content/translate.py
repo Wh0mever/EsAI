@@ -132,7 +132,7 @@ _FENCE = re.compile(r"^```(?:markdown|md)?[ \t]*\n(.*)\n```$", re.S)
 LANGUAGE_WHY = {
     ("en", i18n.COPY): "в английском переводе осталась кириллица",
     ("en", i18n.WRONG): "вместо английского — кыргызский текст",
-    ("kg", i18n.COPY): "не похоже на кыргызский: нет букв ң, ө, ү",
+    ("kg", i18n.COPY): "похоже на русский, а не на кыргызский текст (русские слова, мало букв ң, ө, ү)",
     ("kg", i18n.WRONG): "вместо кыргызского — текст латиницей",
 }
 
@@ -220,7 +220,7 @@ def translate_fields(fields: dict, lang: str) -> tuple[dict, str]:
         if not got:
             raise TranslateError(f"нет перевода поля {key}")
         why = check_language(got, lang, str(value or ""))
-        if not why and key == "title" and i18n.title_problem(got, lang):
+        if not why and key == "title" and i18n.title_problem(got, lang, str(value or "")):
             why = LANGUAGE_WHY[(lang, i18n.COPY)]
         if why:
             raise TranslateError(f"{key}: {why}")

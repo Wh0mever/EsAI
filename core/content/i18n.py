@@ -40,13 +40,42 @@ LANG_MIN_LETTERS = 40
 # Английский: кириллицы не больше этой доли букв (названия интерфейса в кавычках — можно).
 EN_MAX_CYRILLIC = 0.15
 # Кыргызский: буквы ң, ө, ү — в живом тексте их 3–6 % букв, в русском нет вовсе.
-# Нужна хотя бы одна на 250 букв (если букв от KG_MIN_LETTERS).
+# В длинном тексте (от KG_MARKS_MIN_CYRILLIC кириллических букв) нужна хотя бы одна на
+# KG_LETTERS_PER_MARK кириллических букв: латиница (названия, промпты) их не содержит.
 KG_MIN_LETTERS = 80
 KG_LETTERS_PER_MARK = 250
+# Короткий текст (анонс, заголовок) может обойтись без ң, ө, ү: «Кантип баштоо керек, кандай
+# моделдер бар» — 10.12.2026 так был забракован верный анонс. Его судим по словам (_looks_russian).
+KG_MARKS_MIN_CYRILLIC = 250
+# Слова русского оригинала: короткий текст, в котором их не меньше этой доли (среди слов от 4 букв),
+# — русский, если в нём нет ни одного кыргызского признака.
+KG_SOURCE_OVERLAP = 0.75
 
 _CYRILLIC = re.compile(r"[А-Яа-яЁёҢңӨөҮү]")
 _LETTER = re.compile(r"[^\W\d_]")
 _KYRGYZ = re.compile(r"[ңөүҢӨҮ]")
+# Слово с приклеенным апострофом или дефисом: «Claude'до», «VPN-сиз», «2026-жылы», «что-то».
+_TOKEN = re.compile(r"[\w'’ʼ`-]+")
+_NOT_CYRILLIC = re.compile(r"[^А-Яа-яЁёҢңӨөҮү'’ʼ`-]")
+_JOINER = re.compile(r"[-'’ʼ`]+")
+# Частые служебные слова: в русском тексте они есть почти в каждой фразе, в кыргызском их нет.
+# Слова, которые есть и в кыргызском («же» — «или», «он» — «десять», «от» — «огонь», «из» — «след»,
+# «да», «а», «бы»), сюда не входят.
+_RU_WORDS = frozenset((
+    "и", "в", "во", "на", "не", "что", "как", "для", "это", "по", "с", "со", "без", "или", "до",
+    "за", "к", "ко", "о", "об", "у", "так", "все", "всё", "вы", "мы", "она", "они", "оно", "его",
+    "её", "ее", "их", "есть", "будет", "можно", "нужно", "только", "уже", "ещё", "еще", "если",
+    "чтобы", "когда", "где", "который", "которая", "которое", "которые", "какой", "какая", "какие",
+    "также", "тоже", "при", "через", "после", "чем", "вам", "вас", "ваш", "ваши", "свой", "свои",
+    "один", "одна", "одно", "одном", "одной", "этот", "эта", "эти", "этого", "более", "очень",
+    "даже", "но", "ли", "под", "над", "про", "между", "перед",
+))
+_KG_WORDS = frozenset((
+    "жана", "менен", "үчүн", "бул", "деп", "эмес", "болот", "керек", "кантип", "кандай", "эмне",
+    "бир", "дагы", "бар", "жок", "сиз", "сизге", "сизди", "сиздин", "биз", "биздин", "алар", "анын",
+    "аны", "кайсы", "бардык", "аркылуу", "боюнча", "болуп", "эле", "гана", "ошол", "бирок", "болсо",
+    "экен", "ал", "мен", "мында", "андан", "бирге", "тууралуу", "эми", "башка", "ар",
+))
 
 
 def _norm(value) -> str:
@@ -100,9 +129,50 @@ def language_problem(text, lang: str, source: str = "") -> str | None:
         source_share = _cyrillic_share(str(source or ""))
         if share < 0.5 and (source_share is None or share < source_share * 0.5):
             return WRONG
-        if letters >= KG_MIN_LETTERS and kyrgyz * KG_LETTERS_PER_MARK < letters:
+        if cyrillic >= KG_MARKS_MIN_CYRILLIC:
+            if kyrgyz * KG_LETTERS_PER_MARK < cyrillic:
+                return COPY
+        elif _looks_russian(text, source):
             return COPY
     return None
+
+
+def _cyrillic_words(text) -> list:
+    """Кириллические слова текста в нижнем регистре. Окончание, приклеенное к латинскому названию
+    или числу («Claude'до», «VPN-сиз», «2026-жылы»), — не слово: «до» там не русский предлог.
+    У слова с дефисом или апострофом берётся первая часть («что-то» → «что»)."""
+    words = []
+    for token in _TOKEN.findall(str(text or "")):
+        if _NOT_CYRILLIC.search(token):
+            continue
+        head = _JOINER.split(token.strip("-'’ʼ`"), 1)[0]
+        if head:
+            words.append(head.lower())
+    return words
+
+
+def _looks_russian(text, source: str = "") -> bool:
+    """Короткий текст на месте кыргызского — русский ли он.
+
+    В коротком кыргызском тексте букв ң, ө, ү может не оказаться вовсе, поэтому судим по словам:
+    русский — когда русских служебных слов хотя бы два и больше, чем кыргызских слов и слов
+    с ң, ө, ү; или когда кыргызских признаков нет совсем, а слова почти все из русского
+    оригинала (source).
+    """
+    words = _cyrillic_words(text)
+    if not words:
+        return False
+    kyrgyz = sum(1 for word in words if word in _KG_WORDS or _KYRGYZ.search(word))
+    russian = sum(1 for word in words if word in _RU_WORDS)
+    if russian >= 2 and russian > kyrgyz:
+        return True
+    if kyrgyz or not source:
+        return False
+    source_words = set(_cyrillic_words(source))
+    long_words = [word for word in words if len(word) >= 4]
+    if len(long_words) < 2:
+        return False
+    return sum(1 for word in long_words if word in source_words) >= len(long_words) * KG_SOURCE_OVERLAP
 
 
 def state(post, lang: str) -> str:
@@ -210,19 +280,24 @@ def _field_needs(post, lang: str, kind: str, ru_field: str) -> bool:
     if _meta(post, lang).get(f"{kind}_manual"):
         return False
     if kind == "title":
-        return title_problem(now, lang)
+        return title_problem(now, lang, ru)
     return language_problem(now, lang, ru) is not None
 
 
-def title_problem(title, lang: str) -> bool:
+def title_problem(title, lang: str, source: str = "") -> bool:
     """Заголовок короткий — общее правило о языке его не меряет. Английский заголовок, в котором
-    кириллица — больше половины букв, это русский заголовок. Кыргызский по нескольким словам
-    от русского не отличить: его ловит только точное совпадение с русским."""
-    if lang != "en":
-        return False
+    кириллица — больше половины букв, это русский заголовок. Кыргызский — русский по словам
+    (_looks_russian): русские служебные слова или слова русского заголовка source без единого
+    кыргызского признака. Точное совпадение с русским ловится и без этого."""
     text = str(title or "")
     letters = len(_LETTER.findall(text))
-    return letters >= 8 and len(_CYRILLIC.findall(text)) * 2 > letters
+    if letters < 8:
+        return False
+    if lang == "en":
+        return len(_CYRILLIC.findall(text)) * 2 > letters
+    if lang == "kg":
+        return _looks_russian(text, source)
+    return False
 
 
 def title_needs(post, lang: str) -> bool:
