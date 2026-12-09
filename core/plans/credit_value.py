@@ -466,9 +466,22 @@ def compute_package_value(package) -> dict:
     """
     total_credits = int(getattr(package, "tokens", 0) or 0) + \
         int(getattr(package, "bonus_tokens", 0) or 0)
+    return value_for_credits(total_credits, unit_costs())
 
-    result: dict = {}
-    for category in ("text", "image", "video", "document"):
+
+VALUE_CATEGORIES = ("text", "image", "video", "document")
+
+
+def unit_costs(categories=VALUE_CATEGORIES) -> dict:
+    """{категория: (кредитов за единицу, имя эталонной модели)} — основа «До N …».
+
+    Одна и та же для пакетов и для подписок (Fara 09.12: карточки подписок «по
+    аналогии с тарифами покупки кредитов»): эталонная модель категории из админки,
+    у видео — самый короткий и дешёвый ролик этой модели. Категории без модели или
+    без цены в ответе нет.
+    """
+    out: dict = {}
+    for category in categories:
         model = get_reference_model(category)
         if model is None:
             continue
@@ -478,19 +491,27 @@ def compute_package_value(package) -> dict:
             per_unit = _video_credits_cheapest(model) or per_unit
         if not per_unit or per_unit <= 0:
             continue
+        out[category] = (Decimal(per_unit), model.name)
+    return out
+
+
+def value_for_credits(total_credits: int, units: dict) -> dict:
+    """{категория: {count, unit_model_name}}: сколько единиц даёт total_credits по unit_costs()."""
+    result: dict = {}
+    for category, (per_unit, model_name) in units.items():
         count = int(
-            (Decimal(total_credits) / per_unit).to_integral_value(rounding=ROUND_FLOOR)
+            (Decimal(int(total_credits or 0)) / per_unit).to_integral_value(rounding=ROUND_FLOOR)
         )
         if count < 1:
-            # Пакет не даёт НИ ОДНОЙ целой единицы этой категории на эталонной
+            # Кредитов не хватает НИ НА ОДНУ целую единицу этой категории на эталонной
             # модели (см. docstring estimate_model_usage_cost про Veo 3.1/Sora 2
-            # Pro и т.п.) — как "нет данных" для этой категории у этого пакета,
-            # а не карточка "До 0 видео/картинок". Симметрично с пропуском
-            # категорий без эталонной модели/тарифа выше.
+            # Pro и т.п.) — как "нет данных" для этой категории, а не карточка
+            # "До 0 видео/картинок". Симметрично с пропуском категорий без
+            # эталонной модели/тарифа в unit_costs().
             continue
         result[category] = {
             "count": count,
-            "unit_model_name": model.name,
+            "unit_model_name": model_name,
         }
     return result
 

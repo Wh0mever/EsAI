@@ -28,9 +28,11 @@ import {
   draftBody,
   draftOf,
   marginTone,
+  money,
   num,
   pct,
   previewPeriod,
+  reachText,
   som,
   subState,
   typedNumber,
@@ -43,6 +45,7 @@ import {
   type Overview,
   type PeriodEcon,
   type PlanDraft,
+  type ReachUnit,
   type RecentSub,
   type Unit,
 } from "./subscriptionsAdmin";
@@ -483,6 +486,7 @@ function PlanItem({
 }) {
   const econ = overview.economics.available ? (overview.economics.plans[plan.id] ?? {}) : null;
   const perWeek = unitsPerWeek(plan.weeklyCredits, overview.units).slice(0, 4);
+  const onSite = reachText(plan.weeklyCredits, overview.reach);
   return (
     <li className="rounded-xl border border-border bg-surface-2/40 p-4">
       <div className="flex items-start justify-between gap-3">
@@ -501,6 +505,11 @@ function PlanItem({
             неделю
             {plan.description ? ` · ${plan.description}` : ""}
           </div>
+          {onSite && (
+            <div className="mt-1 text-[11px] text-muted">
+              На карточке сайта: <span className="font-medium text-foreground">{onSite}</span> в неделю
+            </div>
+          )}
           {perWeek.length > 0 && (
             <div className="mt-1 text-[11px] text-muted-2">
               В неделю: {perWeek.map((r) => `≈ ${num(r.perWeek)} × ${r.label}`).join(" · ")}
@@ -575,6 +584,7 @@ export function PlansCard({ overview, canEdit, onSave }: { overview: Overview; c
           codesTaken={overview.plans.filter((p) => p.id !== plan?.id).map((p) => p.code)}
           assumptions={overview.economics.available ? overview.economics.assumptions : null}
           units={overview.units}
+          reach={overview.reach}
           onClose={() => setEditing(null)}
           onSave={async (body, okText) => {
             const res = await onSave(plan?.id ?? null, body, okText);
@@ -621,6 +631,7 @@ function PlanDialog({
   codesTaken,
   assumptions,
   units,
+  reach,
   onClose,
   onSave,
 }: {
@@ -629,6 +640,7 @@ function PlanDialog({
   codesTaken: string[];
   assumptions: Assumptions | null;
   units: Unit[];
+  reach: ReachUnit[];
   onClose: () => void;
   onSave: (body: Record<string, unknown>, okText: string) => Promise<SaveResult>;
 }) {
@@ -667,6 +679,7 @@ function PlanDialog({
     };
   });
   const perWeek = weekly && Number.isInteger(weekly) ? unitsPerWeek(weekly, units) : [];
+  const onSite = weekly && Number.isInteger(weekly) ? reachText(weekly, reach) : "";
   const monthPrice = typedNumber(draft.price_month);
   const yearPrice = typedNumber(draft.price_year);
   const yearSaving =
@@ -818,6 +831,11 @@ function PlanDialog({
             )}
           </ul>
         )}
+        {onSite && (
+          <p className="mt-2 text-[11px] text-muted">
+            На карточке сайта: <span className="font-medium text-foreground">{onSite}</span> в неделю
+          </p>
+        )}
         {perWeek.length > 0 && (
           <p className="mt-2 text-[11px] text-muted-2">
             В неделю: {perWeek.map((r) => `≈ ${num(r.perWeek)} × ${r.label}`).join(" · ")}
@@ -886,7 +904,7 @@ export function RecentCard({ recent }: { recent: RecentSub[] }) {
                     <td className={TD_TEXT}>{s.plan}</td>
                     <td className={TD_TEXT}>{PERIOD_LABEL[s.period]}</td>
                     <td className={TD}>{num(s.weeklyCredits)}</td>
-                    <td className={TD}>{som(s.price)}</td>
+                    <td className={TD}>{money(s.price, s.currency)}</td>
                     <td className={TD}>
                       {dateOnly(s.startsAt)} — {dateOnly(s.endsAt)}
                     </td>

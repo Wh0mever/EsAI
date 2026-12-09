@@ -1696,7 +1696,11 @@ def apply_yookassa_state(payment, fresh: dict, *, source: str) -> str:
         payment.error = ""
         result = "credited"
         try:
-            _credit_token_package_for_payment(payment, order_id)
+            # Точка сохранения и уведомления после коммита — как у FreedomPay, GoPay и сверки:
+            # сбой уведомления не должен отравить транзакцию с заблокированным платежом
+            # (на PostgreSQL ошибка без точки сохранения откатила бы и само зачисление).
+            with transaction.atomic():
+                _credit_token_package_for_payment(payment, order_id, defer_notify=True)
         except Exception as exc:
             payment.success = False
             payment.error = f"token_purchase_apply_failed:{exc}"

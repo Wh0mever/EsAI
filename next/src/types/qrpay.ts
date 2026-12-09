@@ -26,6 +26,14 @@ export type QrApp = {
   android: boolean | null;
 };
 
+/** Что оплачивается этим QR, если это подписка. */
+export type QrSubscription = {
+  plan_id: number;
+  period: "month" | "year";
+  days: number;
+  weekly_credits: number;
+};
+
 /** POST /api/plans/purchase/ (method=elqr) и GET plans/purchase/qr/<order_id>/ */
 export type QrInvoice = {
   kind: "qr";
@@ -39,6 +47,12 @@ export type QrInvoice = {
   /** цена до скидки «при уходе»; null — скидки нет */
   original_amount: string | null;
   discount_percent: number | null;
+  /**
+   * Оплата подписки (core/subscriptions/checkout.py): кредиты приходят нормой каждую
+   * неделю, а не разом. null (или нет поля у старого ответа) — это пакет кредитов.
+   * Название покупки для экрана — в package.name («Подписка «Plus» · месяц»).
+   */
+  subscription?: QrSubscription | null;
   package: { id: number | string | null; name: string; tokens: number; bonus_tokens: number };
   credits: { total: number; credited: number };
   /** data — строка, которая кодируется в QR целиком; пусто у тестового счёта без QR */

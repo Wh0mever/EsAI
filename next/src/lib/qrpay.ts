@@ -325,6 +325,20 @@ export function normalizeQrInvoice(value: QrInvoice): QrInvoice {
     }
   }
   const pkgId = pkg.id;
+  // Подписка (Fara 09.12): без этого поля экран считал бы её пакетом — «0 кредитов»
+  // в шапке и «Зачислено кредитов: 0» после оплаты.
+  const subRaw = raw.subscription && typeof raw.subscription === "object"
+    ? (raw.subscription as Record<string, unknown>)
+    : null;
+  const subscription =
+    subRaw && (subRaw.period === "month" || subRaw.period === "year") && num(subRaw.plan_id) > 0
+      ? {
+          plan_id: Math.floor(num(subRaw.plan_id)),
+          period: subRaw.period as "month" | "year",
+          days: Math.max(0, Math.floor(num(subRaw.days))),
+          weekly_credits: Math.max(0, Math.floor(num(subRaw.weekly_credits))),
+        }
+      : null;
   return {
     kind: "qr",
     provider: str(raw.provider),
@@ -343,6 +357,7 @@ export function normalizeQrInvoice(value: QrInvoice): QrInvoice {
       bonus_tokens: num(pkg.bonus_tokens),
     },
     credits: { total: num(credits.total), credited: num(credits.credited) },
+    subscription,
     qr: { data: str(qr.data), image_url: str(qr.image_url) },
     apps,
     checkout_url: str(raw.checkout_url),

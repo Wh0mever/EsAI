@@ -196,6 +196,16 @@ export function formatPrice(value: number, currency: Currency, somLabel = "со�
     // Доллары показываем как в кассе: два знака и знак впереди.
     return `$${value.toFixed(2)}`;
   }
-  const shown = value.toLocaleString("ru-RU");
-  return currency === "RUB" ? `${shown} ₽` : `${shown} ${somLabel}`;
+  if (currency === "RUB") return `${rubText(value)} ₽`;
+  return `${value.toLocaleString("ru-RU")} ${somLabel}`;
+}
+
+/**
+ * Рубли как в кассе: целые — без копеек («1 089»), с копейками — два знака («940,50»),
+ * а не «940,5». Сумма та же, что спишет ЮKassa (сервер считает до копейки).
+ */
+export function rubText(value: number): string {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  const whole = Number.isInteger(n);
+  return n.toLocaleString("ru-RU", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
 }

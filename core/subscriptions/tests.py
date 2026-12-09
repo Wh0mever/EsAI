@@ -916,6 +916,9 @@ class CheckoutRulesTests(_Quiet, TestCase):
 UNITS = [{"kind": "video", "model": "Seedance 2.0", "resolution": "720p", "seconds": 5, "credits": 120},
          {"kind": "text", "model": "GPT-5.4 mini", "resolution": "", "seconds": 0, "credits": 1},
          {"kind": "video", "model": "Дорогое", "resolution": "1080p", "seconds": 10, "credits": 5000}]
+# «До X» (Fara 09.12): кредитов за единицу у эталонных моделей — самый дешёвый ролик, картинка, запрос.
+REACH_UNITS = {"video": (Decimal("17"), "Seedance 2.0 Mini"), "image": (Decimal("22"), "FLUX.2"),
+               "text": (Decimal("1"), "GPT-5.4 mini")}
 
 
 class PublicViewTests(_Quiet, ClockMixin, TestCase):
@@ -928,6 +931,7 @@ class PublicViewTests(_Quiet, ClockMixin, TestCase):
         make_plan(code="noprice", month=None, year=None)
         self.user = User.objects.create_user(email="pub@example.com", password="x")
         for target, value in (("subscriptions.showcase.unit_prices", UNITS),
+                              ("subscriptions.showcase.reach_units", REACH_UNITS),
                               ("subscriptions.views._credit_kgs", Decimal("0.8"))):
             patcher = mock.patch(target, return_value=value)
             patcher.start()
@@ -955,14 +959,23 @@ class PublicViewTests(_Quiet, ClockMixin, TestCase):
         self.assertEqual([p["code"] for p in data["plans"]], ["plus"])
         plan = data["plans"][0]
         self.assertEqual((plan["weekly_credits"], plan["monthly_credits"], plan["featured"]), (350, 1500, True))
+        # Рубли — по курсу витрины (по умолчанию 0.95), до копеек, как спишет ЮKassa.
         self.assertEqual(plan["periods"]["month"], {"price": "990.00", "credits": 1500,
-                                                    "price_per_month": "990", "vs_packages_pct": 18})
+                                                    "price_per_month": "990", "vs_packages_pct": 18,
+                                                    "price_rub": "940.50", "price_per_month_rub": "941"})
         self.assertEqual(plan["periods"]["year"], {"price": "9990.00", "credits": 18250,
-                                                   "price_per_month": "821", "vs_packages_pct": 32})
+                                                   "price_per_month": "821", "vs_packages_pct": 32,
+                                                   "price_rub": "9490.50", "price_per_month_rub": "780"})
         examples = {e["model"]: e for e in plan["examples"]}
         self.assertEqual((examples["Seedance 2.0"]["per_week"], examples["Seedance 2.0"]["per_month"]), (2, 12))
         self.assertEqual(examples["GPT-5.4 mini"]["per_week"], 350)
         self.assertNotIn("Дорогое", examples)
+        # Карточка: «До X видео / изображений / текстовых запросов» от недельного лимита 350.
+        self.assertEqual(plan["reach"], {
+            "video": {"count": 20, "unit_model_name": "Seedance 2.0 Mini"},   # 350 // 17
+            "image": {"count": 15, "unit_model_name": "FLUX.2"},              # 350 // 22
+            "text": {"count": 350, "unit_model_name": "GPT-5.4 mini"},
+        })
         self.assertTrue(self._get(self.user)["can_buy"])
 
     @override_settings(SUBSCRIPTIONS_MODE="staff")
@@ -1028,6 +1041,32 @@ class ShowcaseTests(TestCase):
         rows = showcase.examples_for(350, 1500, UNITS)
         self.assertEqual([(r["model"], r["per_week"], r["per_month"]) for r in rows],
                          [("Seedance 2.0", 2, 12), ("GPT-5.4 mini", 350, 1500)])
+
+    def test_reach_is_the_package_calculator_on_the_weekly_limit_and_is_cached(self):
+        # Основа общая с пакетами кредитов: plans.credit_value.unit_costs (Fara 09.12).
+        with mock.patch("plans.credit_value.unit_costs", return_value=REACH_UNITS) as costs:
+            units = showcase.reach_units()
+            self.assertEqual(showcase.reach_units(), units)  # второй раз — из кэша
+        costs.assert_called_once_with(("video", "image", "text"))
+        self.assertEqual(units, REACH_UNITS)
+        self.assertEqual(showcase.reach_for(1400, units), {
+            "video": {"count": 82, "unit_model_name": "Seedance 2.0 Mini"},
+            "image": {"count": 63, "unit_model_name": "FLUX.2"},
+            "text": {"count": 1400, "unit_model_name": "GPT-5.4 mini"},
+        })
+        # Меньше одной единицы — строки нет, а не «До 0 видео».
+        self.assertEqual(showcase.reach_for(20, units), {
+            "video": {"count": 1, "unit_model_name": "Seedance 2.0 Mini"},
+            "text": {"count": 20, "unit_model_name": "GPT-5.4 mini"},
+        })
+        showcase.invalidate()
+        self.assertIsNone(cache.get(showcase.REACH_CACHE_KEY))
+
+    def test_reach_survives_a_broken_calculator(self):
+        with mock.patch("plans.credit_value.unit_costs", side_effect=RuntimeError("catalog down")):
+            self.assertEqual(showcase.reach_units(), {})
+        self.assertIsNone(cache.get(showcase.REACH_CACHE_KEY))  # не закэшировали провал
+        self.assertEqual(showcase.reach_for(350, {}), {})
 
 
 # ------------------------------------------------------------------ режимы
@@ -1159,6 +1198,16 @@ class ManageTests(_Quiet, ClockMixin, TestCase):
         # Кнопки правки — только главному администратору.
         self.assertIs(r.data["can_edit"], False)
         self.assertIs(self._client(self.boss).get(MANAGE).data["can_edit"], True)
+
+    def test_staff_test_payments_are_not_revenue(self):
+        pay(make_payment(self.user, self.plan))                     # настоящая оплата, 990 сом
+        trial = make_payment(self.staff, self.plan)
+        trial.is_test = True                                         # проверка в тестовой среде GoPay
+        trial.save(update_fields=["is_test"])
+        pay(trial)
+        self.assertEqual(SubscriptionCharge.objects.count(), 2)
+        stats = self._client(self.staff).get(MANAGE).data["stats"]
+        self.assertEqual((stats["charges_30d"], stats["revenue_30d"]), (1, "990.00"))
 
     def test_only_superuser_changes_settings(self):
         from audit.models import AdminActionLog

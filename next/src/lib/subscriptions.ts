@@ -3,9 +3,12 @@
  *
  * Сервер — core/subscriptions (views.py): GET /api/subscriptions/ отдаёт тарифы
  * (если продажа открыта этому человеку) и его подписку; POST checkout/ — ссылку на
- * страницу оплаты FreedomPay. Здесь — типы ответа и чистые помощники витрины,
- * которые проверяются без браузера (subscriptions.test.mjs).
+ * страницу оплаты (FreedomPay в сомах, ЮKassa в рублях) или счёт единого QR (GoPay).
+ * Здесь — типы ответа и чистые помощники витрины, которые проверяются без браузера
+ * (subscriptions.test.mjs).
  */
+
+import { convertFromKgs, rubText } from "./currency";
 
 export type SubPeriodKey = "month" | "year";
 
@@ -18,6 +21,11 @@ export type SubPeriod = {
   price_per_month: string;
   /** на сколько процентов кредит дешевле, чем в самом выгодном пакете */
   vs_packages_pct?: number;
+  /** цена периода в рублях — сервер считает её тем же курсом и округлением, что и оплата
+   *  через ЮKassa; нет, если курс не задан */
+  price_rub?: string;
+  /** то же в пересчёте на месяц, целые рубли */
+  price_per_month_rub?: string;
 };
 
 export type SubExample = {
@@ -30,6 +38,21 @@ export type SubExample = {
   per_week: number;
   per_month: number;
 };
+
+/** «До X видео / изображений / текстовых запросов» в неделю (Fara 09.12): максимум, который
+ *  даёт недельный лимит на одной, самой доступной эталонной модели — как у пакетов кредитов. */
+export type SubReachKind = "video" | "image" | "text";
+export type SubReach = Partial<Record<SubReachKind, { count: number; unit_model_name: string }>>;
+export const SUB_REACH_ORDER: SubReachKind[] = ["video", "image", "text"];
+
+/** Строки «До X …» карточки по порядку: видео, изображения, текст; без нулей и пропусков. */
+export function reachRows(reach: SubReach | undefined | null): { kind: SubReachKind; count: number }[] {
+  if (!reach) return [];
+  return SUB_REACH_ORDER.flatMap((kind) => {
+    const count = reach[kind]?.count;
+    return typeof count === "number" && Number.isFinite(count) && count >= 1 ? [{ kind, count: Math.floor(count) }] : [];
+  });
+}
 
 export type SubPlan = {
   id: number;
@@ -45,7 +68,9 @@ export type SubPlan = {
   featured: boolean;
   currency: string;
   periods: Partial<Record<SubPeriodKey, SubPeriod>>;
+  /** прежние примеры «≈ N видео Seedance 2.0 · 720p» — на витрине больше не показываются (Fara 09.12) */
   examples: SubExample[];
+  reach?: SubReach;
 };
 
 export type SubPlanRef = { id: number; code: string; name: string; name_en: string; name_kg: string };
@@ -162,4 +187,28 @@ export function shortDate(iso: string | undefined | null, lang: string): string 
 export function somAmount(value: string | number): string {
   const n = Math.round(Number(value) || 0);
   return n.toLocaleString("ru-RU");
+}
+
+/**
+ * Цена в рублях из цены в сомах по курсу витрины: "990.00", 1.1 → "1 089"; 0.95 → "940,50".
+ * Та же арифметика, что у сервера (subscriptions/checkout.py: до копеек) и у пакетов
+ * (lib/currency.convertFromKgs) — на карточке ровно та сумма, что спишет ЮKassa.
+ */
+export function rubAmount(kgs: string | number, rate: number): string {
+  const r = Number(rate);
+  if (!(Number.isFinite(r) && r > 0)) return "";
+  return rubText(convertFromKgs(Number(kgs) || 0, "RUB", r));
+}
+
+/** Каким путём платить за подписку. */
+export type SubPayRoute = "rub" | "choose" | "plain";
+
+/**
+ * Рубли — ЮKassa; сомы — окно выбора способа (единый QR, банк, карта), если выбор есть;
+ * выбора нет — сразу страница FreedomPay, как было. Крипты у подписки нет: валюта
+ * «крипта» платит в сомах.
+ */
+export function subPayRoute(currency: string, kgsMethodCount: number): SubPayRoute {
+  if (currency === "RUB") return "rub";
+  return kgsMethodCount > 0 ? "choose" : "plain";
 }

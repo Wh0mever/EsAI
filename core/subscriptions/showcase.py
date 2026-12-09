@@ -99,5 +99,40 @@ def examples_for(weekly_credits: int, monthly_credits: int, units: list[dict] | 
     return rows
 
 
+REACH_CACHE_KEY = "subscriptions:reach:v1"
+REACH_CATEGORIES = ("video", "image", "text")
+
+
+def reach_units() -> dict:
+    """Цена одной единицы для «До X видео / изображений / текстовых запросов» (кэш 10 минут).
+
+    Fara 09.12: карточки подписок — как у пакетов кредитов: максимум генераций, который
+    даёт недельный лимит, если тратить его на одну модель. Основа общая с пакетами —
+    plans.credit_value.unit_costs (эталонные модели из админки, видео — самый дешёвый
+    ролик), поэтому цифры на двух витринах не расходятся и не завышены.
+    """
+    cached = cache.get(REACH_CACHE_KEY)
+    if cached is not None:
+        return {k: (Decimal(v[0]), v[1]) for k, v in cached.items()}
+    from plans.credit_value import unit_costs
+
+    try:
+        units = unit_costs(REACH_CATEGORIES)
+    except Exception:  # noqa: BLE001 — без «До X» витрина всё равно работает
+        logger.warning("subscriptions: цены «До X» не посчитаны", exc_info=True)
+        return {}
+    cache.set(REACH_CACHE_KEY, {k: (str(v[0]), v[1]) for k, v in units.items()}, CACHE_TTL)
+    return units
+
+
+def reach_for(weekly_credits: int, units: dict | None = None) -> dict:
+    """{video|image|text: {count, unit_model_name}} — сколько даёт недельный лимит."""
+    from plans.credit_value import value_for_credits
+
+    units = reach_units() if units is None else units
+    return value_for_credits(int(weekly_credits or 0), units)
+
+
 def invalidate() -> None:
     cache.delete(CACHE_KEY)
+    cache.delete(REACH_CACHE_KEY)

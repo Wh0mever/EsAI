@@ -2610,10 +2610,12 @@ class InvoiceHelpersTests(GoPayTestCase):
         data = service.invoice_json(invoice)
         self.assertEqual(set(data), {
             "kind", "provider", "resumed", "order_id", "status", "ui_state", "amount", "currency",
-            "original_amount", "discount_percent", "package", "credits", "qr", "apps",
-            "checkout_url", "created_at", "expires_at", "server_time", "seconds_left",
+            "original_amount", "discount_percent", "subscription", "package", "credits", "qr",
+            "apps", "checkout_url", "created_at", "expires_at", "server_time", "seconds_left",
             "lifetime_seconds", "is_test", "can_cancel", "return_to"})
         self.assertNotIn("redirect_url", data)
+        # Пакет — не подписка: блок подписки пуст.
+        self.assertIsNone(data["subscription"])
         self.assertEqual((data["kind"], data["provider"], data["resumed"]), ("qr", "gopay", False))
         self.assertEqual((data["order_id"], data["status"], data["ui_state"]),
                          (ORDER, "created", "awaiting_payment"))

@@ -187,7 +187,10 @@ export default function QrInvoiceView({
 
   const state: QrUiState | "loading" | "error" = notFound ? "error" : invoice ? invoice.ui_state : "loading";
   const currentOrder = invoice?.order_id || orderId;
-  const packageId = invoice?.package.id ?? pkg?.id ?? null;
+  // QR подписки (Fara 09.12): кредиты приходят нормой каждую неделю — показываем норму
+  // и срок, а новый QR заводит оформление подписки, а не покупка пакета.
+  const sub = invoice?.subscription ?? null;
+  const packageId = sub ? null : (invoice?.package.id ?? pkg?.id ?? null);
   const packageName = invoice?.package.name || pkg?.name || "";
   const qrData = invoice?.qr.data || "";
   const isTest = Boolean(invoice?.is_test);
@@ -333,23 +336,35 @@ export default function QrInvoiceView({
   };
 
   const onNewQr = async () => {
-    if (packageId == null || creating) return;
+    if ((packageId == null && !sub) || creating) return;
     setCreating(true);
     setActionError("");
     setCreateHeld(false);
-    const res = await fetchData<QrInvoice>(
-      "plans/purchase/",
-      "POST",
-      {
-        package_id: packageId,
-        pay_currency: "KGS",
-        method: "elqr",
-        ...(fullPrice ? { full_price: true } : {}),
-        ...(returnTo ? { return_to: returnTo } : {}),
-      },
-      true,
-      deviceKey ? { "X-Device-Key": deviceKey } : undefined
-    );
+    const res = sub
+      ? await fetchData<QrInvoice>(
+          "subscriptions/checkout/",
+          "POST",
+          {
+            plan_id: sub.plan_id,
+            period: sub.period,
+            method: "elqr",
+            ...(returnTo ? { return_to: returnTo } : {}),
+          },
+          true
+        )
+      : await fetchData<QrInvoice>(
+          "plans/purchase/",
+          "POST",
+          {
+            package_id: packageId,
+            pay_currency: "KGS",
+            method: "elqr",
+            ...(fullPrice ? { full_price: true } : {}),
+            ...(returnTo ? { return_to: returnTo } : {}),
+          },
+          true,
+          deviceKey ? { "X-Device-Key": deviceKey } : undefined
+        );
     if (!alive.current) return;
     setCreating(false);
     if (res.ok && isQrInvoice(res.data)) {
@@ -384,6 +399,16 @@ export default function QrInvoiceView({
           defaultValue: "Скидка закреплена за другой начатой оплатой. Вернитесь к выбору способа.",
         })
       );
+    } else if (
+      sub &&
+      (code === "change_after_end" || code === "plan_unavailable" || code === "subscriptions_closed")
+    ) {
+      // Пока QR жил, тариф сняли с продажи или оформили другую подписку.
+      setActionError(
+        t("err_sub_unavailable", {
+          defaultValue: "Оформить эту подписку сейчас нельзя. Обновите страницу с тарифами.",
+        })
+      );
     } else if (res.status === 502 || code === "method_unavailable") {
       setActionError(
         t("err_unavailable", {
@@ -405,7 +430,7 @@ export default function QrInvoiceView({
   ) : null;
 
   const newQrButton =
-    packageId != null ? (
+    packageId != null || sub ? (
       <button type="button" onClick={() => void onNewQr()} disabled={creating} className={BTN_PRIMARY}>
         {creating && <FiLoader className="animate-spin" />}
         {t("new_qr", { defaultValue: "Создать новый QR-код" })}
@@ -469,10 +494,13 @@ export default function QrInvoiceView({
           {t("paid_title", { defaultValue: "Оплата получена" })}
         </div>
         <div className="text-sm text-muted">
-          {t("credits_added", {
-            credits: credits.toLocaleString("ru-RU"),
-            defaultValue: "Зачислено кредитов: {{credits}}",
-          })}
+          {sub
+            ? // Продление или подписка «следом» норму сейчас не начисляют — число тут было бы неправдой.
+              t("sub_paid", { defaultValue: "Подписка оплачена — норма кредитов приходит каждые 7 дней." })
+            : t("credits_added", {
+                credits: credits.toLocaleString("ru-RU"),
+                defaultValue: "Зачислено кредитов: {{credits}}",
+              })}
         </div>
         {packageName && <div className="text-xs text-muted-2">{packageName}</div>}
         <button
@@ -502,10 +530,15 @@ export default function QrInvoiceView({
           {t("processing_title", { defaultValue: "Оплата получена" })}
         </div>
         <p className="text-sm leading-snug text-muted">
-          {t("processing_note", {
-            defaultValue:
-              "Зачисляем кредиты — обычно это занимает до минуты. Если кредиты не появились, напишите в поддержку и назовите номер заказа.",
-          })}
+          {sub
+            ? t("processing_note_sub", {
+                defaultValue:
+                  "Оформляем подписку — обычно это занимает до минуты. Если подписка не появилась, напишите в поддержку и назовите номер заказа.",
+              })
+            : t("processing_note", {
+                defaultValue:
+                  "Зачисляем кредиты — обычно это занимает до минуты. Если кредиты не появились, напишите в поддержку и назовите номер заказа.",
+              })}
         </p>
         <CopyField
           className="w-full text-left"
@@ -538,10 +571,15 @@ export default function QrInvoiceView({
           : t("failed_title", { defaultValue: "Платёж не прошёл" });
     const note =
       state === "expired"
-        ? t("expired_note", {
-            defaultValue:
-              "Если вы уже оплатили — кредиты зачислятся автоматически. Иначе создайте новый QR-код.",
-          })
+        ? sub
+          ? t("expired_note_sub", {
+              defaultValue:
+                "Если вы уже оплатили — подписка оформится автоматически. Иначе создайте новый QR-код.",
+            })
+          : t("expired_note", {
+              defaultValue:
+                "Если вы уже оплатили — кредиты зачислятся автоматически. Иначе создайте новый QR-код.",
+            })
         : state === "failed"
           ? t("failed_note", {
               defaultValue: "Банк отклонил платёж. Создайте новый QR-код или выберите другой способ оплаты.",
@@ -606,9 +644,20 @@ export default function QrInvoiceView({
         <div className="min-w-0">
           <div className="truncate text-base font-semibold text-foreground">{packageName}</div>
           <div className="text-xs text-muted">
-            {(invoice.package.tokens || invoice.credits.total).toLocaleString("ru-RU")}{" "}
-            {t("topup.credits", { ns: "common", defaultValue: "кредитов" })}
-            {bonus > 0 ? ` +${bonus.toLocaleString("ru-RU")}` : ""}
+            {sub ? (
+              t("subscriptions.weekly_credits", {
+                ns: "common",
+                count: sub.weekly_credits,
+                amount: sub.weekly_credits.toLocaleString("ru-RU"),
+                defaultValue: "{{amount}} кредитов в неделю",
+              })
+            ) : (
+              <>
+                {(invoice.package.tokens || invoice.credits.total).toLocaleString("ru-RU")}{" "}
+                {t("topup.credits", { ns: "common", defaultValue: "кредитов" })}
+                {bonus > 0 ? ` +${bonus.toLocaleString("ru-RU")}` : ""}
+              </>
+            )}
           </div>
         </div>
         <div className="shrink-0 text-right leading-tight">

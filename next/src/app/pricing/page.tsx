@@ -40,6 +40,9 @@ export default function Pricing() {
 	// Пока режим «выключено», ответ пустой и блока на странице нет.
 	const [subs, setSubs] = useState<SubsResponse | null>(null);
 	const [subsAuthed, setSubsAuthed] = useState(false);
+	// Перечитать подписки: после оплаты по QR на этой же странице блок должен показать
+	// новую подписку, а не прежнее «нет подписки».
+	const [subsVersion, setSubsVersion] = useState(0);
 	useEffect(() => {
 		let alive = true;
 		void (async () => {
@@ -52,13 +55,16 @@ export default function Pricing() {
 		return () => {
 			alive = false;
 		};
-	}, []);
+	}, [subsVersion]);
 	const subsShown = Boolean(subs && (subs.visible || subs.current));
+	// Тарифы подписки продаются — переключатель валюты встаёт над ними: цены на
+	// карточках подписки и способ оплаты тоже зависят от валюты (Fara 09.12: рубли).
+	const switchOnTop = Boolean(subs?.visible && subs.plans?.length);
 	// Переключатель валют KGS/RUB (задача клиента: показ цен для ЮKassa) —
 	// приоритет: ручной выбор > авто-детект по геолокации IP > KGS. См.
 	// next/src/hooks/useCurrency.ts. currency/convert прокидываются в
-	// TokenPackages — единственное место на /pricing, где показывается цена.
-	const { currency, setCurrency, convert, format, cryptoEnabled } = useCurrency();
+	// TokenPackages и в подписки — цены на /pricing есть только там.
+	const { currency, setCurrency, convert, format, cryptoEnabled, rate, kgsMethods } = useCurrency();
 	// Скидка «при уходе» списывается только при оплате в сомах: рубли (ЮKassa)
 	// и крипта на бэкенде идут без неё. Поэтому и попап предлагаем только тем,
 	// кто платит в сомах, — иначе обещаем цену, которую не спишут.
@@ -114,9 +120,24 @@ export default function Pricing() {
 				onDecline={dismiss}
 			/>
 
+			{switchOnTop && (
+				<div className="mt-4 flex justify-center px-4">
+					<CurrencySwitch value={currency} onChange={setCurrency} cryptoEnabled={cryptoEnabled} />
+				</div>
+			)}
+
 			{subs && subsShown && (
 				<div className="mb-8 mt-4">
-					<SubscriptionPlans data={subs} authed={subsAuthed} returnTo={fromPath} />
+					<SubscriptionPlans
+						data={subs}
+						authed={subsAuthed}
+						returnTo={fromPath}
+						currency={currency}
+						rubRate={rate}
+						kgsMethods={kgsMethods}
+						onPaid={() => setSubsVersion((v) => v + 1)}
+						onPaymentUi={setPaymentInProgress}
+					/>
 				</div>
 			)}
 
@@ -126,12 +147,14 @@ export default function Pricing() {
 						{t("subscriptions.packages_heading", { defaultValue: "Или пакеты кредитов — разово и не сгорают" })}
 					</h2>
 				)}
-				<CurrencySwitch
-					value={currency}
-					onChange={setCurrency}
-					cryptoEnabled={cryptoEnabled}
-					className="mb-1"
-				/>
+				{!switchOnTop && (
+					<CurrencySwitch
+						value={currency}
+						onChange={setCurrency}
+						cryptoEnabled={cryptoEnabled}
+						className="mb-1"
+					/>
+				)}
 
 				<TokenPackages
 					returnTo={fromPath}

@@ -1,43 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiClock, FiRepeat, FiZap } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
 import { apiLang } from "@/lib/apiLang";
 import { trackFunnel } from "@/tools/funnel";
+import { refreshKgsMethods } from "@/hooks/useCurrency";
+import KgsMethodModal from "@/components/payments/KgsMethodModal";
+import { isQrInvoice } from "@/lib/qrpay";
+import { saveQrSession } from "@/lib/qrSession";
+import { rubText } from "@/lib/currency";
+import type { Currency, KgsMethod, KgsMethodKey } from "@/lib/currency";
+import type { QrInvoice } from "@/types/qrpay";
 import {
   bestYearSaving,
   pickDescription,
   pickName,
   planAction,
+  reachRows,
+  rubAmount,
   shortDate,
   somAmount,
+  subPayRoute,
   weekLeftShare,
   yearSavingPct,
 } from "@/lib/subscriptions";
-import type { SubCurrent, SubExample, SubPeriodKey, SubPlan, SubsResponse } from "@/lib/subscriptions";
+import type { SubCurrent, SubPeriodKey, SubPlan, SubReachKind, SubsResponse } from "@/lib/subscriptions";
+
+const QrCheckoutModal = dynamic(() => import("@/components/payments/qr/QrCheckoutModal"), { ssr: false });
 
 /**
  * Подписки на /pricing (ТЗ Fara 08.12.2026, C2): недельная норма кредитов на месяц
- * или на год. Человек видит не только кредиты, но и сколько настоящих генераций
- * это даёт («≈ 2 видео Seedance 2.0 · 720p · 5 с в неделю»), и свою подписку:
- * сколько нормы осталось на этой неделе и когда придёт новая.
+ * или на год. Человек видит не только кредиты, но и сколько генераций это даёт —
+ * «До X видео / изображений / текстовых запросов» в неделю, как у пакетов кредитов
+ * (Fara 09.12), — и свою подписку: сколько нормы осталось на этой неделе и когда
+ * придёт новая.
  *
  * Данные — GET /api/subscriptions/ (страница грузит один раз и передаёт сюда).
- * Оплата — POST /api/subscriptions/checkout/ → страница FreedomPay (только сомы).
+ * Оплата — POST /api/subscriptions/checkout/ теми же путями, что у пакетов (Fara 09.12:
+ * «надо же и qr и рубли тоже»): валюта страницы «рубли» — ЮKassa, цены на карточках
+ * в рублях; сомы — окно выбора способа (единый QR — наш экран с кодом, банк или
+ * карта — страница FreedomPay); выбора нет — сразу страница FreedomPay, как раньше.
+ * Криптой подписку не оплатить — при валюте «крипта» цены и оплата в сомах.
  */
 type Props = {
   data: SubsResponse;
   authed: boolean;
   /** куда вернуть после оплаты (страница пришла по ?from=…) */
   returnTo?: string;
+  /** валюта страницы (переключатель над тарифами) */
+  currency?: Currency;
+  /** курс сом → рубль витрины (useCurrency().rate) — тот же, по которому считает сервер */
+  rubRate?: number;
+  /** способы оплаты в сомах для окна выбора; пусто — сразу страница FreedomPay */
+  kgsMethods?: KgsMethod[];
+  /** подписка оплачена на нашем экране (QR) — странице пора перечитать подписки */
+  onPaid?: () => void;
+  /**
+   * Открыто окно выбора способа, экран QR или идёт уход на страницу оплаты: попап скидки
+   * «при уходе» поверх них не нужен (как onPurchaseStart/End у пакетов).
+   */
+  onPaymentUi?: (open: boolean) => void;
 };
 
 type CheckoutAnswer = { redirect_url?: string; detail?: string; ends_at?: string; plan?: string };
+type CheckoutExtra = { pay_currency?: "RUB"; method?: KgsMethodKey };
 
-export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
+export default function SubscriptionPlans({
+  data,
+  authed,
+  returnTo,
+  currency = "KGS",
+  rubRate = 0,
+  kgsMethods = [],
+  onPaid,
+  onPaymentUi,
+}: Props) {
   const { t, i18n } = useTranslation("common");
   const router = useRouter();
   const lang = apiLang(i18n.language);
@@ -46,8 +87,40 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
   const [period, setPeriod] = useState<SubPeriodKey>(hasMonth ? "month" : "year");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  // Окно выбора способа оплаты в сомах — для какого тарифа открыто.
+  const [chooser, setChooser] = useState<SubPlan | null>(null);
+  const [methodBusy, setMethodBusy] = useState<KgsMethodKey | null>(null);
+  const [methodError, setMethodError] = useState("");
+  // Свой экран оплаты по единому QR.
+  const [qr, setQr] = useState<{ initial: QrInvoice; plan: SubPlan } | null>(null);
+  // Запрос уже идёт: второй клик не заводит второй платёж (состояние React догоняет не сразу).
+  const busyRef = useRef(false);
+  // Окно выбора закрыли, пока шёл запрос, — его ответ уже некуда показывать.
+  const session = useRef(0);
+
+  const paymentUi = Boolean(chooser || qr || busyId !== null);
+  const announced = useRef(false);
+  useEffect(() => {
+    // Сообщаем только о переменах: «конец оплаты» при первом показе страницы сбросил бы
+    // флаг, поставленный пакетами.
+    if (paymentUi === announced.current) return;
+    announced.current = paymentUi;
+    onPaymentUi?.(paymentUi);
+  }, [paymentUi, onPaymentUi]);
 
   if (!plans.length && !data.current) return null;
+
+  // Рубли — только при валюте страницы «рубли» и известном курсе; иначе сомы.
+  const rub = currency === "RUB" && rubRate > 0;
+  const som = t("topup.som", { defaultValue: "сом" });
+  // Рубли — сумма от сервера (его курс и округление: ровно её спишет ЮKassa); старый ответ
+  // без неё — пересчёт по курсу страницы.
+  const money = (kgs: string | number, serverRub?: string) => {
+    if (!rub) return somAmount(kgs);
+    const fromServer = serverRub ? Number(serverRub) : NaN;
+    return Number.isFinite(fromServer) && fromServer > 0 ? rubText(fromServer) : rubAmount(kgs, rubRate);
+  };
+  const unit = rub ? "₽" : som;
 
   const saving = bestYearSaving(plans);
   const periods: SubPeriodKey[] = (["month", "year"] as SubPeriodKey[]).filter((p) =>
@@ -82,40 +155,140 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
         defaultValue: "Этот тариф больше не продаётся. Обновите страницу.",
       });
     }
+    // Способ и единый QR — те же отказы и те же слова, что у пакетов (окно выбора общее).
+    if (code === "method_unavailable") {
+      return t("kgspay.err_method_unavailable", { defaultValue: "Этот способ сейчас недоступен. Выберите другой." });
+    }
+    if (code === "qr_too_often") {
+      return t("kgspay.err_qr_too_often", {
+        defaultValue: "Слишком много попыток — подождите минуту и попробуйте снова.",
+      });
+    }
+    if (code === "qr_too_many_open_invoices") {
+      return t("kgspay.err_qr_too_many", {
+        defaultValue: "Слишком много открытых QR-кодов. Подождите несколько минут и попробуйте снова.",
+      });
+    }
+    if (code === "qr_request_failed" || code === "qr_config_error") {
+      return t("kgspay.err_qr_unavailable", {
+        defaultValue: "Оплата по QR сейчас недоступна. Попробуйте позже или выберите другой способ.",
+      });
+    }
+    if (status >= 500 || code.startsWith("yookassa") || code.startsWith("freedompay") || code === "currency_rate_invalid") {
+      return t("topup.err_payment_unavailable", {
+        defaultValue:
+          "Не удалось открыть страницу оплаты. Попробуйте ещё раз через минуту или выберите другой способ оплаты.",
+      });
+    }
     return t("subscriptions.err_generic", { defaultValue: "Не удалось начать оплату. Попробуйте ещё раз." });
   };
 
-  const onBuy = async (plan: SubPlan) => {
-    if (busyId !== null) return;
+  const openChooser = (plan: SubPlan) => {
+    setError("");
+    setMethodError("");
+    setMethodBusy(null);
+    setChooser(plan);
+  };
+
+  const closeChooser = () => {
+    session.current += 1;
+    setChooser(null);
+    setMethodBusy(null);
+    setMethodError("");
+  };
+
+  /**
+   * Начать оплату. extra.method — способ из окна выбора (сомы); pay_currency RUB — ЮKassa.
+   * В ответ — ссылка на страницу оплаты (уходим туда) или, для единого QR, счёт для
+   * нашего экрана с кодом.
+   */
+  const start = async (plan: SubPlan, extra: CheckoutExtra = {}) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    const viaChooser = Boolean(extra.method);
+    const fail = (text: string) => (viaChooser ? setMethodError(text) : setError(text));
+    const mySession = session.current;
+    const dismissed = () => viaChooser && mySession !== session.current;
+    let leaving = false;
+    // Выбор способа выключили, пока вкладка была открыта: платим как раньше, без способа.
+    let retryPlain = false;
+    setBusyId(plan.id);
+    setError("");
+    if (viaChooser) {
+      setMethodBusy(extra.method ?? null);
+      setMethodError("");
+    }
+    try {
+      const res = await fetchData<CheckoutAnswer | QrInvoice>(
+        "subscriptions/checkout/",
+        "POST",
+        { plan_id: plan.id, period: chosen, return_to: returnTo || "/pricing", ...extra },
+        true,
+      );
+      if (dismissed()) return;
+      if (res.ok && isQrInvoice(res.data)) {
+        // Единый QR: страницы банка нет — свой экран с кодом. Номер заказа запоминаем:
+        // вернувшись из приложения банка на перезагруженную страницу, человек увидит «Оплачено».
+        saveQrSession({ order_id: res.data.order_id, package_name: res.data.package?.name || undefined });
+        session.current += 1;
+        setChooser(null);
+        setQr({ initial: res.data, plan });
+        return;
+      }
+      const answer = (res.data || null) as CheckoutAnswer | null;
+      const url = res.ok ? answer?.redirect_url : "";
+      if (url) {
+        leaving = true;
+        // Страница оплаты (FreedomPay, ЮKassa) — чужой сайт: полный переход, не router.
+        window.location.assign(url);
+        return;
+      }
+      if (viaChooser && (answer?.detail || res.error) === "method_unavailable") {
+        // Список способов во вкладке устарел (его меняют в админке без выкладки).
+        const fresh = await refreshKgsMethods();
+        if (dismissed()) return;
+        if (fresh.length === 0) {
+          retryPlain = true;
+          return;
+        }
+      }
+      fail(errorText(res.status, answer ?? { detail: res.error }));
+    } catch {
+      if (!dismissed()) {
+        fail(t("subscriptions.err_generic", { defaultValue: "Не удалось начать оплату. Попробуйте ещё раз." }));
+      }
+    } finally {
+      if (!leaving) {
+        busyRef.current = false;
+        setBusyId(null);
+        if (viaChooser) setMethodBusy(null);
+      }
+      if (retryPlain) {
+        closeChooser();
+        void start(plan);
+      }
+    }
+  };
+
+  const onBuy = (plan: SubPlan) => {
+    if (busyRef.current) return;
     trackFunnel("subscription_click", { plan: plan.code, period: chosen, authed });
     if (!authed) {
       router.push(`/auth/signin?next=${encodeURIComponent(returnTo || "/pricing")}`);
       return;
     }
-    setBusyId(plan.id);
-    setError("");
-    let leaving = false;
-    try {
-      const res = await fetchData<CheckoutAnswer>(
-        "subscriptions/checkout/",
-        "POST",
-        { plan_id: plan.id, period: chosen, return_to: returnTo || "/pricing" },
-        true,
-      );
-      const url = res.ok ? res.data?.redirect_url : "";
-      if (url) {
-        leaving = true;
-        // Страница оплаты FreedomPay — чужой сайт: полный переход, не router.
-        window.location.assign(url);
-        return;
-      }
-      setError(errorText(res.status, (res.data || null) as CheckoutAnswer | null));
-    } catch {
-      setError(t("subscriptions.err_generic", { defaultValue: "Не удалось начать оплату. Попробуйте ещё раз." }));
-    } finally {
-      if (!leaving) setBusyId(null);
+    const route = subPayRoute(rub ? "RUB" : "KGS", kgsMethods.length);
+    if (route === "choose") {
+      openChooser(plan);
+      return;
     }
+    void start(plan, route === "rub" ? { pay_currency: "RUB" } : {});
   };
+
+  const periodLabel = (p: SubPeriodKey) =>
+    p === "month"
+      ? t("subscriptions.period_month", { defaultValue: "Месяц" })
+      : t("subscriptions.period_year", { defaultValue: "Год" });
 
   return (
     <section id="subscriptions" className="w-full px-4 lg:px-40 scroll-mt-24" aria-labelledby="subscriptions-title">
@@ -163,9 +336,7 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
                       chosen === p ? "bg-accent text-on-accent" : "text-muted hover:text-foreground"
                     }`}
                   >
-                    {p === "month"
-                      ? t("subscriptions.period_month", { defaultValue: "Месяц" })
-                      : t("subscriptions.period_year", { defaultValue: "Год" })}
+                    {periodLabel(p)}
                     {p === "year" && saving !== null && (
                       <span
                         className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
@@ -193,7 +364,9 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
                 reserveDescription={reserveDescription}
                 busy={busyId === plan.id}
                 disabled={busyId !== null}
-                onBuy={() => void onBuy(plan)}
+                money={money}
+                unit={unit}
+                onBuy={() => onBuy(plan)}
               />
             ))}
           </div>
@@ -201,6 +374,14 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
           {error && (
             <p role="alert" className="mt-3 text-center text-sm font-medium text-red-500">
               {error}
+            </p>
+          )}
+
+          {currency === "USD" && (
+            <p className="mx-auto mt-3 max-w-xl text-center text-xs text-muted">
+              {t("subscriptions.no_crypto", {
+                defaultValue: "Подписку можно оплатить в сомах или рублях. Криптовалютой — только пакеты кредитов.",
+              })}
             </p>
           )}
 
@@ -217,7 +398,7 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
                 defaultValue: "Без автосписаний: продлеваете сами, когда удобно, — срок прибавится к текущему.",
               }),
               t("subscriptions.rule_pay", {
-                defaultValue: "Оплата в сомах: картой или в приложении банка на странице FreedomPay.",
+                defaultValue: "Оплата в сомах — по QR, в приложении банка или картой; в рублях — через ЮKassa.",
               }),
             ].map((rule) => (
               <li key={rule} className="flex gap-2">
@@ -227,6 +408,43 @@ export default function SubscriptionPlans({ data, authed, returnTo }: Props) {
             ))}
           </ul>
         </>
+      )}
+
+      {/* Окно выбора способа — то же, что у пакетов. Модалка на экране одна: при
+          открытом экране QR окно выбора не рисуется. */}
+      {chooser && !qr && (
+        <KgsMethodModal
+          open
+          methods={kgsMethods}
+          packageName={`${pickName(chooser, lang)} · ${periodLabel(chosen)}`}
+          priceLabel={`${somAmount(chooser.periods[chosen]?.price ?? 0)} ${som}`}
+          busyKey={methodBusy}
+          error={methodError}
+          onPick={(method) => void start(chooser, { method })}
+          onClose={closeChooser}
+        />
+      )}
+
+      {/* Экран оплаты по единому QR. Закрытие окна счёт не отменяет: человек мог уже
+          платить в приложении банка — оплата придёт и оформит подписку сама. */}
+      {qr && (
+        <QrCheckoutModal
+          open
+          initial={qr.initial}
+          returnTo={returnTo}
+          onPaid={() => {
+            try {
+              window.dispatchEvent(new CustomEvent("balance:refresh"));
+            } catch {}
+            onPaid?.();
+          }}
+          onOtherMethod={() => {
+            const plan = qr.plan;
+            setQr(null);
+            openChooser(plan);
+          }}
+          onClose={() => setQr(null)}
+        />
       )}
     </section>
   );
@@ -241,6 +459,8 @@ function PlanCard({
   reserveDescription,
   busy,
   disabled,
+  money,
+  unit,
   onBuy,
 }: {
   plan: SubPlan;
@@ -251,15 +471,20 @@ function PlanCard({
   reserveDescription: boolean;
   busy: boolean;
   disabled: boolean;
+  /** сумма в валюте страницы из цены в сомах («990» → «990» или «1 089») */
+  money: (kgs: string | number, serverRub?: string) => string;
+  /** подпись валюты: «сом» или «₽» */
+  unit: string;
   onBuy: () => void;
 }) {
   const { t } = useTranslation("common");
   const info = plan.periods[period];
   if (!info) return null;
-  const som = t("topup.som", { defaultValue: "сом" });
+  const som = unit;
   const action = planAction(current, plan, period);
   const description = pickDescription(plan, lang);
   const yearSaving = period === "year" ? yearSavingPct(plan) : null;
+  const reach = reachRows(plan.reach);
 
   const buttonLabel = !authed
     ? t("subscriptions.login_to_buy", { defaultValue: "Войдите, чтобы оформить" })
@@ -320,12 +545,12 @@ function PlanCard({
         <div className="mt-2 text-xl font-bold text-foreground">
           {period === "month"
             ? t("subscriptions.price_month", {
-                price: somAmount(info.price),
+                price: money(info.price, info.price_rub),
                 som,
                 defaultValue: "{{price}} {{som}} в месяц",
               })
             : t("subscriptions.price_year", {
-                price: somAmount(info.price),
+                price: money(info.price, info.price_rub),
                 som,
                 defaultValue: "{{price}} {{som}} в год",
               })}
@@ -333,7 +558,7 @@ function PlanCard({
         {period === "year" && (
           <div className="text-sm text-muted">
             {t("subscriptions.price_per_month", {
-              price: somAmount(info.price_per_month),
+              price: money(info.price_per_month, info.price_per_month_rub),
               som,
               defaultValue: "≈ {{price}} {{som}} в месяц",
             })}
@@ -359,23 +584,29 @@ function PlanCard({
         </div>
       </div>
 
-      {plan.examples.length > 0 && (
+      {/* «До X видео / изображений / текстовых запросов» в неделю — как у пакетов кредитов
+          (Fara 09.12): максимум недельного лимита на одной, самой доступной модели. */}
+      {reach.length > 0 && (
         <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-3">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-            {t("subscriptions.examples_title", { defaultValue: "Норма недели — это, например:" })}
+            {t("subscriptions.reach_title", { defaultValue: "Недельного лимита хватит на" })}
           </div>
-          <ul className="flex flex-col gap-1 text-sm text-foreground">
-            {plan.examples.map((example) => (
-              <li key={`${example.kind}-${example.model}-${example.resolution}`} className="flex gap-2">
-                <span aria-hidden className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                <span>
-                  <ExampleText example={example} />
-                </span>
+          <ul className="flex flex-col gap-1 text-sm font-semibold text-foreground">
+            {reach.map((row) => (
+              <li key={row.kind}>
+                {t(`subscriptions.reach_${row.kind}`, {
+                  count: row.count,
+                  amount: row.count.toLocaleString("ru-RU"),
+                  defaultValue: REACH_FALLBACK[row.kind],
+                })}
               </li>
             ))}
           </ul>
           <div className="text-[11px] text-muted">
-            {t("subscriptions.examples_note", { defaultValue: "Что-то одно из списка или всего понемногу." })}
+            {t("subscriptions.reach_note", {
+              defaultValue:
+                "Возможности можно комбинировать в рамках общего недельного лимита. Максимум указан для одной, самой доступной модели.",
+            })}
           </div>
         </div>
       )}
@@ -403,46 +634,11 @@ function PlanCard({
   );
 }
 
-function ExampleText({ example }: { example: SubExample }) {
-  const { t } = useTranslation("common");
-  const amount = example.per_week.toLocaleString("ru-RU");
-  if (example.kind === "video") {
-    return (
-      <>
-        {t("subscriptions.example_video", {
-          count: example.per_week,
-          amount,
-          model: example.model,
-          resolution: example.resolution,
-          seconds: example.seconds,
-          defaultValue: "≈ {{amount}} видео {{model}} · {{resolution}} · {{seconds}} с",
-        })}
-      </>
-    );
-  }
-  if (example.kind === "image") {
-    return (
-      <>
-        {t("subscriptions.example_image", {
-          count: example.per_week,
-          amount,
-          model: example.model,
-          defaultValue: "≈ {{amount}} картинок {{model}}",
-        })}
-      </>
-    );
-  }
-  return (
-    <>
-      {t("subscriptions.example_text", {
-        count: example.per_week,
-        amount,
-        model: example.model,
-        defaultValue: "≈ {{amount}} ответов {{model}}",
-      })}
-    </>
-  );
-}
+const REACH_FALLBACK: Record<SubReachKind, string> = {
+  video: "🎬 До {{amount}} видео",
+  image: "🎨 До {{amount}} изображений",
+  text: "💬 До {{amount}} текстовых запросов",
+};
 
 function CurrentSubscription({ current, lang }: { current: SubCurrent; lang: string }) {
   const { t } = useTranslation("common");

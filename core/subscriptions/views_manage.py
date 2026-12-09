@@ -16,7 +16,7 @@ from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -58,10 +58,28 @@ def _sub_row(sub) -> dict:
     return {
         "id": sub.pk, "user_id": sub.user_id, "email": getattr(sub.user, "email", ""),
         "plan": sub.plan.name, "period": sub.period, "weekly_credits": sub.weekly_credits,
-        "price": str(sub.price), "status": sub.status,
+        # Оплата в рублях (ЮKassa) записана в рублях: без валюты 1 300 ₽ читались бы как сомы.
+        "price": str(sub.price), "currency": (sub.currency or "KGS").upper(), "status": sub.status,
         "starts_at": sub.starts_at.isoformat(), "ends_at": sub.ends_at.isoformat(),
         "live": sub.is_live(),
     }
+
+
+def revenue_kgs(charges) -> Decimal:
+    """Выручка в сомах. Рублёвая оплата (ЮKassa) идёт по цене тарифа в сомах, от
+    которой по курсу витрины и считалась её сумма: складывать рубли с сомами нельзя."""
+    total = Decimal(0)
+    for amount, currency, request in charges.values_list("amount", "currency", "payment__request"):
+        if (currency or "KGS").upper() == "KGS":
+            total += Decimal(amount or 0)
+            continue
+        request = request if isinstance(request, dict) else {}
+        product = request.get("product") if isinstance(request.get("product"), dict) else {}
+        try:
+            total += Decimal(str(product.get("price") or request.get("kgs_price") or 0))
+        except (InvalidOperation, TypeError, ValueError):
+            logger.warning("subscriptions: у рублёвой оплаты нет цены в сомах")
+    return total.quantize(Decimal("0.01"))
 
 
 def _parse_price(raw, field: str):
@@ -133,7 +151,9 @@ class SubscriptionsManageView(StaffAPIView):
         for plan in plans:
             plan.live_count = int(counts.get(plan.pk, 0))
         since = now - timedelta(days=30)
-        charges = SubscriptionCharge.objects.filter(created_at__gte=since, refunded_at__isnull=True)
+        # Проверки сотрудников в тестовой среде GoPay (is_test) — не продажи: в выручку и счёт оплат не идут.
+        charges = (SubscriptionCharge.objects.filter(created_at__gte=since, refunded_at__isnull=True)
+                   .exclude(payment__is_test=True))
         recent = (Subscription.objects.select_related("plan", "user").order_by("-created_at", "-id")[:50])
         try:
             econ = economics.plan_economics(plans)
@@ -150,11 +170,14 @@ class SubscriptionsManageView(StaffAPIView):
             "plans": [_plan_row(p) for p in plans],
             "economics": econ,
             "examples": showcase.unit_prices(),
+            # Что видит покупатель на карточке: «До X видео / изображений / текстовых запросов»
+            # (Fara 09.12) — кредитов за единицу у эталонных моделей; X = неделя // credits.
+            "reach": [{"kind": kind, "model": name, "credits": str(per_unit)}
+                      for kind, (per_unit, name) in showcase.reach_units().items()],
             "stats": {
                 "live": live.count(),
                 "charges_30d": charges.count(),
-                "revenue_30d": str(Decimal(charges.aggregate(s=Sum("amount"))["s"] or 0)
-                                   .quantize(Decimal("0.01"))),
+                "revenue_30d": str(revenue_kgs(charges)),
             },
             "recent": [_sub_row(s) for s in recent],
         })

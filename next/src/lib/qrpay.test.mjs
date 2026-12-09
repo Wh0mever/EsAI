@@ -448,6 +448,7 @@ test("normalizeQrInvoice: полный ответ проходит как ест
     discount_percent: 20,
     package: { id: 3, name: "Про", tokens: 500, bonus_tokens: 0 },
     credits: { total: 500, credited: 0 },
+    subscription: null,
     qr: { data: "https://pay.example#0002", image_url: "https://pay.example/p/1/qr/" },
     apps: [{ code: "megapay", name: "MegaPay", url: "megapay://x", icon: "https://m.example/i.png", ios: false, android: true }],
     checkout_url: "https://pay.example/p/1/",
@@ -476,6 +477,20 @@ test("normalizeQrInvoice: недостающие поля не роняют эк
   assert.equal(n.seconds_left, 0);
   assert.equal(n.is_test, false);
   assert.equal(n.checkout_url, "");
+  assert.equal(n.subscription, null);
+});
+
+test("normalizeQrInvoice: подписка доходит до экрана, мусор в ней — как «не подписка» (Fara 09.12)", () => {
+  const sub = { plan_id: 1, period: "month", days: 30, weekly_credits: 168 };
+  const n = normalizeQrInvoice({ kind: "qr", order_id: "sub-4-1m-c90ed493ab", subscription: sub });
+  assert.deepEqual(n.subscription, sub);
+  assert.deepEqual(
+    normalizeQrInvoice({ kind: "qr", order_id: "sub-4-1y-aaaaaaaaaa", subscription: { plan_id: "2", period: "year", days: "365", weekly_credits: "350.7" } }).subscription,
+    { plan_id: 2, period: "year", days: 365, weekly_credits: 350 },
+  );
+  for (const bad of [null, "plus", { plan_id: 0, period: "month" }, { plan_id: 1, period: "week" }, { period: "month" }]) {
+    assert.equal(normalizeQrInvoice({ kind: "qr", order_id: "sub-x", subscription: bad }).subscription, null);
+  }
 });
 
 test("normalizeQrInvoice: false у банка не превращается в null", () => {

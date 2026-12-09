@@ -117,6 +117,9 @@ export type Unit = {
   credits: number;
 };
 
+/** Основа «До X …» на карточке сайта (Fara 09.12): кредитов за единицу у эталонной модели. */
+export type ReachUnit = { kind: "video" | "image" | "text"; model: string; credits: number };
+
 export type RecentSub = {
   id: number;
   userId: number;
@@ -125,6 +128,8 @@ export type RecentSub = {
   period: PeriodKey;
   weeklyCredits: number;
   price: string;
+  /** валюта оплаты: рубли (ЮKassa) записаны в рублях — без неё 1 300 ₽ читались бы как сомы */
+  currency: "KGS" | "RUB";
   status: string;
   startsAt: string;
   endsAt: string;
@@ -140,6 +145,7 @@ export type Overview = {
   plans: AdminPlan[];
   economics: Economics;
   units: Unit[];
+  reach: ReachUnit[];
   stats: { live: number; charges30d: number; revenue30d: string };
   recent: RecentSub[];
 };
@@ -249,6 +255,14 @@ function parseUnit(r: Row): Unit | null {
   return { kind, model, resolution: text(r.resolution), seconds: Math.max(0, int(r.seconds)), credits };
 }
 
+function parseReach(r: Row): ReachUnit | null {
+  const kind = r.kind === "video" || r.kind === "image" || r.kind === "text" ? r.kind : null;
+  const credits = Number(r.credits);
+  const model = text(r.model);
+  if (!kind || !Number.isFinite(credits) || credits <= 0 || !model) return null;
+  return { kind, model, credits };
+}
+
 function parseRecent(r: Row): RecentSub | null {
   const id = int(r.id, -1);
   const p = period(r.period);
@@ -261,6 +275,7 @@ function parseRecent(r: Row): RecentSub | null {
     period: p,
     weeklyCredits: Math.max(0, int(r.weekly_credits)),
     price: dec(r.price) ?? "0",
+    currency: text(r.currency).toUpperCase() === "RUB" ? "RUB" : "KGS",
     status: text(r.status),
     startsAt: text(r.starts_at),
     endsAt: text(r.ends_at),
@@ -286,6 +301,9 @@ export function parseOverview(data: unknown): Overview | null {
     units: rows(data.examples)
       .map(parseUnit)
       .filter((u): u is Unit => u !== null),
+    reach: rows(data.reach)
+      .map(parseReach)
+      .filter((u): u is ReachUnit => u !== null),
     stats: {
       live: Math.max(0, int(stats.live)),
       charges30d: Math.max(0, int(stats.charges_30d)),
@@ -556,6 +574,29 @@ export function unitsPerWeek(weekly: number, units: Unit[]): { label: string; pe
 
 const KIND_WORD: Record<Unit["kind"], string> = { video: "видео", image: "картинка", text: "ответ" };
 
+const REACH_ORDER: ReachUnit["kind"][] = ["video", "image", "text"];
+const REACH_WORDS: Record<ReachUnit["kind"], [string, string]> = {
+  // «до 21 изображения», «до 25 изображений»: после «до» — родительный падеж.
+  video: ["видео", "видео"],
+  image: ["изображения", "изображений"],
+  text: ["текстового запроса", "текстовых запросов"],
+};
+
+/** «До 82 видео · до 63 изображений · до 1 400 текстовых запросов» — как на карточке сайта. */
+export function reachText(weekly: number, reach: ReachUnit[]): string {
+  if (!(weekly > 0)) return "";
+  const parts = REACH_ORDER.flatMap((kind) => {
+    const unit = reach.find((u) => u.kind === kind);
+    if (!unit) return [];
+    const count = Math.floor(weekly / unit.credits);
+    if (count < 1) return [];
+    const [one, many] = REACH_WORDS[kind];
+    const word = count % 10 === 1 && count % 100 !== 11 ? one : many;
+    return [`до ${num(count)} ${word}`];
+  });
+  return parts.join(" · ");
+}
+
 export function unitLabel(u: Unit): string {
   const parts = [`${KIND_WORD[u.kind]} ${u.model}`];
   if (u.resolution) parts.push(u.resolution);
@@ -581,6 +622,14 @@ export function som(value: string | number, digits = 0): string {
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
   return `${signed(n, digits)} сом`;
+}
+
+/** Сумма оплаты в её валюте: «990 сом», «1 089 ₽», «465,50 ₽» (копейки рубля не теряем). */
+export function money(value: string | number, currency: "KGS" | "RUB" = "KGS"): string {
+  if (currency !== "RUB") return som(value);
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return `${signed(n, Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2)} ₽`;
 }
 
 export function num(value: string | number, digits = 0): string {

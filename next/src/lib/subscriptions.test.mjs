@@ -76,8 +76,58 @@ test("доля нормы недели, дата и сумма для людей
   assert.equal(s.shortDate("2026-12-15T10:00:00Z", "en"), "15/12/2026");
   assert.equal(s.shortDate("", "ru"), "");
   assert.equal(s.shortDate("нет", "ru"), "");
-  const nb = (v) => v.replace(/[  ]/g, " ");
+  const nb = (v) => v.replace(/[\u00a0\u202f]/g, " ");
   assert.equal(nb(s.somAmount("9990.00")), "9 990");
   assert.equal(nb(s.somAmount(490)), "490");
   assert.equal(s.somAmount("x"), "0");
+});
+
+test("«До X»: видео, изображения, текст по порядку; нули, дроби и пропуски отбрасываются (Fara 09.12)", () => {
+  assert.deepEqual(s.reachRows(undefined), []);
+  assert.deepEqual(s.reachRows(null), []);
+  assert.deepEqual(s.reachRows({}), []);
+  assert.deepEqual(
+    s.reachRows({
+      text: { count: 1750, unit_model_name: "GPT" },
+      video: { count: 82, unit_model_name: "Seedance 2.0 Mini" },
+      image: { count: 63.9, unit_model_name: "FLUX.2" },
+    }),
+    [
+      { kind: "video", count: 82 },
+      { kind: "image", count: 63 },
+      { kind: "text", count: 1750 },
+    ],
+  );
+  assert.deepEqual(
+    s.reachRows({ video: { count: 0, unit_model_name: "x" }, image: { count: Number.NaN, unit_model_name: "y" }, text: { count: 5, unit_model_name: "z" } }),
+    [{ kind: "text", count: 5 }],
+  );
+});
+
+test("рубли на карточке — та же сумма, что спишет ЮKassa; путь оплаты по валюте (Fara 09.12)", () => {
+  const nb = (v) => v.replace(/[\u00a0\u202f]/g, " ");
+  assert.equal(nb(s.rubAmount("990.00", 1.1)), "1 089");
+  assert.equal(nb(s.rubAmount(990, 1.2)), "1 188");
+  // Копейки остаются, как у сервера (quantize до 0.01), и пишутся двумя знаками — как в кассе.
+  assert.equal(nb(s.rubAmount("990", 0.95)), "940,50");
+  assert.equal(nb(s.rubAmount("490", 0.95)), "465,50");
+  assert.equal(s.rubAmount("990", 0), "");
+  assert.equal(s.rubAmount("990", Number.NaN), "");
+  assert.equal(s.subPayRoute("RUB", 0), "rub");
+  assert.equal(s.subPayRoute("RUB", 3), "rub");
+  assert.equal(s.subPayRoute("KGS", 3), "choose");
+  assert.equal(s.subPayRoute("KGS", 0), "plain");
+  // Криптой подписку не оплатить — сомы.
+  assert.equal(s.subPayRoute("USD", 2), "choose");
+});
+
+test("рубли пакетов и подписок пишутся одинаково: копейки двумя знаками", async () => {
+  const c = await import("./currency.ts");
+  const nb = (v) => v.replace(/[\u00a0\u202f]/g, " ");
+  assert.equal(nb(c.formatPrice(940.5, "RUB")), "940,50 ₽");
+  assert.equal(nb(c.formatPrice(1089, "RUB")), "1 089 ₽");
+  assert.equal(nb(c.formatPrice(1890.05, "RUB")), "1 890,05 ₽");
+  assert.equal(nb(c.formatPrice(990, "KGS", "сом")), "990 сом");
+  assert.equal(c.formatPrice(12.5, "USD"), "$12.50");
+  assert.equal(nb(c.rubText(0.1 + 0.2)), "0,30");
 });

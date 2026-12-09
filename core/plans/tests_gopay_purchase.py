@@ -33,9 +33,9 @@ from plans.views import _offer_free_for_new_payment
 
 INVOICE_KEYS = {
     "kind", "provider", "resumed", "order_id", "status", "ui_state", "amount", "currency",
-    "original_amount", "discount_percent", "package", "credits", "qr", "apps", "checkout_url",
-    "created_at", "expires_at", "server_time", "seconds_left", "lifetime_seconds", "is_test",
-    "can_cancel", "return_to"}
+    "original_amount", "discount_percent", "subscription", "package", "credits", "qr", "apps",
+    "checkout_url", "created_at", "expires_at", "server_time", "seconds_left",
+    "lifetime_seconds", "is_test", "can_cancel", "return_to"}
 CREATE, QUERY, CANCEL = "/v1/payments", "/v1/payments/query", "/v1/payments/cancel"
 
 
@@ -376,6 +376,32 @@ class ResumeTests(PurchaseCase):
         self.assertIsNotNone(old.cancel_requested_at)
         self.cancel_task.assert_called_once_with(old.id, "superseded")
         self.assertEqual([inv.payment.order_id for inv in self.live()], [second.data["order_id"]])
+
+    def test_package_qr_does_not_supersede_an_open_subscription_qr(self):
+        """QR подписки — другая покупка: новый QR пакета его не вытесняет (и наоборот,
+        subscriptions/tests_pay_methods)."""
+        from subscriptions.tests import make_payment, make_plan
+
+        sub_payment = make_payment(self.user, make_plan())
+        sub_payment.provider = "gopay"
+        sub_payment.save(update_fields=["provider"])
+        pid = uuid.uuid4().hex
+        sub_qr = GoPayInvoice.objects.create(
+            payment=sub_payment, env="live", provider_payment_id=pid, status="created",
+            amount=sub_payment.amount, lifetime_seconds=900, qr_data="000201",
+            qr_url=f"https://pay.gopay.kg/p/{pid}/qr/", checkout_url=f"https://pay.gopay.kg/p/{pid}/",
+            app_links={}, expires_at=timezone.now() + timedelta(seconds=900))
+        first = self.buy().data
+        second = self.buy(pkg=self.pkg_b)
+        self.assertEqual(second.status_code, 200, second.content)
+        # QR прежнего пакета вытеснен, QR подписки живой и не поставлен на отмену.
+        self.assertEqual(self.invoice(first["order_id"]).flags.get("abandoned"), "superseded")
+        sub_qr.refresh_from_db()
+        self.assertIsNone(sub_qr.cancel_requested_at)
+        self.assertNotIn("abandoned", sub_qr.flags or {})
+        self.cancel_task.assert_called_once_with(self.invoice(first["order_id"]).id, "superseded")
+        self.assertEqual(sorted(inv.payment.order_id for inv in self.live()),
+                         sorted([second.data["order_id"], sub_payment.order_id]))
 
     def test_closed_paid_and_abandoned_invoices_are_not_resumed(self):
         def never_resumed(change):

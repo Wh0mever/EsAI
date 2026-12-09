@@ -220,3 +220,44 @@ test("состояние подписки в списке", () => {
   assert.equal(sa.subState({ ...base, live: false, startsAt: "2026-11-01T00:00:00Z" }, now).label, "Закончилась");
   assert.equal(sa.subState({ ...base, status: "refunded", live: false }, now).label, "Деньги возвращены");
 });
+
+test("«На карточке сайта»: до X видео / изображений / текстовых запросов от недели (Fara 09.12)", () => {
+  const o = sa.parseOverview({
+    ...OVERVIEW,
+    reach: [
+      { kind: "text", model: "GPT-5.4 mini", credits: "0.4" },
+      { kind: "video", model: "Seedance 2.0 Mini", credits: "17" },
+      { kind: "image", model: "FLUX.2", credits: "22" },
+      { kind: "audio", model: "x", credits: "1" },
+      { kind: "video", model: "", credits: "5" },
+      { kind: "image", model: "Bad", credits: "0" },
+    ],
+  });
+  assert.deepEqual(o.reach.map((u) => [u.kind, u.credits]), [["text", 0.4], ["video", 17], ["image", 22]]);
+  const nb = (v) => v.replace(/[\u00a0\u202f]/g, " ");
+  assert.equal(nb(sa.reachText(1400, o.reach)), "до 82 видео · до 63 изображений · до 3 500 текстовых запросов");
+  // «до 21 изображения», «до 1 текстового запроса»
+  assert.equal(nb(sa.reachText(462, [{ kind: "image", model: "I", credits: 22 }])), "до 21 изображения");
+  assert.equal(sa.reachText(1, [{ kind: "text", model: "T", credits: 1 }]), "до 1 текстового запроса");
+  assert.equal(sa.reachText(10, [{ kind: "video", model: "V", credits: 17 }]), "");
+  assert.equal(sa.reachText(0, o.reach), "");
+  assert.deepEqual(sa.parseOverview(OVERVIEW).reach, []);
+});
+
+test("оплата в рублях (ЮKassa) подписана рублями, сомы — сомами (Fara 09.12)", () => {
+  const nb = (v) => v.replace(/[\u00a0\u202f]/g, " ");
+  const o = sa.parseOverview({
+    ...OVERVIEW,
+    recent: [
+      { ...OVERVIEW.recent[0], id: 11, price: "1089.00", currency: "RUB" },
+      { ...OVERVIEW.recent[0], id: 12, currency: undefined },
+    ],
+  });
+  assert.equal(o.recent[0].currency, "RUB");
+  assert.equal(o.recent[1].currency, "KGS");
+  assert.equal(nb(sa.money("1089.00", "RUB")), "1 089 ₽");
+  assert.equal(nb(sa.money("465.50", "RUB")), "465,50 ₽");
+  assert.equal(nb(sa.money("990.00", "KGS")), "990 сом");
+  assert.equal(nb(sa.money("990.00")), "990 сом");
+  assert.equal(sa.money("x", "RUB"), "—");
+});

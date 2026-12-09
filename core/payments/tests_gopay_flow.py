@@ -280,9 +280,9 @@ class StatusEndpointTests(FlowCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(set(r.data), {
             "kind", "provider", "resumed", "order_id", "status", "ui_state", "amount",
-            "currency", "original_amount", "discount_percent", "package", "credits", "qr",
-            "apps", "checkout_url", "created_at", "expires_at", "server_time", "seconds_left",
-            "lifetime_seconds", "is_test", "can_cancel", "return_to"})
+            "currency", "original_amount", "discount_percent", "subscription", "package",
+            "credits", "qr", "apps", "checkout_url", "created_at", "expires_at", "server_time",
+            "seconds_left", "lifetime_seconds", "is_test", "can_cancel", "return_to"})
         self.assertEqual((r.data["kind"], r.data["provider"], r.data["ui_state"]),
                          ("qr", "gopay", "awaiting_payment"))
         self.assertEqual(r.data["order_id"], invoice.payment.order_id)

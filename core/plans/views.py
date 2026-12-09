@@ -1020,7 +1020,15 @@ def pending_token_payment(user, package_id=None, currency=None, method=None):
 
 
 def _priced_now(payment) -> bool:
-    """Платёж заведён по нынешней цене своего пакета (с акцией, если она идёт)."""
+    """Платёж заведён по нынешней цене своего пакета (с акцией, если она идёт).
+
+    QR подписки (subscriptions/checkout.py) — по нынешней цене и норме тарифа.
+    """
+    product = (payment.request or {}).get("product")
+    if isinstance(product, dict) and product.get("kind") == "subscription":
+        from subscriptions.checkout import still_priced
+
+        return still_priced(product)
     package_id = ((payment.request or {}).get("token_purchase") or {}).get("package_id")
     try:
         package = TokenPackage.objects.filter(pk=int(package_id)).first() if package_id else None
@@ -1148,12 +1156,16 @@ class PendingPaymentView(APIView):
         payment = found["payment"]
         pkg_id = ((payment.request or {}).get("token_purchase") or {}).get("package_id")
         pkg = TokenPackage.objects.filter(pk=pkg_id).first() if pkg_id else None
+        label = tr(pkg, "name", request_lang(request)) if pkg else ""
+        if not label:
+            # QR подписки: «Подписка «Plus» · месяц», как его назвали при оформлении.
+            label = str(((payment.request or {}).get("gopay") or {}).get("package_name") or "")
         pending = {
             "kind": found["kind"],
             "order_id": payment.order_id,
             "amount": str(payment.amount),
             "currency": payment.currency,
-            "package": tr(pkg, "name", request_lang(request)) if pkg else "",
+            "package": label,
             "created_at": payment.created_at.isoformat(),
         }
 
@@ -1787,10 +1799,15 @@ class TokenPurchaseView(APIView):
         if existing is not None:
             return Response(gopay_service.invoice_json(existing, resumed=True))
 
-        # 7. Прежние живые QR покупателя: будут вытеснены новым. Предел —
+        # 7. Прежние живые QR пакетов: будут вытеснены новым. QR подписки не трогаем —
+        #    это другая покупка, человек мог оставить его открытым в банке (и QR подписки
+        #    так же не вытесняет QR пакета, subscriptions/checkout.py). Предел —
         #    подстраховка на случай, когда GoPay отказывает в отменах, а человек
-        #    создаёт QR за QR.
-        stale = list(gopay_service.open_invoices_for(request.user))
+        #    создаёт QR за QR; в нём считаются все открытые счета.
+        from subscriptions.service import is_subscription_payment
+
+        stale = [inv for inv in gopay_service.open_invoices_for(request.user)
+                 if not is_subscription_payment(inv.payment)]
         stale_payment_ids = {inv.payment_id for inv in stale}
         if (gopay_service.open_at_provider_count(request.user)
                 >= gopay_service.MAX_OPEN_AT_PROVIDER):

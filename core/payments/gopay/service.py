@@ -865,6 +865,22 @@ def invoice_json(invoice, *, resumed: bool = False) -> dict:
         except (TypeError, ValueError):
             discount_percent = None
 
+    # Оплата подписки (subscriptions/checkout.py): кредиты приходят не разом, а
+    # нормой каждую неделю, — экран показывает норму и срок, а не «пакет».
+    # У пакета здесь None.
+    subscription = None
+    product = request.get("product")
+    if isinstance(product, dict) and product.get("kind") == "subscription":
+        try:
+            subscription = {
+                "plan_id": product.get("plan_id"),
+                "period": str(product.get("period") or ""),
+                "days": int(product.get("days") or 0),
+                "weekly_credits": int(product.get("weekly_credits") or 0),
+            }
+        except (TypeError, ValueError):
+            subscription = None
+
     return {
         "kind": "qr",
         "provider": "gopay",
@@ -876,6 +892,7 @@ def invoice_json(invoice, *, resumed: bool = False) -> dict:
         "currency": "KGS",
         "original_amount": original_amount,
         "discount_percent": discount_percent,
+        "subscription": subscription,
         "package": {
             "id": purchase.get("package_id"),
             "name": str((request.get("gopay") or {}).get("package_name") or ""),
