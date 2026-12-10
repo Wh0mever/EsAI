@@ -962,6 +962,10 @@ class CharacterGenerateView(StudioAPIView):
                 raise RuntimeError("в ответе нет изображения")
         except Exception as exc:
             logger.exception("персонаж не сгенерировался")
+            from .journal import WHAT_CHARACTER, failed_attempt
+
+            failed_attempt(request.user, what=WHAT_CHARACTER, kind="image", error=exc,
+                           model=model.openrouter_id, prompt=prompt, planned=price)
             return _image_failure(exc, "hero")
 
         char = CartoonCharacter(
@@ -1592,6 +1596,10 @@ class PresetTryOnView(StudioPublicAPIView):
             path, charged = get_or_create_keyframe(preset, character, request.user, aspect)
         except Exception as exc:
             logger.exception("примерка героя: кадр не нарисовался")
+            from .journal import WHAT_TRYON, failed_attempt, model_of
+
+            failed_attempt(request.user, what=WHAT_TRYON, error=exc, model=model_of(preset), planned=price,
+                           params={"preset": preset.pk, "character": character.pk})
             return _image_failure(exc)
         return Response({"image": _media(path), "charged": charged})
 
@@ -1961,6 +1969,19 @@ def _queue_render(request, scene, *, new_keyframe: bool = False, quoted: int | N
     return Response(scene_json(scene, lang))
 
 
+def _frame_failed(user, scene, exc, planned: int) -> None:
+    """Кадр своей сцены не нарисовался — строкой «не получилось» в «Историю действий»."""
+    from .journal import WHAT_FRAME, failed_attempt, model_of
+    from .services import CustomSceneRejected
+
+    # Отказ модели по описанию — с той же пометкой, что в render_scene: причина для человека
+    # выводится из неё, а сырой ответ модели остаётся сотруднику.
+    error = f"описание отклонено: {exc}" if isinstance(exc, CustomSceneRejected) else exc
+    failed_attempt(user, what=WHAT_FRAME, error=error, model=model_of(scene.preset), scene=scene,
+                   prompt=scene.custom_text or "", planned=planned,
+                   params={"preset": scene.preset_id} if scene.preset_id else None)
+
+
 class SceneFrameView(StudioAPIView):
     """POST — нарисовать кадр своей сцены до съёмки: увидеть, что получится.
 
@@ -1997,10 +2018,12 @@ class SceneFrameView(StudioAPIView):
             scene.keyframe, price = draw_custom_keyframe(scene, character, request.user,
                                                          scene.project.aspect_ratio or "16:9")
         except CustomSceneRejected as exc:
+            _frame_failed(request.user, scene, exc, need)
             return Response({"detail": str(exc), "rejected": True},
                             status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
             logger.exception("своя сцена %s: кадр не нарисовался", scene.pk)
+            _frame_failed(request.user, scene, exc, need)
             return _image_failure(exc)
         scene.credits_spent += price
         scene.error = ""

@@ -1,8 +1,8 @@
 from django.db import transaction
 from django.urls import path
 
-from . import (academy, blocks, credit_notices, creators, generations, mailing, openrouter, prices, retention, studio_scenes,
-               studio_works, views, vstudio)
+from . import (academy, blocks, credit_notices, creators, generations, history, mailing, openrouter, prices, retention,
+               studio_scenes, studio_works, views, vstudio)
 
 app_name = "adminapi"
 
@@ -27,6 +27,8 @@ urlpatterns = [
     path("users/", views.UsersListView.as_view(), name="users-list"),
     path("users/<int:pk>/credit/", views.UserCreditView.as_view(), name="users-credit"),
     path("users/<int:pk>/transactions/", views.UserTransactionsView.as_view(), name="users-transactions"),
+    # Та же «История действий», что у человека в профиле, + сырые ошибки и meta (Fara 10.12).
+    path("users/<int:pk>/history/", history.UserHistoryView.as_view(), name="users-history"),
     path("payments/", views.PaymentsListView.as_view(), name="payments-list"),
     # Перепроверить платёж у процессора (крипта: вебхук мог не дойти).
     path("payments/<int:pk>/recheck/", views.PaymentRecheckView.as_view(),

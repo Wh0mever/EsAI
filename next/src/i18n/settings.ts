@@ -2,7 +2,7 @@ export const languages = ["ru", "en", "kg"] as const;
 export type Language = (typeof languages)[number];
 
 /** Все пространства имён, у которых есть файлы в src/locales/<язык>/. */
-export const NAMESPACES = ["common", "home", "creative", "vstudio", "creators", "academy", "qrpay", "privacy", "offer"] as const;
+export const NAMESPACES = ["common", "home", "creative", "vstudio", "creators", "academy", "qrpay", "privacy", "offer", "history"] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 /**

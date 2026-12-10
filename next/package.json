@@ -14,7 +14,7 @@
     "test:retention": "node --experimental-strip-types --test \"src/app/admin-new/retention/*.test.mjs\"",
     "test:subscriptions": "node --experimental-strip-types --test \"src/lib/subscriptions.test.mjs\" \"src/app/admin-new/subscriptions/*.test.mjs\"",
     "test:blog": "node --experimental-strip-types --test \"src/lib/blog/*.test.mjs\" \"src/app/admin-new/blog/*.test.mjs\"",
-    "check:i18n": "node scripts/i18n-parity.mjs vstudio home creators qrpay academy creative"
+    "check:i18n": "node scripts/i18n-parity.mjs vstudio home creators qrpay academy creative history"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",

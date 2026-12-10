@@ -9,6 +9,7 @@ import Breadcrumb from "@/components/global/AnimatedCircleBg";
 import UserProfile from "@/components/profile/UserProfile";
 import UserBalanceCard from "@/components/profile/UserBalanceCard";
 import PromoActivate from "@/components/cabinet/PromoActivate";
+import ActionHistory from "@/components/profile/ActionHistory";
 import CreatorsEntryCard from "@/components/creators/shared/CreatorsEntryCard";
 import { FiSend, FiUsers } from "react-icons/fi";
 
@@ -88,6 +89,10 @@ export default function ProfilePage() {
 					    показывается, если программа для этого человека выключена. */}
 					<CreatorsEntryCard className="sm:col-span-2" />
 				</div>
+
+				{/* За что списались кредиты и что не получилось (Fara 10.12): спор
+				    «с меня списали за неудачное видео» решается одним взглядом. */}
+				<ActionHistory />
 			</div>
 		</main>
 	);

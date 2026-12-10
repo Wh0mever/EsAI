@@ -1,0 +1,112 @@
+{
+	"title": "Activity history",
+	"subtitle": "See what your credits were spent on and where they came from. A failed generation costs nothing — failed attempts are listed here too.",
+	"filters": {
+		"label": "Show",
+		"all": "All",
+		"spend": "Spent",
+		"income": "Top-ups",
+		"failed": "Failed"
+	},
+	"summary": {
+		"title": "Last {{days}} days",
+		"spent": "Spent",
+		"received": "Received",
+		"failed": "Failed",
+		"failed_note": "no credits were charged for them"
+	},
+	"day": {
+		"today": "Today",
+		"yesterday": "Yesterday"
+	},
+	"kind": {
+		"chat": "Chat reply",
+		"stt": "Voice recognition",
+		"purchase": "Credit purchase",
+		"admin": "Adjustment by support",
+		"bonus": "Bonus",
+		"welcome": "Welcome bonus",
+		"daily_bonus": "Daily bonus",
+		"refund": "Payment refunded — credits removed",
+		"referral": "Bonus for an invited friend",
+		"referral_clawback": "Friend bonus cancelled — their payment was refunded",
+		"transfer_in": "Transfer from a user",
+		"transfer_out": "Transfer to a user",
+		"promo": "Promo code",
+		"creator_credit": "Creators credit",
+		"subscription": "Subscription: weekly credits",
+		"subscription_expire": "Subscription: unused weekly credits expired",
+		"keyframe": "Scene frame",
+		"video": "Video",
+		"character": "Character",
+		"voice": "Voiceover",
+		"music": "Music",
+		"sfx": "Sound effect",
+		"image": "Image",
+		"merge": "Video merge",
+		"other": "Credit operation",
+		"tryon": "Hero try-on in a scene",
+		"account_merge_in": "Credits moved from another account",
+		"account_merge_out": "Credits moved to another account"
+	},
+	"area": {
+		"studio": "Cartoon Studio",
+		"vstudio": "Video studio",
+		"creative": "Creative Studio",
+		"chat": "Chat",
+		"bot": "Telegram bot",
+		"merge": "Video merge",
+		"wallet": "Balance",
+		"other": "Other"
+	},
+	"status": {
+		"done": "Done",
+		"failed": "Failed",
+		"running": "In progress",
+		"free": "Free"
+	},
+	"credits": {
+		"unit": "cr",
+		"not_charged": "No credits charged",
+		"reserved": "{{credits}} cr will be charged only when the result is ready",
+		"would_cost": "Would have cost {{credits}} cr",
+		"bonus": "incl. bonus +{{credits}} cr",
+		"balance_after": "Balance after: {{credits}} cr",
+		"chars": "{{n}} chars",
+		"seconds": "{{n}} s",
+		"percent": "{{n}}% of your friend's purchase",
+		"times": "× {{n}}",
+		"since": "since {{date}}"
+	},
+	"error": {
+		"real_person": "The model doesn't accept photos of real people. Use a drawing, a cartoon hero or an image without a face.",
+		"copyright": "The model stopped the result: it looks like someone else's character, brand or music.",
+		"sensitive": "The model declined the request under its safety rules.",
+		"moderation": "The request didn't pass the model's moderation.",
+		"bad_prompt": "The description didn't work — describe in more detail what happens.",
+		"prompt_too_long": "The text is too long for this model.",
+		"bad_image": "The image didn't work: unusual format, too large, or it failed to load. Try a JPG or PNG.",
+		"bad_params": "The model didn't accept the settings: format, duration or aspect ratio.",
+		"no_character": "No character was selected for the cartoon — choose one and try again.",
+		"busy": "The model was overloaded — please try again.",
+		"no_credits": "There weren't enough credits when the result was ready.",
+		"service": "A temporary generation service failure.",
+		"provider_failed": "The model couldn't produce a result.",
+		"not_delivered": "The result didn't reach you.",
+		"cancelled": "You stopped the generation.",
+		"other": "The generation failed."
+	},
+	"note": {
+		"interrupted": "The reply was cut off — only the received part was charged.",
+		"partial": "Your balance was short of the full price — only what was there was charged.",
+		"recovered": "The video arrived later — credits were charged when it was ready.",
+		"top_up": "Added when the subscription was extended."
+	},
+	"more": "Show more",
+	"loading": "Loading history…",
+	"empty": "Nothing here yet. Your generations, purchases and bonuses will appear here.",
+	"empty_filtered": "Nothing in this section yet.",
+	"load_error": "Couldn't load the history.",
+	"retry": "Retry",
+	"quoted": "“{{text}}”"
+}

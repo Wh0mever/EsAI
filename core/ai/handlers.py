@@ -3007,6 +3007,8 @@ def _authed_chat_stream(request):
                 if provider_cost is not None:
                     usage_meta["provider_cost_usd"] = provider_cost
 
+                # В журнал — сколько реально списано (ревью 11.12), а не цена.
+                charged_now = 0
                 with transaction.atomic():
                     assistant_msg = AiChatMessage.objects.create(
                         session=session,
@@ -3028,6 +3030,7 @@ def _authed_chat_stream(request):
                                 "provider_cost_usd": provider_cost,
                             },
                         )
+                        charged_now = flux_charge
                     except InsufficientTokens as exc:
                         new_balance = exc.total
                         if exc.balance > 0:
@@ -3038,11 +3041,12 @@ def _authed_chat_stream(request):
                                     "partial": True,
                                     "required": flux_charge,
                                 })
+                                charged_now = exc.balance
                             except InsufficientTokens as exc2:
                                 new_balance = exc2.total
 
                 _entry.delivered(
-                    credits=flux_charge, cost=provider_cost, message=assistant_msg,
+                    credits=charged_now, cost=provider_cost, message=assistant_msg,
                     result_url=str((gen_atts[0] or {}).get("url") or "") if gen_atts else "")
                 yield _sse({
                     "done": True,
@@ -3632,6 +3636,8 @@ def OpenAIHandler(request):
                 attachments=gen_atts,
                 meta=usage_meta,
             )
+            # В журнал — сколько реально списано (ревью 11.12), а не цена.
+            charged_now = 0
             try:
                 new_balance = _charge_instant(
                     request.user,
@@ -3645,6 +3651,7 @@ def OpenAIHandler(request):
                         "provider_cost_usd": provider_cost,
                     },
                 )
+                charged_now = flux_charge
             except InsufficientTokens as exc:
                 new_balance = exc.total
                 if exc.balance > 0:
@@ -3655,11 +3662,12 @@ def OpenAIHandler(request):
                             "partial": True,
                             "required": flux_charge,
                         })
+                        charged_now = exc.balance
                     except InsufficientTokens as exc2:
                         new_balance = exc2.total
 
             _entry.delivered(
-                credits=flux_charge, cost=provider_cost, message=assistant_msg,
+                credits=charged_now, cost=provider_cost, message=assistant_msg,
                 result_url=str((gen_atts[0] or {}).get("url") or "") if gen_atts else "")
             return {
                 "session": {

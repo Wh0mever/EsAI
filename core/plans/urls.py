@@ -14,6 +14,7 @@ from payments.gopay.views import GoPayInvoiceCancelView, GoPayInvoiceStatusView
 from .exit_discount import (
     ExitDiscountStatusView, ExitDiscountShowView, ExitDiscountClaimView, ExitDiscountDismissView,
 )
+from .views_history import HistoryView
 
 
 
@@ -29,6 +30,8 @@ urlpatterns = [
     path("currency-rate/", CurrencyRateView.as_view(), name="currency-rate"),
     path("bonus-settings/", PublicBonusSettingsView.as_view(), name="public-bonus-settings"),
     path("transactions/", TokenTransactionListView.as_view(), name="token-transactions"),
+    # «История действий» в профиле: за что списались кредиты и что не получилось (Fara 10.12).
+    path("history/", HistoryView.as_view(), name="history"),
     path("purchase/", TokenPurchaseView.as_view(), name="token-purchase"),
     # Незавершённая оплата: вернуть человека туда, откуда он ушёл.
     path("purchase/pending/", PendingPaymentView.as_view(), name="token-purchase-pending"),

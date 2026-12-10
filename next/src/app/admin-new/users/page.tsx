@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchData } from "@/tools/fetchData";
 import { FiSearch, FiClock, FiPlusCircle } from "react-icons/fi";
+import UserHistoryFeed from "./UserHistoryFeed";
 
 type AdminUser = {
   id: number;
@@ -334,6 +335,9 @@ function UserRows({
   openHistory: (id: number) => void;
   submitCredit: (id: number) => void;
 }) {
+  // «История»: лента действий (за что списали и что не получилось, Fara 10.12)
+  // или прежняя таблица операций — её оставили как была.
+  const [historyView, setHistoryView] = useState<"feed" | "ledger">("feed");
   return (
     <>
       <tr className="border-b border-border last:border-0 hover:bg-surface-2">
@@ -425,6 +429,28 @@ function UserRows({
               </div>
             ) : (
               <div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  {([
+                    ["feed", "Лента действий"],
+                    ["ledger", "Операции (последние 100)"],
+                  ] as const).map(([view, label]) => (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-pressed={historyView === view}
+                      onClick={() => setHistoryView(view)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        historyView === view ? "border-accent text-accent" : "border-border text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {historyView === "feed" ? (
+                  <UserHistoryFeed userId={u.id} />
+                ) : (
+                <>
                 <div className="mb-2 text-sm font-medium">История операций (последние 100)</div>
                 {txLoading ? (
                   <div className="h-24 animate-pulse rounded-xl bg-surface-2" />
@@ -466,6 +492,8 @@ function UserRows({
                       </tbody>
                     </table>
                   </div>
+                )}
+                </>
                 )}
               </div>
             )}

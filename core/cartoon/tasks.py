@@ -24,6 +24,7 @@ from django.utils import timezone
 from ai.pricing import PriceUnavailable
 from plans.wallet import InsufficientTokens
 
+from . import journal
 from .audio import line_ready
 from .models import CartoonPreset, CartoonProject, CartoonScene
 from .director import ensure_video_prompt
@@ -83,6 +84,48 @@ def _fail(scene, text: str, notify: bool = True) -> None:
         status=CartoonScene.STATUS_FAILED, error=scene.error, updated_at=timezone.now())
     if updated and notify:
         _notify_scene(scene, ok=False)
+
+
+def _attempt_failed(scene, user, preset, error, what: str = journal.WHAT_FRAME,
+                    planned: int | None = None) -> None:
+    """Сцена упала до видео — след в журнале генераций для «Истории действий».
+
+    Видео и озвучка пишут журнал сами; кадр, описание и цена падали без следа.
+    planned — «стоило бы»: у кадра — его доля цены запуска, у сцены целиком — вся цена.
+    """
+    planned = scene.credits_planned if planned is None else planned
+    journal.failed_attempt(user, what=what, error=error, model=journal.model_of(preset), scene=scene,
+                           prompt=scene.custom_text or "", planned=planned or 0,
+                           params={"preset": scene.preset_id} if scene.preset_id else None)
+
+
+def _frame_share(shot) -> int:
+    """Доля кадра в цене запуска — для «стоило бы», когда кадр не нарисовался.
+
+    Та же арифметика, что в _planned_frame; сцена без снимка (до дока) — 0: цены кадра нет.
+    """
+    if not shot.snapshot or shot.credits_planned is None or shot.video_credits is None:
+        return 0
+    return max(0, int(shot.credits_planned) - int(shot.video_credits) - int(shot.voice_credits or 0))
+
+
+def _settle_delivered(entry, line, credits: int, result_url: str, entry_closed: bool) -> None:
+    """Сбой ПОСЛЕ списания и «готова»: ролик у человека, деньги взяты.
+
+    Голос не выбрасываем (discard удалил бы файлы уже выданной сцены), запись
+    журнала — «выдано», а не «потерян» (ревью 11.12: иначе «История действий»
+    показала бы рядом «−N кр» и «не получилось, кредиты не списаны»).
+    """
+    try:
+        if entry is not None and not entry_closed and entry.is_open():
+            entry.delivered(credits=credits, result_url=result_url)
+    except Exception:
+        logger.exception("журнал генераций не закрылся")
+    try:
+        if line is not None:
+            line.finish()
+    except Exception:
+        logger.exception("голос героя: запись журнала не закрылась")
 
 
 def _close_entry(entry, text: str) -> None:
@@ -191,6 +234,7 @@ def render_scene(self, scene_id: int) -> dict:
 
     if not character:
         _fail(scene, "У мультфильма не выбран персонаж", notify=False)
+        _attempt_failed(scene, user, preset, "У мультфильма не выбран персонаж", journal.WHAT_SCENE)
         return {"status": "no_character"}
 
     # Своя сцена: промпт из описания человека формируется до любых трат —
@@ -200,10 +244,14 @@ def render_scene(self, scene_id: int) -> dict:
             ensure_custom_prompt(scene)
         except CustomSceneRejected as exc:
             _fail(scene, str(exc))
+            _attempt_failed(scene, user, preset, f"описание отклонено: {exc}", journal.WHAT_SCENE)
             return {"status": "custom_rejected"}
-        except Exception:
+        except Exception as exc:
             logger.exception("сцена %s: описание не превратилось в сцену", scene_id)
             _fail(scene, "Не удалось разобрать описание — попробуйте ещё раз или опишите сцену иначе")
+            # Не отказ модели (тот — CustomSceneRejected выше), а наш сбой: счёт OpenRouter,
+            # тайм-аут, не тот ответ. Человеку — «временный сбой», не «описание не подошло».
+            _attempt_failed(scene, user, preset, f"сбой сервиса при разборе описания: {exc}", journal.WHAT_SCENE)
             return {"status": "custom_failed"}
         preset = preset_for_scene(scene)
 
@@ -219,6 +267,7 @@ def render_scene(self, scene_id: int) -> dict:
         video_price = shot_video_credits(scene, shot)
     except PriceUnavailable as exc:
         _fail(scene, exc.message)
+        _attempt_failed(scene, user, preset, f"цена недоступна: {exc.message}", journal.WHAT_SCENE)
         return {"status": "price_unavailable"}
 
     # --- 1) кадр сцены ---
@@ -228,6 +277,7 @@ def render_scene(self, scene_id: int) -> dict:
         except Exception as exc:
             logger.exception("сцена %s: кадр не получился", scene_id)
             _fail(scene, human_error(exc, "image"))
+            _attempt_failed(scene, user, preset, exc, planned=_frame_share(shot))
             return {"status": "keyframe_failed"}
         frame_price = _planned_frame(scene, shot, frame_price)
         try:
@@ -246,10 +296,13 @@ def render_scene(self, scene_id: int) -> dict:
         except InsufficientTokens:
             logger.warning("сцена %s: не хватило кредитов на кадр", scene_id)
             _fail(scene, NO_CREDITS_FRAME_ERROR)
+            _attempt_failed(scene, user, preset, NO_CREDITS_FRAME_ERROR, planned=frame_price)
             return {"status": "no_credits"}
-        except Exception:
+        except Exception as exc:
             logger.exception("сцена %s: кадр не сохранился", scene_id)
             _fail(scene, "Кадр не получился — попробуйте ещё раз")
+            _attempt_failed(scene, user, preset, f"сбой сервиса: кадр нарисован, но не сохранился: {exc}",
+                            planned=frame_price)
             return {"status": "keyframe_failed"}
 
     # --- 2) видео из кадра ---
@@ -261,6 +314,9 @@ def render_scene(self, scene_id: int) -> dict:
     line = None
     beat = _heartbeat(scene.pk)
     _video_entry_closed = False
+    # Деньги за видео и «готова» записаны — дальше сбой не делает сцену «не выданной».
+    charged = False
+    result_url = ""
     try:
         # Промпт съёмки: разложенное по секундам действие, реплика героя и
         # запрет типовых артефактов. Собирается один раз на сцену — под длину
@@ -307,6 +363,12 @@ def render_scene(self, scene_id: int) -> dict:
         # готова, и показал бы сырое видео с голосом модели. TTS и ffmpeg здесь, вне
         # транзакции: они дольше замка строки. Сбой голоса сюда не долетает.
         line = RenderLine(scene, character, video_price).prepare(beat)
+        # Адрес, а не путь к файлу: из админки «результат» открывался как
+        # /admin-new/cartoon/scenes/<файл>.mp4 и давал 404. Считается до транзакции:
+        # после списания падать уже нечему (ревью 11.12).
+        from django.core.files.storage import default_storage as _storage
+
+        result_url = _storage.url(scene.video)
         # Деньги и сцена — одной транзакцией, и только пока сцена жива и всё ещё
         # снимается. Раньше списание проходило, а сохранение удалённой сцены
         # падало: деньги ушли, ролика нет.
@@ -329,11 +391,8 @@ def render_scene(self, scene_id: int) -> dict:
             line.commit()
             scene.save(update_fields=["video", "last_frame", "mixed_video", "speech_start",
                                       "speech_end", "credits_spent", "status", "error", "updated_at"])
-        # Адрес, а не путь к файлу: из админки «результат» открывался как
-        # /admin-new/cartoon/scenes/<файл>.mp4 и давал 404.
-        from django.core.files.storage import default_storage as _storage
-
-        entry.delivered(credits=video_price, result_url=_storage.url(scene.video))
+        charged = True
+        entry.delivered(credits=video_price, result_url=result_url)
         _video_entry_closed = True
         # Сцена выдана: с этого места голос уже её, откатывать нечего.
         delivered_line, line = line, None
@@ -370,6 +429,12 @@ def render_scene(self, scene_id: int) -> dict:
         _fail(scene, NO_CREDITS_VIDEO_ERROR)
         return {"status": "no_credits"}
     except Exception as exc:
+        if charged:
+            # Списание и «готова» уже в базе (тайм-аут или сбой после транзакции):
+            # сцена выдана — закрываем журнал и голос как выданные.
+            logger.exception("сцена %s: сбой после выдачи ролика", scene_id)
+            _settle_delivered(entry, line, video_price, result_url, _video_entry_closed)
+            return {"status": "ready", "scene": scene.pk}
         logger.exception("сцена %s: видео не получилось", scene_id)
         _drop_line(line, f"ролик не выдан: {exc}")
         # Ролик снят и оплачен провайдеру, но сломалось списание или сохранение:

@@ -654,6 +654,9 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
     #    обе стороны успевали сохранить сообщение и списать. Теперь выдачу
     #    забирает условный UPDATE в той же транзакции (claim_delivery).
     claimed = False
+    # В журнал — сколько реально списано: при нехватке баланса это остаток или 0
+    # (ревью 11.12: иначе «История действий» прятала ролик как оплаченный).
+    charged_now = 0
     with transaction.atomic():
         if entry.claim_delivery():
             claimed = True
@@ -678,6 +681,7 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
                         "provider_cost_usd": provider_cost,
                     },
                 )
+                charged_now = need
             except InsufficientTokens as exc:
                 new_balance = exc.balance
                 if exc.balance > 0:
@@ -688,9 +692,10 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
                             "partial": True,
                             "required": need,
                         })
+                        charged_now = exc.balance
                     except InsufficientTokens as exc2:
                         new_balance = exc2.balance
-            entry.attach_message(assistant_msg, credits=need, result_url=atts[0]["url"])
+            entry.attach_message(assistant_msg, credits=charged_now, result_url=atts[0]["url"])
 
     if not claimed:
         # Ролик уже выдал довоз — второй раз не выдаём и не списываем. Свою
@@ -704,7 +709,7 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
         return
 
     entry.stage("saved", atts[0]["url"])
-    entry.delivered(credits=need, cost=provider_cost, result_url=atts[0]["url"],
+    entry.delivered(credits=charged_now, cost=provider_cost, result_url=atts[0]["url"],
                     message=assistant_msg)
 
     # extract_user_memory / summarize_session_context для видео НЕ
