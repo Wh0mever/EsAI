@@ -441,7 +441,8 @@ class RenderLine:
     finish после. Сбой голоса здесь и остаётся: ролик снят и должен быть выдан и
     оплачен, а человек получит сцену с голосом модели и кнопку «Озвучить».
     Деньги — только сумма с кнопки «Снять» (shot_voice_credits): нет её в цене —
-    нет и нового синтеза.
+    нет и нового синтеза. Исключение — бесплатная озвучка (цены 0 в админке):
+    голос заказан, хотя в цене его нет (см. _ordered).
     """
 
     def __init__(self, scene, character, video_price: int):
@@ -453,8 +454,12 @@ class RenderLine:
         self.reused = False     # прежняя реплика подошла к новому ролику
         self.mixed = ""
         self.price = 0          # сколько возьмём за новый голос: сумма с кнопки «Снять»
+        # Голос заказан этой съёмкой. Отдельно от цены: озвучка бывает бесплатной
+        # (цены 0 в админке), и «0 кр» тогда не значит «голоса не надо».
+        self.wanted = False
         self.entry = None
         self.paid = 0
+        self.installed = False  # новый голос лёг в сцену (за деньги или бесплатно)
         self.failure = ""
 
     def _affordable(self, price: int) -> bool:
@@ -480,28 +485,45 @@ class RenderLine:
     def _same_words(self) -> bool:
         return bool(self.old is not None and self.text and self.old.text == self.text)
 
+    def _ordered(self, enabled: bool) -> bool:
+        """Заказан ли голос героя этой съёмкой.
+
+        Обычно признак — голос в цене «Снять» (shot_voice_credits). Но админка может
+        сделать озвучку бесплатной (цены 0 — так стоит с 05.12.2026), и тогда голоса
+        в цене нет, а заказан он был: раньше такие съёмки молча оставались с речью
+        модели («по умолчанию непонятно озвучивает», Fara 10.12). Платная озвучка
+        без суммы с кнопки по-прежнему не синтезируется: её никто не оплатил.
+        """
+        scene, text = self.scene, self.text
+        if not (enabled and text and scene.dialogue_is_speech):
+            return False
+        if int(scene.shot_voice_credits or 0) > 0:
+            return True
+        return audio.voice_price(text) == 0
+
     def _prepare(self, beat) -> None:
         scene, text = self.scene, self.text
         self.old = line_track(scene)
         enabled = audio.line_ready(self.user)
         if not self.old and not (enabled and text):
             return
-        self.price = int(scene.shot_voice_credits or 0) if enabled and text and scene.dialogue_is_speech else 0
+        self.wanted = self._ordered(enabled)
+        self.price = int(scene.shot_voice_credits or 0) if self.wanted else 0
         window = audio.scene_window(scene)
         if window:
             scene.speech_start, scene.speech_end = window
         beat()
-        voice = hero_voice(scene.project, self.character, scene.voice_hint) if self.price else None
+        voice = hero_voice(scene.project, self.character, scene.voice_hint) if self.wanted else None
         if self._same_words() and (voice is None or voice["voice_id"] == self.old.voice_id):
             # Те же слова тем же голосом: новый синтез не нужен, новый ролик — новое окно.
-            self.price = 0
+            self.price, self.wanted = 0, False
             self._keep_old()
             return
-        if not self.price:
+        if not self.wanted:
             return
         if not self._affordable(self.price):
             logger.warning("сцена %s: на голос не хватает кредитов, остаётся голос модели", scene.pk)
-            self.price = 0
+            self.price, self.wanted = 0, False
             if self._same_words():
                 self._keep_old()
             return
@@ -529,9 +551,9 @@ class RenderLine:
                 self.draft.drop()
                 self.draft = None
             self.mixed, self.reused = "", False
-            if self.price:
+            if self.wanted:
                 (self.entry or self._journal("")).failed(str(exc)[:500])
-            self.entry, self.price = None, 0
+            self.entry, self.price, self.wanted = None, 0, False
             self._fall_back()
         return self
 
@@ -557,10 +579,12 @@ class RenderLine:
                 # Пока шёл синтез, реплику могла озвучить «Озвучить весь мультфильм».
                 if self.draft.rival(self.old) is not None:
                     raise Superseded("реплику уже озвучили")
+                # Бесплатный голос (цена 0) charge пропускает: строки «−0» в истории не будет.
                 charge(self.user, track.credits_spent, "cartoon_voice",
                        meta={"scene": scene.pk, "kind": "line", "chars": len(track.text), "auto": True})
                 self.draft.install(save_scene=False)
             self.paid = track.credits_spent
+            self.installed = True
             scene.mixed_video = self.draft.mixed
         except InsufficientTokens:
             logger.warning("сцена %s: к выдаче не хватило кредитов на голос", scene.pk)
@@ -570,7 +594,7 @@ class RenderLine:
         except Exception as exc:  # noqa: BLE001 — откатился только голос, видео уже списано
             logger.exception("сцена %s: голос героя не записался", scene.pk)
             self.failure = str(exc)
-        if not self.paid:
+        if not self.installed:
             self.draft.drop()
             self.draft = None
 
@@ -589,14 +613,14 @@ class RenderLine:
             CartoonAudioTrack.objects.filter(pk=old.pk).update(start_sec=old.start_sec)
             scene.mixed_video = self.mixed
         # Реплика от прежнего текста: к новому ролику она не относится.
-        if old is not None and old.text != self.text and not self.paid:
+        if old is not None and old.text != self.text and not self.installed:
             CartoonAudioTrack.objects.filter(pk=old.pk).delete()
 
     def finish(self) -> None:
         """После транзакции: закрыть запись журнала. Журнал не роняет выдачу."""
         if self.entry is None:
             return
-        if self.paid:
+        if self.installed:
             from django.core.files.storage import default_storage
 
             self.entry.delivered(credits=self.paid, result_url=default_storage.url(self.draft.track.file))
@@ -610,7 +634,7 @@ class RenderLine:
 
         if self.draft is not None:
             self.draft.drop()
-            self.draft, self.paid = None, 0
+            self.draft, self.paid, self.installed = None, 0, False
         if self.mixed:
             default_storage.delete(self.mixed)
         if self.entry is not None and self.entry.is_open():
