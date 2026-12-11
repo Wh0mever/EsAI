@@ -80,8 +80,8 @@ function videoWithPhoto(kind: "motion" | "swap"): ToolForm {
         ? { name: "image", type: "image", required: true, label: "form.label.character_photo", hint: "form.hint.character_photo" }
         : { name: "image", type: "image", required: true, label: "form.label.object_photo", hint: "form.hint.object_photo" },
       kind === "motion"
-        ? { name: "prompt", type: "text", max: 1000, rows: 2, label: "form.label.prompt_optional", placeholder: "form.ph.motion" }
-        : { name: "prompt", type: "text", required: true, max: 1000, rows: 2, label: "form.label.swap_prompt", placeholder: "form.ph.swap" },
+        ? { name: "prompt", type: "text", max: 10000, rows: 2, label: "form.label.prompt_optional", placeholder: "form.ph.motion" }
+        : { name: "prompt", type: "text", required: true, max: 10000, rows: 2, label: "form.label.swap_prompt", placeholder: "form.ph.swap" },
       resolutionVideo,
     ],
   };
@@ -92,7 +92,7 @@ function marketing(): ToolForm {
   return {
     consent: false,
     fields: [
-      { name: "prompt", type: "text", required: true, max: 2000, rows: 4, label: "form.label.prompt", placeholder: "form.ph.marketing" },
+      { name: "prompt", type: "text", required: true, max: 5000, rows: 4, label: "form.label.prompt", placeholder: "form.ph.marketing" },
       { name: "product_images", type: "images", min: 0, max: 8, label: "form.label.product_photos", hint: "form.hint.product_preset" },
       { name: "preset", type: "catalog", catalog: "ms-presets", label: "form.label.preset" },
       { name: "quality", type: "enum", label: "form.label.quality", choices: ["low", "medium", "high"], default: "medium", opt: "quality", ui: "chips" },
@@ -115,7 +115,7 @@ export const TOOL_FORMS: Record<string, ToolForm> = {
       { name: "video", type: "video", required: true, label: "form.label.video", hint: "form.hint.video" },
       { name: "style", type: "catalog", catalog: "restyle", required: true, label: "form.label.style" },
       { name: "images", type: "images", min: 0, max: 5, label: "form.label.people_photos", hint: "form.hint.people_photos" },
-      { name: "prompt", type: "text", max: 1000, rows: 2, label: "form.label.prompt_optional", placeholder: "form.ph.restyle" },
+      { name: "prompt", type: "text", max: 10000, rows: 2, label: "form.label.prompt_optional", placeholder: "form.ph.restyle" },
       resolutionVideo,
     ],
   },
@@ -124,7 +124,7 @@ export const TOOL_FORMS: Record<string, ToolForm> = {
   "ad-creative": {
     consent: false,
     fields: [
-      { name: "prompt", type: "text", required: true, max: 2000, rows: 4, label: "form.label.brief", placeholder: "form.ph.brief" },
+      { name: "prompt", type: "text", required: true, max: 8000, rows: 4, label: "form.label.brief", placeholder: "form.ph.brief" },
       { name: "product_images", type: "images", min: 0, max: 4, label: "form.label.product_photos", hint: "form.hint.image" },
       { name: "count", type: "int", label: "form.label.count", default: 1, choices: [1, 2, 3, 4], ui: "chips" },
       { name: "aspect", type: "enum", label: "form.label.aspect", choices: ["1:1", "4:5", "9:16", "16:9", "3:4", "4:3"], default: "1:1", ui: "chips" },
@@ -137,7 +137,7 @@ export const TOOL_FORMS: Record<string, ToolForm> = {
     consent: true,
     fields: [
       { name: "image", type: "image", required: true, label: "form.label.photo", hint: "form.hint.image" },
-      { name: "prompt", type: "text", required: true, max: 2000, rows: 3, label: "form.label.photo_prompt", placeholder: "form.ph.photo" },
+      { name: "prompt", type: "text", required: true, max: 5000, rows: 3, label: "form.label.photo_prompt", placeholder: "form.ph.photo" },
       { name: "quality", type: "enum", label: "form.label.quality", choices: ["low", "medium"], default: "medium", opt: "quality", ui: "chips" },
       { name: "resolution", type: "enum", label: "form.label.resolution", choices: ["1k", "2k"], default: "1k", opt: "resolution", ui: "chips" },
       { name: "aspect", type: "enum", label: "form.label.aspect", choices: ["auto", "1:1", "3:4", "4:3", "9:16", "16:9"], default: "auto", opt: "aspect", ui: "chips" },
@@ -184,7 +184,7 @@ export const TOOL_FORMS: Record<string, ToolForm> = {
   "script-to-video": {
     consent: false,
     fields: [
-      { name: "prompt", type: "text", required: true, max: 2000, rows: 5, label: "form.label.script", placeholder: "form.ph.script" },
+      { name: "prompt", type: "text", required: true, max: 5000, rows: 5, label: "form.label.script", placeholder: "form.ph.script" },
       { name: "duration", type: "int", label: "form.label.duration", default: 5, min: 4, max: 15, ui: "range", unit: "form.unit.seconds" },
       { name: "resolution", type: "enum", label: "form.label.resolution", choices: ["480p", "720p"], default: "720p", ui: "chips" },
       { name: "aspect", type: "enum", label: "form.label.aspect", choices: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "16:9", ui: "chips" },
@@ -304,6 +304,20 @@ export function missingFields(toolId: string, form: ToolForm, values: FormValues
   }
   if (form.consent && values.consent !== true) miss.push("consent");
   return miss;
+}
+
+/** Длина текста, как её считает сервер (Python len после обрезки краёв). */
+export const textLength = (s: string): number => Array.from(s.trim()).length;
+
+/** Текстовые поля длиннее своего потолка. Форма не режет вставку молча (Fara 11.12):
+ *  лишнее видно в счётчике, а запуск ждёт, пока текст сократят. */
+export function tooLongFields(form: ToolForm, values: FormValues): { name: string; max: number }[] {
+  const out: { name: string; max: number }[] = [];
+  for (const f of form.fields) {
+    const v = values[f.name];
+    if (f.type === "text" && typeof v === "string" && textLength(v) > f.max) out.push({ name: f.name, max: f.max });
+  }
+  return out;
 }
 
 /** Сколько фото можно в поле images сейчас (с пресетом — не больше двух). */

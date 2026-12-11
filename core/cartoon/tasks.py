@@ -322,7 +322,7 @@ def render_scene(self, scene_id: int) -> dict:
         # запрет типовых артефактов. Собирается один раз на сцену — под длину
         # снимка (кэш под прежнюю длину сбрасывают «Снять» и смена дока).
         plan = ensure_video_prompt(scene, character, preset, shot.duration,
-                                   judge=line_ready(scene.project.user))
+                                   judge=line_ready(scene.project.user), model_ref=shot.model_id)
         # Журнал генераций: по нему в админке видно, кто и что снимал, и
         # сверяются списания провайдера.
         from ai import genlog

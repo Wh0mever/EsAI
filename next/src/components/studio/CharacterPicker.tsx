@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, RefCallback } from "react";
 import { FiLoader, FiPenTool, FiPlus, FiUpload, FiX } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
+import { HERO_PROMPT_MAX, textLength } from "@/lib/studioDraft";
 import type { EdgeFade } from "@/components/vstudio/home/strip/stripLogic";
 import { EDGE_FADE } from "@/components/vstudio/home/strip/useEdgeFade";
 import { VS_BTN_GOLD, VS_CARD, VS_ICON_BTN, VS_INPUT, vx } from "@/components/vstudio/ui/skin";
@@ -169,6 +170,10 @@ export default function CharacterPicker({
       setError(t("studio_ui.err_describe"));
       return;
     }
+    if (textLength(p) > HERO_PROMPT_MAX) {
+      setError(t("studio_ui.draw_too_long", { max: HERO_PROMPT_MAX }));
+      return;
+    }
     setBusy("generate");
     setError("");
     const res = await fetchData<StudioCharacter>(
@@ -293,7 +298,7 @@ export default function CharacterPicker({
           <textarea
             ref={areaRef}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value.slice(0, 300))}
+            onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 e.preventDefault();
@@ -313,6 +318,15 @@ export default function CharacterPicker({
             className={vx(VS_INPUT, "mt-3 !min-h-[76px] resize-none py-2.5 leading-snug max-sm:text-base")}
           />
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span
+              className={vx(
+                "text-xs tabular-nums",
+                textLength(prompt.trim()) > HERO_PROMPT_MAX ? "text-status-fail" : "text-muted-2",
+              )}
+              aria-label={t("studio_ui.custom_counter_label", { n: textLength(prompt.trim()), max: HERO_PROMPT_MAX })}
+            >
+              {textLength(prompt.trim())} / {HERO_PROMPT_MAX}
+            </span>
             {balance !== null && (
               <p className="text-xs text-muted-2">{t("studio_ui.balance", { count: balance })}</p>
             )}

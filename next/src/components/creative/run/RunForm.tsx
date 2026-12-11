@@ -12,6 +12,8 @@ import {
   initialValues,
   missingFields,
   paramsKey,
+  textLength,
+  tooLongFields,
   type EnumField,
   type FieldSpec,
   type FormValue,
@@ -118,7 +120,12 @@ export default function RunForm(props: RunFormProps) {
 
   const params = useMemo(() => buildParams(form, values), [form, values]);
   const key = useMemo(() => paramsKey(params), [params]);
-  const missing = useMemo(() => missingFields(toolId, form, values), [toolId, form, values]);
+  // Текст длиннее потолка поля: запуск ждёт, пока его сократят (вставка больше не режется молча).
+  const tooLong = useMemo(() => tooLongFields(form, values), [form, values]);
+  const missing = useMemo(
+    () => [...missingFields(toolId, form, values), ...tooLong.map((f) => f.name)],
+    [toolId, form, values, tooLong],
+  );
   const uploading = Object.values(busy).some(Boolean);
 
   const handleSettled = useCallback(
@@ -403,6 +410,7 @@ export default function RunForm(props: RunFormProps) {
             canRun={canRun}
             toolId={toolId}
             missing={missing}
+            tooLongMax={tooLong[0]?.max ?? 0}
             uploading={uploading}
             q={q}
             sending={sending}
@@ -444,6 +452,7 @@ function RunPanel({
   canRun,
   toolId,
   missing,
+  tooLongMax,
   uploading,
   q,
   sending,
@@ -459,6 +468,8 @@ function RunPanel({
   canRun: boolean;
   toolId: string;
   missing: string[];
+  /** потолок первого слишком длинного текста; 0 — таких нет */
+  tooLongMax: number;
   uploading: boolean;
   q: ReturnType<typeof useQuote>;
   sending: boolean;
@@ -500,6 +511,7 @@ function RunPanel({
 
   let status = "";
   if (uploading) status = ct("run.wait_uploads");
+  else if (tooLongMax) status = ct("run.text_too_long", { max: tooLongMax });
   else if (missing.length === 1 && missing[0] === "consent") status = ct("run.need_consent");
   else if (missing.length) status = ct("run.fill_required");
   else if (q.loading && !quote) status = ct("run.quoting");
@@ -622,16 +634,18 @@ function FieldView({
     case "text": {
       const text = typeof v === "string" ? v : "";
       const single = (f.rows ?? 3) <= 1;
+      const len = textLength(text);
+      const over = len > f.max;
       return (
         <FieldShell
           label={label}
           hint={hint}
-          error={error}
+          error={error ?? (over ? ct("ferr.too_long_n", { max: f.max }) : undefined)}
           required={f.required}
           counter={
             !single ? (
-              <span className={clsx("text-xs tabular-nums", text.length > f.max * 0.9 ? "text-status-fail" : "text-muted")}>
-                {ct("run.counter", { n: text.length, max: f.max })}
+              <span className={clsx("text-xs tabular-nums", over ? "text-status-fail" : "text-muted")}>
+                {ct("run.counter", { n: len, max: f.max })}
               </span>
             ) : undefined
           }
@@ -642,11 +656,10 @@ function FieldView({
                 id={id}
                 type="text"
                 value={text}
-                maxLength={f.max}
                 disabled={disabled}
                 placeholder={f.placeholder ? ct(f.placeholder) : undefined}
                 aria-describedby={describedBy}
-                aria-invalid={Boolean(error) || undefined}
+                aria-invalid={Boolean(error) || over || undefined}
                 aria-required={f.required || undefined}
                 onChange={(e) => set(f.name, e.target.value)}
                 className={INPUT}
@@ -656,11 +669,10 @@ function FieldView({
                 id={id}
                 value={text}
                 rows={f.rows ?? 3}
-                maxLength={f.max}
                 disabled={disabled}
                 placeholder={f.placeholder ? ct(f.placeholder) : undefined}
                 aria-describedby={describedBy}
-                aria-invalid={Boolean(error) || undefined}
+                aria-invalid={Boolean(error) || over || undefined}
                 aria-required={f.required || undefined}
                 onChange={(e) => set(f.name, e.target.value)}
                 className={clsx(INPUT, "min-h-[3.25rem] resize-y leading-relaxed")}

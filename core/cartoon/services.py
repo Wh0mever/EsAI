@@ -578,7 +578,14 @@ def charge(user, amount: int, reason: str, meta: dict | None = None, *,
 
 CUSTOM_PRESET_SLUG = "custom-text-scene"
 CUSTOM_TEXT_MIN = 3
-CUSTOM_TEXT_MAX = 300
+# Fara 11.12 «промпт берёт только половину»: было 300, и сайт молча отрезал хвост —
+# в потолок упиралось каждое четвёртое описание. Сцена — один кадр на 4–15 с:
+# 2000 знаков хватает на подробную сцену, длиннее — уже история на несколько сцен.
+CUSTOM_TEXT_MAX = 2000
+CUSTOM_SCENE_MAX = 1500     # промпт первого кадра (англ.)
+CUSTOM_MOTION_MAX = 2000    # что происходит за кадр (англ.)
+# Описание героя («Нарисовать героя»): в карточку героя и так идёт до 1000 знаков.
+HERO_PROMPT_MAX = 1000
 
 
 class CustomSceneRejected(Exception):
@@ -617,17 +624,25 @@ def custom_base_preset():
 # Длительность здесь не называем: человек выбирает её в доке (и может сменить
 # потом), а описание формируется один раз. Разложить движение по секундам
 # снимаемой длины — работа режиссёра (director.py).
+# Fara 11.12: «видео не делает как в промпте». Раньше описание ужималось до 1-2
+# фраз кадра и одной фразы движения — подробности человека терялись по дороге.
 _FORM_SYSTEM = (
-    "You turn a short user description of a cartoon scene (any language) into prompts "
+    "You turn a user's description of ONE cartoon shot (any language) into prompts "
     "for an image model (first frame) and an image-to-video model (one continuous shot). "
     "Refer to the hero ONLY as 'the character' and never describe their appearance: "
     "it comes from a reference image. "
+    "Keep EVERY concrete detail the user gave: other characters, creatures and objects and how they "
+    "look, the place, weather and light, each action and event in the user's order, emotions, the mood "
+    "and genre (for example a scary or a funny scene), sounds and camera wishes. Do not drop, merge "
+    "away, generalize or soften details, and do not invent events the user did not write. "
     "Return ONLY a JSON object with keys: "
     "ok (boolean), reason (string, Russian, only when ok is false), "
     "title (string, at most 40 characters, in the user's language), "
-    "scene (1-2 English sentences: setting, what the character is doing at the first moment, "
-    "composition, lighting), "
-    "motion (1 English sentence: what moves during the shot and how the camera moves). "
+    "scene (English, up to 4 sentences: the first frame - setting, who and what is in it, what the "
+    "character is doing at that first moment, composition, lighting and mood), "
+    "motion (English, up to 6 sentences: everything that happens during the shot in the user's "
+    "order - every event and action, how things move, what is heard, and how the camera moves). "
+    "Spooky or scary scenes (ghosts, monsters, dark places, sudden frights) are fine. "
     "Set ok=false for sexual content or nudity, graphic violence or gore, hate, self-harm, "
     "real public figures, or anything unsafe involving children."
 )
@@ -650,7 +665,7 @@ def form_custom_scene(text: str) -> dict:
         "messages": [{"role": "system", "content": _FORM_SYSTEM},
                      {"role": "user", "content": text.strip()[:CUSTOM_TEXT_MAX]}],
         "temperature": 0.4,
-        "max_tokens": 500,
+        "max_tokens": 1500,
         "response_format": {"type": "json_object"},
     }
     r = post_chat(body, setting="STUDIO_SCENE_MODEL", timeout=(10, 60), cfg=cfg)
@@ -669,8 +684,11 @@ def form_custom_scene(text: str) -> dict:
         raise RuntimeError("сцена по описанию: пустой промпт")
     if "character" not in scene.lower():
         scene = f"The character. {scene}"
+    from .director import clip_text
+
     return {"title": str(data.get("title") or "").strip()[:80],
-            "scene": scene[:1500], "motion": str(data.get("motion") or "").strip()[:800]}
+            "scene": clip_text(scene, CUSTOM_SCENE_MAX),
+            "motion": clip_text(data.get("motion") or "", CUSTOM_MOTION_MAX)}
 
 
 def ensure_custom_prompt(scene) -> None:

@@ -15,6 +15,7 @@ import {
   VS_SUB,
   vx,
 } from "@/components/vstudio/ui/skin";
+import { CUSTOM_TEXT_MAX, textLength } from "@/lib/studioDraft";
 import type { StudioCharacter } from "./CharacterPicker";
 import type { Audience, CardPrice, Category, PickNext, Preset } from "./cartoonTypes";
 import CatalogFilters, { type CatalogFacets } from "./library/CatalogFilters";
@@ -119,6 +120,12 @@ export default function SceneLibrary({
   const headingId = useId();
   const customTitleId = useId();
   const customNoteId = useId();
+  const customLimitId = useId();
+  // Счётчик — как считает сервер: пробелы схлопнуты, края обрезаны.
+  const customLen = textLength(customText.replace(/\s+/g, " ").trim());
+  const customOver = customLen > CUSTOM_TEXT_MAX;
+  // Длинное описание — скорее история на несколько сцен, чем один кадр.
+  const customLong = !customOver && customLen > 600;
   const { attach, fade } = useEdgeFade<HTMLDivElement>();
   const gridRef = useRef<HTMLUListElement | null>(null);
   // С какой карточки начинается порция, открытая «Показать ещё»: туда уйдёт фокус.
@@ -275,14 +282,15 @@ export default function SceneLibrary({
             rows={2}
             placeholder={t("studio_ui.custom_placeholder")}
             aria-labelledby={customTitleId}
-            aria-describedby={customNoteId}
+            aria-describedby={`${customNoteId} ${customLimitId}`}
+            aria-invalid={customOver || undefined}
             // !min-h: у VS_INPUT с 768 px своя min-h-10, и поле сжималось до двух строк.
             className={vx(VS_INPUT, "!min-h-[76px] resize-none py-2.5 leading-snug max-sm:text-base")}
           />
           <button
             type="button"
             onClick={() => onAddCustom()}
-            disabled={adding !== null || customText.trim().length < 3}
+            disabled={adding !== null || customText.trim().length < 3 || customOver}
             aria-busy={adding === -1 || undefined}
             className={vx(VS_BTN_GHOST, "w-full md:w-auto")}
           >
@@ -293,6 +301,21 @@ export default function SceneLibrary({
             )}
             {t("studio_ui.custom_btn")}
           </button>
+        </div>
+        <div className="mt-1.5 flex items-start justify-between gap-3 text-xs">
+          <p id={customLimitId} aria-live="polite" className={customOver ? "text-status-fail" : "text-muted-2"}>
+            {customOver
+              ? t("studio_ui.custom_too_long", { max: CUSTOM_TEXT_MAX })
+              : customLong
+                ? t("studio_ui.custom_long_hint")
+                : ""}
+          </p>
+          <span
+            className={vx("shrink-0 tabular-nums", customOver ? "text-status-fail" : "text-muted-2")}
+            aria-label={t("studio_ui.custom_counter_label", { n: customLen, max: CUSTOM_TEXT_MAX })}
+          >
+            {customLen} / {CUSTOM_TEXT_MAX}
+          </span>
         </div>
         <p className="mt-2 text-xs text-muted-2">
           {selected ? t("studio_ui.custom_hero", { name: selected.name }) : t("studio_ui.custom_pick_hero")}

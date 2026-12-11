@@ -26,6 +26,15 @@ from typing import Any, Callable
 
 D = Decimal
 
+# Потолок текста — сколько принимает поставщик (документация: Genjutsu ≤10000,
+# Ads Studio ≤8000, Marketing Studio ≤5000; у Cinema Studio предела нет — берём 5000).
+# Было 1000–2000, и форма молча обрезала вставку (Fara 11.12). Soul и AI Influencer
+# предела в документации не называют — их оставили как были.
+GENJUTSU_PROMPT_MAX = 10000
+ADS_PROMPT_MAX = 8000
+MS_PROMPT_MAX = 5000
+CINEMA_PROMPT_MAX = 5000
+
 # ---------------------------------------------------------------- цены (SPEC §2, B0)
 
 # Genjutsu Motion Transfer / Object Swap: $ за секунду исходника, округление вверх.
@@ -198,7 +207,7 @@ def _genjutsu_fields(*, prompt_required: bool) -> tuple:
     return (
         Field("video", "video", required=True),
         Field("image", "image", required=True),
-        Field("prompt", "text", required=prompt_required, max_len=1000),
+        Field("prompt", "text", required=prompt_required, max_len=GENJUTSU_PROMPT_MAX),
         Field("resolution", "enum", default="480p", choices=RES_GENJUTSU),
         CONSENT,
     )
@@ -209,7 +218,7 @@ MS_ASPECTS = ("auto", "1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")
 
 def _ms_fields(*, qualities: tuple) -> tuple:
     return (
-        Field("prompt", "text", required=True, max_len=2000),
+        Field("prompt", "text", required=True, max_len=MS_PROMPT_MAX),
         Field("product_images", "images", min=0, max=8),
         Field("preset", "catalog", catalog="ms-presets"),
         Field("quality", "enum", default="medium", choices=qualities),
@@ -436,7 +445,7 @@ TOOLS: tuple[Tool, ...] = (
          (Field("video", "video", required=True),
           Field("style", "catalog", required=True, catalog="restyle"),
           Field("images", "images", min=0, max=5),
-          Field("prompt", "text", max_len=1000),
+          Field("prompt", "text", max_len=GENJUTSU_PROMPT_MAX),
           Field("resolution", "enum", default="480p", choices=RES_GENJUTSU),
           CONSENT),
          # в видео и на фото персонажей — люди: галочка прав на лицо, как у 1, 2, 4, 5
@@ -452,7 +461,7 @@ TOOLS: tuple[Tool, ...] = (
          frame_min_pixels=SWAP_MIN_PIXELS, hint={"resolution": "480p", **_VIDEO_HINT}),
     Tool("ad-creative", 6, "Рекламный креатив", KIND_IMAGE,
          "higgsfield/ads-studio/v1.0",
-         (Field("prompt", "text", required=True, max_len=2000),
+         (Field("prompt", "text", required=True, max_len=ADS_PROMPT_MAX),
           Field("product_images", "images", min=0, max=4),
           Field("niche", "text", max_len=200),
           Field("audience", "text", max_len=300),
@@ -463,7 +472,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool("photo-restyle", 7, "Преобразование фото", KIND_IMAGE,
          "marketing-studio/image",
          (Field("image", "image", required=True),
-          Field("prompt", "text", required=True, max_len=2000),
+          Field("prompt", "text", required=True, max_len=MS_PROMPT_MAX),
           Field("quality", "enum", default="medium", choices=("low", "medium")),
           Field("resolution", "enum", default="1k", choices=("1k", "2k")),
           Field("aspect", "enum", default="auto", choices=("auto", "1:1", "3:4", "4:3", "9:16", "16:9")),
@@ -517,7 +526,7 @@ TOOLS: tuple[Tool, ...] = (
          hint={"quality": "medium", "resolution": "1k"}),
     Tool("script-to-video", 15, "Сценарий в видео", KIND_VIDEO,
          "higgsfield/cinema-studio/4.0",
-         (Field("prompt", "text", required=True, max_len=2000),
+         (Field("prompt", "text", required=True, max_len=CINEMA_PROMPT_MAX),
           Field("duration", "int", default=5, min=4, max=15),
           Field("resolution", "enum", default="720p", choices=("480p", "720p")),
           Field("aspect", "enum", default="16:9", choices=("16:9", "4:3", "1:1", "3:4", "9:16", "21:9")),

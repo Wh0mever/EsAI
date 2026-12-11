@@ -924,6 +924,11 @@ class CharacterGenerateView(StudioAPIView):
         prompt = (request.data.get("prompt") or "").strip()
         if not prompt:
             return Response({"detail": "Опишите персонажа"}, status=status.HTTP_400_BAD_REQUEST)
+        from .services import HERO_PROMPT_MAX
+
+        if len(prompt) > HERO_PROMPT_MAX:
+            return Response({"detail": f"Описание героя длиннее {HERO_PROMPT_MAX} символов — сократите"},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         model = GPTModels.objects.filter(
             openrouter_id="google/gemini-2.5-flash-image", is_active=True).first()

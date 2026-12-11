@@ -49,6 +49,13 @@ const FREE_TRY_KEY = "esai.studio.freeTryUsed";
 /** Неделю черновик ждёт. Дальше это уже не «вернулся доделать», а мусор. */
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DRAFT_SCENES = 30;
+/** Своя сцена: столько знаков принимает сервер (cartoon/services.py CUSTOM_TEXT_MAX).
+ *  Было 300, и поле молча отрезало хвост (Fara 11.12). */
+export const CUSTOM_TEXT_MAX = 2000;
+/** Описание героя в «Нарисовать героя» (cartoon/services.py HERO_PROMPT_MAX). */
+export const HERO_PROMPT_MAX = 1000;
+/** Длина, как её считает сервер (Python len): эмодзи — один знак, а не два. */
+export const textLength = (s: string): number => Array.from(s).length;
 const ASPECTS = ["16:9", "9:16", "1:1"];
 /** Предел длительности на сервере (cartoon/pricing.MAX_DURATION). */
 const MAX_SECONDS = 60;
@@ -104,7 +111,7 @@ export function loadDraft(): StudioDraft | null {
           preset_id: Number(s.preset_id),
           character_id: s.character_id ? Number(s.character_id) : null,
           ...(typeof s.custom_text === "string" && s.custom_text.trim()
-            ? { custom_text: s.custom_text.trim().slice(0, 300) }
+            ? { custom_text: s.custom_text.trim().slice(0, CUSTOM_TEXT_MAX) }
             : {}),
           ...(dialogue ? { dialogue } : {}),
           ...(duration ? { duration } : {}),

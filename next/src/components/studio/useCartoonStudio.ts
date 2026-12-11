@@ -6,6 +6,7 @@ import { fetchData } from "@/tools/fetchData";
 import { trackFunnel } from "@/tools/funnel";
 import { getOrCreateDeviceKey } from "@/tools/deviceKey";
 import {
+  CUSTOM_TEXT_MAX,
   MAX_DRAFT_SCENES,
   clearDraft,
   draftDock,
@@ -16,6 +17,7 @@ import {
   recallProject,
   rememberProject,
   saveDraft,
+  textLength,
   type DraftScene,
   type StudioDraft,
 } from "@/lib/studioDraft";
@@ -1133,9 +1135,14 @@ export function useCartoonStudio(): CartoonStudioModel {
 
   /** Добавить свою сцену по описанию. Ничего не генерируется и не списывается. */
   const addCustomScene = async () => {
-    const text = customText.replace(/\s+/g, " ").trim().slice(0, 300);
+    // Без обрезки: длиннее потолка — объясняем, а не отрезаем хвост молча (Fara 11.12).
+    const text = customText.replace(/\s+/g, " ").trim();
     if (text.length < 3) {
       setError(t("studio_ui.custom_too_short"));
+      return;
+    }
+    if (textLength(text) > CUSTOM_TEXT_MAX) {
+      setError(t("studio_ui.custom_too_long", { max: CUSTOM_TEXT_MAX }));
       return;
     }
     if (!character) {
@@ -2081,7 +2088,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       showMore: () => setShown((n) => n + PAGE_SIZE),
       addScene,
       tryOnScene,
-      setCustomText: (text) => setCustomText(text.slice(0, 300)),
+      setCustomText: (text) => setCustomText(text),
       addCustomScene,
       openProject,
       startNewMovie,

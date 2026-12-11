@@ -288,7 +288,11 @@ class CustomSceneTests(TestCase):
 
     def test_too_short_or_long_description_refused(self):
         self.assertEqual(self._add({"custom_text": "ы"}).status_code, 400)
-        self.assertEqual(self._add({"custom_text": "а" * 301}).status_code, 400)
+        # Fara 11.12: потолок 300 → 2000; длиннее — объяснение, а не молчаливая обрезка.
+        long = self._add({"custom_text": "а" * 2001})
+        self.assertEqual(long.status_code, 400)
+        self.assertIn("2000", str(long.data["detail"]))
+        self.assertEqual(self._add({"custom_text": "а" * 301}).status_code, 201)
 
     def _fake_llm(self, payload):
         import json as _json

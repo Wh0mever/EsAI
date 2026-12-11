@@ -322,6 +322,7 @@
 		"quoting": "Calculating the price…",
 		"fill_required": "Fill in the required fields",
 		"need_consent": "Confirm the image rights",
+		"text_too_long": "The text is longer than {{max}} characters — please shorten it.",
 		"create": "Create",
 		"create_for": "Create · {{n}} cr",
 		"sending": "Sending…",

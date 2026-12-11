@@ -25,7 +25,17 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-MAX_PROMPT_CHARS = 1800
+# Потолок промпта съёмки — сколько принимает видеомодель (таблица видеостудии,
+# vstudio/caps.py), но не больше MAX_PROMPT_CHARS; модель не из таблицы — прежние
+# 1800. Сверх потолка промпт подрезается по границе предложения (clip_text).
+MAX_PROMPT_CHARS = 3000
+UNKNOWN_MODEL_PROMPT_CHARS = 1800
+# Сколько знаков просим у режиссёра. Своя сцена — больше (Fara 11.12, «промпт берёт
+# только половину»): события, которые описал человек, не должны выпадать.
+PROMPT_BUDGET = 1200
+CUSTOM_PROMPT_BUDGET = 2400
+ASK_INPUT_LIMIT = 9000     # герой + своя сцена (кадр, движение, слова человека) + стиль
+ASK_MAX_TOKENS = 1400
 MAX_NEGATIVE_CHARS = 400
 JUDGE_CHUNK = 12            # столько реплик за один вызов: длинный ответ обрывается
 JUDGE_LIMIT = 12000         # 12 строк: описание героя 200, действие 300, реплика 300, подписи
@@ -70,6 +80,10 @@ _SYSTEM = (
     "- Break the action into beats with timing inside the shot, e.g. \"0-2s ... 2-4s ... 4-5s ...\" "
     "for a 5-second shot (the shot length and its split are given), and make sure the action "
     "completes within the shot length — one clear action, not three.\n"
+    "- When the user's own description of the shot is given, it is the plan of the shot: keep EVERY "
+    "event, action, character, object, sound and mood detail from it, in the user's order. Give each "
+    "event its own beat (use more beats when there are more events) and never drop or replace one; "
+    "the one-action rule above does not apply then.\n"
     "- Refer to the hero by appearance (\"the grey kitten in a beige suit\"), never by a name.\n"
     "- Say exactly what the hands or paws do with the objects that are in the frame.\n"
     "- Give the facial expression and how it changes, and the camera move (push in, slow orbit, "
@@ -89,7 +103,7 @@ _SYSTEM = (
     "\"voice\": {\"gender\": \"female|male|unknown\", \"age\": \"child|young|adult|old\"}, "
     "\"prompt\": \"...\", \"negative\": \"...\"}. "
     "line_is_speech: true or false, as decided above. " + _LANG_RULE + _VOICE_RULE +
-    "prompt: at most 1200 characters, English, no line breaks. "
+    "prompt: English, no line breaks, no longer than the prompt length given. "
     "negative: short comma-separated list of what must not appear."
 )
 
@@ -140,7 +154,7 @@ def _call(system: str, payload: str, *, max_tokens: int, temperature: float, lim
 
 
 def _ask(payload: str) -> dict:
-    data = _call(_SYSTEM, payload, max_tokens=900, temperature=0.6)
+    data = _call(_SYSTEM, payload, max_tokens=ASK_MAX_TOKENS, temperature=0.6, limit=ASK_INPUT_LIMIT)
     if not str(data.get("prompt") or "").strip():
         raise DirectorFailed("режиссёр: пустой промпт")
     return data
@@ -157,11 +171,47 @@ def _hero_line(character) -> str:
 
 
 def _scene_action(scene, preset) -> str:
-    """Что происходит в сцене — словами, понятными режиссёру."""
+    """Что происходит в сцене — словами, понятными режиссёру.
+
+    Своя сцена: первый кадр и всё, что происходит за кадр (custom_motion). До 12.12
+    режиссёр получал только первый кадр, и события, которые описал человек, до
+    видеомодели не доходили (Fara 11.12: «видео не делает как в промпте»).
+    """
     if scene.custom_text:
-        return (scene.custom_prompt or scene.custom_text).strip()
+        parts = [(scene.custom_prompt or "").strip(), (getattr(scene, "custom_motion", "") or "").strip()]
+        return " ".join(p for p in parts if p) or scene.custom_text.strip()
     parts = [(preset.scene_prompt or "").strip(), (preset.motion_prompt or "").strip()]
     return " ".join(p for p in parts if p)
+
+
+_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
+
+
+def clip_text(text, limit: int) -> str:
+    """Не длиннее limit знаков: по концу предложения (или слова), а не посреди слова."""
+    text = " ".join(str(text or "").split())
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    ends = [m.end() for m in _SENTENCE_END.finditer(head)]
+    if ends and ends[-1] >= limit * 0.6:
+        return head[:ends[-1]]
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip(" ,;:—-")
+
+
+def prompt_cap(model_ref) -> int:
+    """Сколько знаков промпта принимает видеомодель: таблица видеостудии, но не
+    больше MAX_PROMPT_CHARS. Модели в таблице нет — прежние 1800."""
+    try:
+        from vstudio.caps import FAMILIES, MODELS
+
+        row = MODELS.get(str(model_ref or "").strip())
+        hard = FAMILIES[row[0]].prompt_hard_chars if row else 0
+    except Exception:  # noqa: BLE001 — без таблицы остаётся прежний потолок
+        hard = 0
+    return min(MAX_PROMPT_CHARS, int(hard)) if hard else UNKNOWN_MODEL_PROMPT_CHARS
 
 
 def beats(duration: int) -> str:
@@ -248,6 +298,9 @@ def _unspoken(sentence: str) -> str:
     return "" if _ONLY_BEATS.fullmatch(cleaned) else cleaned
 
 
+_UNSAID_TAIL = " Nobody speaks, ambient sound only."
+
+
 def _unsaid(prompt: str, action: str = "") -> str:
     """Убрать описание из звуковой части, даже если модель его туда поставила.
 
@@ -262,17 +315,33 @@ def _unsaid(prompt: str, action: str = "") -> str:
     text = " ".join(" ".join(kept).split())
     if action and "" in kept and not _BEAT.search(text):
         text = f"{action} {text}".strip()
-    return text if "nobody speaks" in text.lower() else f"{text} Nobody speaks, ambient sound only."
+    return text if "nobody speaks" in text.lower() else f"{text}{_UNSAID_TAIL}"
 
 
-def compose(scene, character, preset, duration: int, judge: bool = True) -> dict:
+def _unsaid_within(prompt: str, action: str, limit: int) -> str:
+    """_unsaid, но не длиннее limit. Подрезка не должна съесть «Nobody speaks»: без
+    него видеомодель снова прочла бы описание вслух — подрезаем само действие."""
+    text = _unsaid(prompt, action)
+    clipped = clip_text(text, limit)
+    if "nobody speaks" in clipped.lower():
+        return clipped
+    return clip_text(text, max(0, limit - len(_UNSAID_TAIL))) + _UNSAID_TAIL
+
+
+def compose(scene, character, preset, duration: int, judge: bool = True, model_ref=None) -> dict:
     """{prompt, negative, line_is_speech, voice} для видеомодели. Бросает DirectorFailed.
 
     duration — длина, которую снимет модель (снимок сцены), а не пресета.
     judge — разбирать, слова это или описание. False (автоозвучка выключена): реплику
     произнесёт сама модель, и ошибочное «описание» оставило бы сцену без слов.
+    model_ref — чем снимаем: от неё потолок длины промпта (prompt_cap).
     """
     dialogue = (getattr(scene, "dialogue", "") or "").strip()
+    # Своя сцена: слова человека идут режиссёру как есть — разбор (form_custom_scene)
+    # мог что-то упустить, а промпт съёмки должен держать все его события.
+    own = " ".join((getattr(scene, "custom_text", "") or "").split())
+    cap = prompt_cap(model_ref)
+    target = min(CUSTOM_PROMPT_BUDGET if own else PROMPT_BUDGET, cap)
     # Реплика длиннее бюджета не влезает в окно речи: голос героя придётся
     # ускорять, а потом и выпускать за окно.
     budget = max(12, int(duration * LINE_CHARS_PER_SEC))
@@ -281,6 +350,8 @@ def compose(scene, character, preset, duration: int, judge: bool = True) -> dict
         f"Hero: {_hero_line(character)}.",
         f"Hero name, only to judge the voice, never write it: {name}" if name else "",
         f"Shot: {_scene_action(scene, preset)}",
+        (f"The user's own description of the shot (any language; the plan of the shot — keep every "
+         f'event and detail of it, in order): "{own}"') if own else "",
         f"Shot length: {duration} seconds, beats like {beats(duration)} "
         f"(a spoken line fits in about {budget} characters).",
         (f'Line the hero says (keep verbatim, do not translate, '
@@ -289,21 +360,24 @@ def compose(scene, character, preset, duration: int, judge: bool = True) -> dict
         ("The line is speech: line_is_speech must be true. The model in the video says it itself, "
          "so ignore the timing rule, and background music is allowed.") if dialogue and not judge else "",
         f"Visual style: {(preset.style_prompt or '').strip()}" if preset.style_prompt else "",
+        f"Prompt length: at most {target} characters.",
     ])
     data = _ask("\n".join(row for row in payload.split("\n") if row))
     speech = _is_speech(data.get("line_is_speech", True)) if dialogue and judge else True
     prompt = " ".join(str(data.get("prompt") or "").split())
     if dialogue and not speech:
-        prompt = _unsaid(prompt, _scene_action(scene, preset))
+        prompt = _unsaid_within(prompt, _scene_action(scene, preset), cap)
+    else:
+        prompt = clip_text(prompt, cap)
     negative = " ".join(str(data.get("negative") or "").split())[:MAX_NEGATIVE_CHARS]
     negative = f"{BASE_NEGATIVE}, {negative}" if negative else BASE_NEGATIVE
-    return {"prompt": prompt[:MAX_PROMPT_CHARS],
+    return {"prompt": prompt,
             "negative": negative[:MAX_NEGATIVE_CHARS + len(BASE_NEGATIVE) + 2],
             "line_is_speech": speech,
             "voice": _voice_hint(data.get("voice"), _line_lang(data.get("line_lang"), dialogue) if dialogue else None)}
 
 
-def fallback(scene, character, preset, duration: int, speech: bool = True) -> dict:
+def fallback(scene, character, preset, duration: int, speech: bool = True, model_ref=None) -> dict:
     """Промпт без модели: хуже, но лучше прежней одной строки.
 
     Нужен, когда текстовая модель недоступна: сцена всё равно должна сняться, а
@@ -311,9 +385,8 @@ def fallback(scene, character, preset, duration: int, speech: bool = True) -> di
     признал реплику описанием: его решение не забываем и вслух её не читаем.
     """
     dialogue = (getattr(scene, "dialogue", "") or "").strip()
+    head = f"{_hero_line(character)} — keep this character exactly as in the first frame."
     bits = [
-        f"{_hero_line(character)} — keep this character exactly as in the first frame.",
-        _scene_action(scene, preset),
         f"The action unfolds smoothly over {duration} seconds, one continuous shot, "
         "the camera moves slowly (gentle push in), natural facial expression and body movement.",
     ]
@@ -325,12 +398,18 @@ def fallback(scene, character, preset, duration: int, speech: bool = True) -> di
         bits.append("Nobody speaks, ambient sound only.")
     if preset.style_prompt:
         bits.append(preset.style_prompt.strip())
+    # Длинное описание своей сцены подрезаем само: реплика и стиль в конце должны остаться.
+    cap = prompt_cap(model_ref)
+    tail = " ".join(b for b in bits if b)
+    action = clip_text(_scene_action(scene, preset), max(200, cap - len(head) - len(tail) - 2))
     # Без модели разобрать, описание это или речь, нечем: считаем речью, как и раньше.
-    return {"prompt": " ".join(b for b in bits if b)[:MAX_PROMPT_CHARS], "negative": BASE_NEGATIVE,
+    return {"prompt": clip_text(" ".join(b for b in (head, action, tail) if b), cap),
+            "negative": BASE_NEGATIVE,
             "line_is_speech": speech or not dialogue, "voice": {}}
 
 
-def ensure_video_prompt(scene, character, preset, duration: int, judge: bool = True) -> dict:
+def ensure_video_prompt(scene, character, preset, duration: int, judge: bool = True,
+                        model_ref=None) -> dict:
     """Промпт сцены: из кэша, от модели или запасной. Один раз на сцену.
 
     Режиссёр не читал нынешние слова (unjudged): сцена снята до автоозвучки, на запасном
@@ -347,13 +426,14 @@ def ensure_video_prompt(scene, character, preset, duration: int, judge: bool = T
     if scene.video_prompt and not fresh_words and not silenced:
         return cached
     try:
-        data = compose(scene, character, preset, duration, judge=judge)
+        data = compose(scene, character, preset, duration, judge=judge, model_ref=model_ref)
     except Exception:
         if scene.video_prompt and not silenced:
             logger.warning("сцена %s: режиссёр недоступен, остаётся прежний промпт", scene.pk)
             return cached
         logger.exception("сцена %s: режиссёрский промпт не составился, беру запасной", scene.pk)
-        data = fallback(scene, character, preset, duration, speech=scene.dialogue_is_speech or not judge)
+        data = fallback(scene, character, preset, duration, speech=scene.dialogue_is_speech or not judge,
+                        model_ref=model_ref)
         if judge:
             data["voice"] = scene.voice_hint or {}
     scene.video_prompt = data["prompt"]
@@ -406,6 +486,10 @@ def judge_lines(scenes: list) -> None:
             if not scene.dialogue_is_speech and scene.video_prompt:
                 # Промпт собран, когда реплику считали речью: пересъёмка снова прочла бы её.
                 action = _scene_action(scene, scene.preset) if scene.preset_id else ""
-                scene.video_prompt = _unsaid(scene.video_prompt, action)[:MAX_PROMPT_CHARS]
+                # Промпт уже прошёл потолок своей модели (мультстудия снимает только
+                # Seedance, это 3000): «Nobody speaks» не должен вытеснить конец действия.
+                old = scene.video_prompt
+                limit = max(UNKNOWN_MODEL_PROMPT_CHARS, min(MAX_PROMPT_CHARS, len(old) + len(_UNSAID_TAIL)))
+                scene.video_prompt = _unsaid_within(old, action, limit)
                 fields.append("video_prompt")
             scene.save(update_fields=fields)
