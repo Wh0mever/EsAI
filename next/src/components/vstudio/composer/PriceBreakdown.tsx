@@ -5,7 +5,9 @@
  *
  *   Видео 10 с · 720p · 9:16 — 150 кр
  *   Фото-референсы ×2 — +14 кр
- *   Итого 164 кр. Спишется только за готовый результат
+ *   Итого 164 кр
+ *   ≈ 130–164 сом + почему примерно (ТЗ Fara 03.12.2026: эквивалент до запуска)
+ *   Спишется только за готовый результат
  *   Свободно 1 080 кр → останется 916 кр
  *   Ещё 120 кр в резерве, пока идёт генерация. Всего на балансе 1 200 кр.
  *
@@ -14,6 +16,7 @@
  * балансе (с резервом и без), решает priceText.balanceLines.
  */
 import { useTranslation } from "react-i18next";
+import CreditMoney from "@/components/money/CreditMoney";
 import type { PriceLine, QuoteJSON } from "@/lib/vstudio/types";
 import { fmtNum } from "./composerLogic";
 import { ct } from "./composerText";
@@ -69,6 +72,8 @@ export default function PriceBreakdown({ quote }: PriceBreakdownProps) {
       )}
       <div className={lines.length > 0 ? "border-t border-vs-ink/10 pt-2.5" : ""}>
         <div className="text-[15px] font-semibold text-foreground tabular-nums">{ct(t, "price.total", { credits: fmtNum(credits) })}</div>
+        {/* Деньги — ориентир рядом с кредитами, тише; списание всё равно в кредитах. */}
+        {credits > 0 && <CreditMoney credits={credits} hint="text" className="mt-0.5 gap-0.5 text-xs text-muted" />}
         <div className="mt-0.5 text-xs text-vs-accent">{ct(t, "price.note")}</div>
       </div>
       {bal && (

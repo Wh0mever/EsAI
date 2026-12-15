@@ -12,6 +12,8 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { useActiveDiscount } from "@/hooks/useActiveDiscount";
 import DiscountBanner from "@/components/pricing/DiscountBanner";
 import { useBalance } from "@/hooks/useBalance";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
+import CreditMoney from "@/components/money/CreditMoney";
 import { parseNeed } from "@/lib/packagePick";
 import type { PackageNeed } from "@/lib/packagePick";
 import { fetchData } from "@/tools/fetchData";
@@ -82,6 +84,8 @@ export default function StudioPricing() {
 	const [pricing, setPricing] = useState<StudioPricing | null>(null);
 	const [need, setNeed] = useState<PackageNeed | null>(null);
 	const { balance } = useBalance();
+	// «≈ 449 сом» — оплаченная часть баланса (ТЗ Fara 03.12.2026); null — не показываем.
+	const paidMoney = useCreditMoney().paid();
 
 	// Адрес читаем после монтирования: страница отдаётся статикой, и нехватка
 	// известна только в браузере.
@@ -186,8 +190,16 @@ export default function StudioPricing() {
 						{t("studio_pricing.back_to_studio", { defaultValue: "Вернуться в студию" })}
 					</Link>
 					{balance != null && (
-						<span className="font-semibold text-accent-strong">
-							{t("pkg_picker.balance", { defaultValue: "Баланс {{amount}} кр.", amount: balance })}
+						<span className="flex flex-col items-end text-right">
+							<span className="font-semibold text-accent-strong">
+								{t("pkg_picker.balance", { defaultValue: "Баланс {{amount}} кр.", amount: balance })}
+							</span>
+							{/* Ориентир по оплаченным кредитам, не сумма к возврату. */}
+							{paidMoney && (
+								<span className="text-xs text-muted tabular-nums" title={t("money.balance_note")}>
+									{t("money.balance_paid", { money: paidMoney })}
+								</span>
+							)}
 						</span>
 					)}
 				</div>
@@ -209,6 +221,7 @@ export default function StudioPricing() {
 									? t("studio_pricing.credits", { count: character, defaultValue: "{{count}} кредитов" })
 									: "—"}
 							</span>
+							{character > 0 && <CreditMoney credits={character} hint="none" className="text-xs text-muted" />}
 							<span className="text-xs text-muted-2">
 								{t("studio_pricing.math_character_note", {
 									defaultValue: "Из библиотеки — бесплатно",
@@ -230,6 +243,8 @@ export default function StudioPricing() {
 									? t("studio_pricing.scene_from", { defaultValue: "от {{credits}} кр", credits: sceneFrom })
 									: "—"}
 							</span>
+							{/* В деньгах — мельче; ⓘ объясняет, почему сумма примерная (одна на блок). */}
+							{sceneFrom > 0 && <CreditMoney credits={sceneFrom} hint="icon" className="text-xs text-muted" />}
 							<span className="text-xs text-muted-2">
 								{t("studio_pricing.math_scene_note", {
 									defaultValue: "Кадр с вашим героем плюс само видео",

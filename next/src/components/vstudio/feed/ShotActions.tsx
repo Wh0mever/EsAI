@@ -13,6 +13,7 @@ import {
   FiShuffle,
   FiX,
 } from "react-icons/fi";
+import CreditMoney from "@/components/money/CreditMoney";
 import SaveMediaButton, { SAVE_CTA } from "@/components/ui/SaveMediaButton";
 import ShareButtons from "@/components/ui/ShareButtons";
 import { assetFromTake, newClientRequestId, quote, retryShot, shareVideo, trackVs } from "@/lib/vstudio/api";
@@ -470,6 +471,9 @@ function ShotActions({ shot, take, takes, model, dispatch, onComposerFilled }: S
                 {t("price.note", { defaultValue: "Спишется только за готовый результат" })}
                 {leftText && ` · ${leftText}`}
               </p>
+              {/* Цена повтора в деньгах (ТЗ Fara 03.12.2026) — над кнопкой с кредитами, тише, с пояснением строкой:
+                  всплывашка ⓘ у кнопки на телефоне уезжала бы за правый край. */}
+              <CreditMoney credits={retry.credits} hint="text" className="gap-0.5 text-xs text-muted" />
             </>
           )}
           <div className="flex flex-wrap items-center gap-1.5">

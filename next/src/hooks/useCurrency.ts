@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { fetchData } from "@/tools/fetchData";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ensureAccess, fetchData, getToken } from "@/tools/fetchData";
+import { type CreditValue, parseCreditValue } from "@/lib/money/format";
 import {
   Currency,
   CurrencyRateResponse,
@@ -11,6 +12,7 @@ import {
   convertFromKgs,
   formatPrice,
   getInitialCurrency,
+  hasStoredCurrency,
   isManualCurrency,
   parseKgsMethods,
   persistCurrency,
@@ -108,58 +110,183 @@ export async function refreshKgsMethods(): Promise<KgsMethod[]> {
   return methods;
 }
 
-export function useCurrency() {
-  const [currency, setCurrencyState] = useState<Currency>(() => getInitialCurrency());
-  const [rate, setRate] = useState<number>(cachedRate?.rate_kgs_to_rub ?? FALLBACK_KGS_TO_RUB_RATE);
-  const [usdRate, setUsdRate] = useState<number>(
-    cachedRate?.rate_kgs_to_usd ?? FALLBACK_KGS_TO_USD_RATE
-  );
-  const [cryptoEnabled, setCryptoEnabled] = useState<boolean>(
-    cachedRate?.crypto_enabled ?? false
-  );
-  const [kgsMethods, setKgsMethods] = useState<KgsMethod[]>(cachedRate?.kgs_methods ?? []);
-  const [rateReady, setRateReady] = useState(cachedRate !== null);
+// ─── Общая валюта показа (ТЗ Fara 03.12.2026) ─────────────────────────────
+//
+// Раньше каждая витрина держала валюту в своём useState: переключили на
+// странице пополнения — остальные места на странице об этом не знали. Теперь
+// валюта одна на вкладку: переключатель в шапке, на витрине или в окне
+// пополнения пересчитывает все суммы сразу. Здесь же — цена кредита для
+// денежного эквивалента (GET /api/plans/credit-value/).
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const data = await fetchRateOnce();
-      if (cancelled) return;
-      setRate(data.rate_kgs_to_rub);
-      setUsdRate(data.rate_kgs_to_usd);
-      setCryptoEnabled(data.crypto_enabled);
-      setKgsMethods(data.kgs_methods ?? []);
-      setRateReady(true);
+type MoneyState = {
+  currency: Currency;
+  rate: number;
+  usdRate: number;
+  cryptoEnabled: boolean;
+  kgsMethods: KgsMethod[];
+  rateReady: boolean;
+  creditValue: CreditValue | null;
+};
 
-      // Доллар выбирается только ради крипты. Если способ выключили (или
-      // человек вышел из аккаунта), молча возвращаем сомы — иначе на витрине
-      // остались бы долларовые цены без возможности заплатить.
-      if (!data.crypto_enabled && currency === "USD") {
-        setCurrencyState("KGS");
-        persistCurrency("KGS", false);
-      }
+const SERVER_STATE: MoneyState = {
+  currency: "KGS",
+  rate: FALLBACK_KGS_TO_RUB_RATE,
+  usdRate: FALLBACK_KGS_TO_USD_RATE,
+  cryptoEnabled: false,
+  kgsMethods: [],
+  rateReady: false,
+  creditValue: null,
+};
 
-      // Авто-детект по геолокации применяется, ТОЛЬКО если пользователь ещё
-      // ни разу не переключал валюту вручную — ручной выбор не трогаем.
-      if (!isManualCurrency() && data.suggested_currency !== currency) {
-        setCurrencyState(data.suggested_currency);
-        persistCurrency(data.suggested_currency, false);
-      }
-    })();
-    const unsubscribe = subscribeKgsMethods(setKgsMethods);
-    return () => {
-      cancelled = true;
-      unsubscribe();
+let moneyState: MoneyState | null = null;
+const moneyListeners = new Set<() => void>();
+
+function readMoneyState(): MoneyState {
+  if (typeof window === "undefined") return SERVER_STATE;
+  if (moneyState === null) {
+    moneyState = {
+      ...SERVER_STATE,
+      currency: getInitialCurrency(),
+      rate: cachedRate?.rate_kgs_to_rub ?? FALLBACK_KGS_TO_RUB_RATE,
+      usdRate: cachedRate?.rate_kgs_to_usd ?? FALLBACK_KGS_TO_USD_RATE,
+      cryptoEnabled: cachedRate?.crypto_enabled ?? false,
+      kgsMethods: cachedRate?.kgs_methods ?? [],
+      rateReady: cachedRate !== null,
     };
-    // Намеренно один раз при монтировании — currency в зависимостях не нужен
-    // (иначе пересчёт суггеста зациклится сам на себя).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }
+  return moneyState;
+}
 
-  const setCurrency = useCallback((code: Currency) => {
-    setCurrencyState(code);
-    persistCurrency(code, true);
-  }, []);
+function patchMoneyState(patch: Partial<MoneyState>) {
+  const current = readMoneyState();
+  const changed = (Object.keys(patch) as (keyof MoneyState)[]).some((k) => current[k] !== patch[k]);
+  if (!changed) return;
+  moneyState = { ...current, ...patch };
+  moneyListeners.forEach((listener) => listener());
+}
+
+function subscribeMoney(listener: () => void): () => void {
+  moneyListeners.add(listener);
+  bootMoney();
+  return () => {
+    moneyListeners.delete(listener);
+  };
+}
+
+const getMoneySnapshot = () => readMoneyState();
+const getMoneyServerSnapshot = () => SERVER_STATE;
+
+/** Вошёл ли человек — без сети: эквивалент и валюту привязываем к аккаунту только тогда. */
+function signedIn(): boolean {
+  return Boolean(getToken("access"));
+}
+
+/** Валюта показа → сервер: по ней пишется эквивалент списания в истории. Сбой не страшен. */
+function saveDisplayCurrency(code: Currency) {
+  if (!signedIn()) return;
+  void fetchData("plans/display-currency/", "POST", { currency: code }, true).catch(() => {});
+}
+
+let creditValueInflight: Promise<void> | null = null;
+let creditValueFor: string | null = null;
+
+/** Цена кредита: диапазон тарифов или тариф человека. Перечитывается после покупки и входа. */
+export function refreshCreditValue(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (creditValueInflight) return creditValueInflight;
+  creditValueInflight = (async () => {
+    try {
+      const authed = await ensureAccess().catch(() => false);
+      const res = await fetchData<unknown>("plans/credit-value/", "GET", null, authed);
+      if (!res.ok || !res.data) return;
+      const value = parseCreditValue(res.data);
+      creditValueFor = getToken("access") || "";
+      patchMoneyState({ creditValue: value });
+      if (!authed) return;
+      // Сервер помнит валюту человека: на новом устройстве (своей ещё нет) — берём её,
+      // иначе сообщаем серверу ту, что человек видит здесь.
+      const mine = readMoneyState().currency;
+      if (value.displayCurrency && freshDevice && !isManualCurrency()) {
+        if (value.displayCurrency !== mine && (value.displayCurrency !== "USD" || readMoneyState().cryptoEnabled)) {
+          persistCurrency(value.displayCurrency, false);
+          patchMoneyState({ currency: value.displayCurrency });
+        }
+      } else if (value.displayCurrency !== mine) {
+        saveDisplayCurrency(mine);
+      }
+    } catch {
+      // без эквивалента страница работает как раньше
+    } finally {
+      creditValueInflight = null;
+    }
+    freshDevice = false;
+  })();
+  return creditValueInflight;
+}
+
+let booted = false;
+/** До этого визита на устройстве валюта не сохранялась: можно взять ту, что помнит сервер. */
+let freshDevice = false;
+
+function bootMoney() {
+  if (booted || typeof window === "undefined") return;
+  booted = true;
+  freshDevice = !hasStoredCurrency();
+  void (async () => {
+    const data = await fetchRateOnce();
+    const state = readMoneyState();
+    let currency = state.currency;
+    // Доллар выбирается только ради крипты. Если способ выключили (или
+    // человек вышел из аккаунта), молча возвращаем сомы — иначе на витрине
+    // остались бы долларовые цены без возможности заплатить.
+    if (!data.crypto_enabled && currency === "USD") {
+      currency = "KGS";
+      persistCurrency("KGS", false);
+    }
+    // Авто-детект по геолокации применяется, ТОЛЬКО если пользователь ещё
+    // ни разу не переключал валюту вручную — ручной выбор не трогаем.
+    if (!isManualCurrency() && data.suggested_currency !== currency) {
+      currency = data.suggested_currency;
+      persistCurrency(currency, false);
+    }
+    patchMoneyState({
+      currency,
+      rate: data.rate_kgs_to_rub,
+      usdRate: data.rate_kgs_to_usd,
+      cryptoEnabled: data.crypto_enabled,
+      kgsMethods: data.kgs_methods ?? [],
+      rateReady: true,
+    });
+    await refreshCreditValue();
+  })();
+  // После покупки баланс перечитывается этим событием — цена тарифа могла смениться.
+  window.addEventListener("balance:refresh", () => void refreshCreditValue());
+  // Вход и выход в другой вкладке или после возврата со страницы оплаты.
+  const onFocus = () => {
+    if (document.visibilityState === "hidden") return;
+    if ((getToken("access") || "") !== creditValueFor) void refreshCreditValue();
+  };
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", onFocus);
+  subscribeKgsMethods((methods) => patchMoneyState({ kgsMethods: methods }));
+}
+
+/** Выбрать валюту показа (вручную) — для всей вкладки и следующих визитов. */
+export function setDisplayCurrency(code: Currency) {
+  persistCurrency(code, true);
+  patchMoneyState({ currency: code });
+  saveDisplayCurrency(code);
+}
+
+/** Общее состояние валюты, курсов и цены кредита. */
+export function useMoneyState(): MoneyState {
+  return useSyncExternalStore(subscribeMoney, getMoneySnapshot, getMoneyServerSnapshot);
+}
+
+export function useCurrency() {
+  const { currency, rate, usdRate, cryptoEnabled, kgsMethods, rateReady } = useMoneyState();
+
+  const setCurrency = useCallback((code: Currency) => setDisplayCurrency(code), []);
 
   const convert = useCallback(
     (priceKgs: number) => convertFromKgs(priceKgs, currency, rate, usdRate),

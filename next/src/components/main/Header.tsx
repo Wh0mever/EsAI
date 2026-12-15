@@ -8,6 +8,7 @@ import LangSwitch from "./LangSwitch";
 import AuthButtons from "@/components/auth/AuthButtons";
 import NextLink from "../ui/nextLink/NextLink";
 import EsaiLogo from "@/components/brand/EsaiLogo";
+import CurrencyToggle from "@/components/money/CurrencyToggle";
 
 
 export default function Header() {
@@ -112,17 +113,18 @@ export default function Header() {
 				// лого/меню налезали на системную строку (время/сеть/зарядку).
 				"pb-2 pt-[calc(0.5rem_+_env(safe-area-inset-top,0px))]",
 				// На 1024–1535 px полей 80 px десктопному меню не хватает: у вошедшего
-				// шапка уезжала за край. Мобильные 40 px — как были.
-				"px-10 lg:px-4 xl:px-10 2xl:px-20",
+				// шапка уезжала за край. Телефон (< 640 px) — 16 px: с переключателем валюты
+				// (ТЗ 03.12.2026) в 40 px полей кнопки входа уезжали за край на 375 px.
+				"px-4 sm:px-10 lg:px-4 xl:px-10 2xl:px-20",
 			].join(" ")}
 		>
 			{/* gap при justify-between — лишь минимум, он заметен только в тесноте: на 1024 px
 			    у вошедшего по-кыргызски, да ещё с полосой прокрутки Windows (~16 px), больший
 			    зазор вытолкнул бы кнопки входа за поле шапки. */}
-			<div className="flex items-center justify-between gap-5 lg:gap-2">
-				<div className="flex items-center gap-4">
+			<div className="flex items-center justify-between gap-2 sm:gap-5 lg:gap-2">
+				<div className="flex min-w-0 items-center gap-2 sm:gap-4">
 					<button
-						className="lg:hidden cursor-pointer inline-flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface-2/70 backdrop-blur active:scale-95"
+						className="lg:hidden cursor-pointer inline-flex h-11 w-11 shrink-0 sm:h-12 sm:w-12 items-center justify-center rounded-xl border border-border bg-surface-2/70 backdrop-blur active:scale-95"
 						aria-label={
 							open
 								? t("common.close_menu", { defaultValue: "Close menu" })
@@ -152,7 +154,7 @@ export default function Header() {
 
 					<NextLink href="/">
 						<EsaiLogo
-							className={`h-9 w-auto max-w-[150px] ${onDarkHero ? "drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]" : ""}`}
+							className={`h-7 w-auto max-w-[92px] sm:h-9 sm:max-w-[150px] ${onDarkHero ? "drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]" : ""}`}
 							tone={onDarkHero ? "ondark" : "auto"}
 						/>
 					</NextLink>
@@ -162,7 +164,12 @@ export default function Header() {
 					<Nav variant="desktop" />
 				</div>
 
-				<AuthButtons />
+				{/* Валюта цен — видна на каждой странице, без меню (дополнение к ТЗ Fara 03.12.2026) */}
+				<div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+					<span className="flex sm:hidden"><CurrencyToggle size="sm" /></span>
+					<span className="hidden sm:flex"><CurrencyToggle /></span>
+					<AuthButtons />
+				</div>
 			</div>
 
 			{/* overlay */}

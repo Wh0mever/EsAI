@@ -758,6 +758,26 @@ export function reshootDurationQuestion(args: {
   return { key: "studio_ui.scene_reshoot_duration", params: { from, to, credits } };
 }
 
+/**
+ * Метка на месте числа кредитов в тексте вопроса «переснять?»: по ней сумма в
+ * деньгах встаёт сразу за «N кр» на любом языке, без новых ключей перевода.
+ * Невидимый разделитель (U+2063) — в переводах его нет и быть не может.
+ */
+export const CREDITS_MARK = "\u2063credits\u2063";
+
+/**
+ * «Спишется ⁣credits⁣ кр., …» → «Спишется 38 кр. (≈ 30–38 сом), …» (ТЗ Fara
+ * 03.12.2026: перед списанием — кредиты и эквивалент). Единица после числа
+ * («кр», «кр.», «cr», «кредит», «credits») остаётся на месте, сумма — в скобках
+ * сразу за ней. money = null (считать нечего) — просто число, как раньше.
+ */
+export function withCreditsMoney(text: string, credits: number, money: string | null): string {
+  return text.replace(
+    new RegExp(`${CREDITS_MARK}(\\s*[^\\s,!?;:()]+)?`, "g"),
+    (_m, unit: string | undefined) => `${credits}${unit ?? ""}${money ? ` (${money})` : ""}`,
+  );
+}
+
 /** Больше 300 знаков реплики сервер не хранит. */
 export const DIALOGUE_MAX = 300;
 /** Живая речь — около 13 знаков в секунду (та же норма, что director.LINE_CHARS_PER_SEC на сервере). */

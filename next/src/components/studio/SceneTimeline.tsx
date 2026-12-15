@@ -30,6 +30,7 @@ import {
 import { CS_ANCHOR, CS_CARD_BTN, CS_CARD_GOLD, CS_EMPTY, CS_STRIP } from "./ui/cartoonSkin";
 import SceneLine from "./timeline/SceneLine";
 import SceneMedia from "./timeline/SceneMedia";
+import StudioMoney from "./ui/StudioMoney";
 import {
   DOCK_RU,
   clipSeconds,
@@ -434,6 +435,13 @@ export default function SceneTimeline({
                         <>
                           <FiZap className="text-vs-accent" aria-hidden />
                           {rowCredits} {creditsShort}
+                          {/* Примерно в деньгах — тише и без ⓘ: строка и так тесная на телефоне. */}
+                          <StudioMoney
+                            credits={rowCredits}
+                            hint={false}
+                            prefix="· "
+                            className="whitespace-nowrap text-[11px] font-normal text-muted-2"
+                          />
                         </>
                       ) : null}
                     </span>

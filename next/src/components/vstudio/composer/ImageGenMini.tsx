@@ -11,13 +11,16 @@
  * станет обычным @Image N (редьюсер takes/upsert), а на кнопке «Создать» до
  * этого — «Ждём @Image N…».
  *
- * Спишется только за готовую картинку — как и видео. На компьютере — окошко
+ * Спишется только за готовую картинку — как и видео. Под кнопкой — та же
+ * цена в деньгах «≈ 5 сом» (ТЗ Fara 03.12.2026): в золотой кнопке тихий текст
+ * не читался бы, а в выборе модели длинный вариант раздвигает окно на iPhone. На компьютере — окошко
  * над композером, на телефоне — нижняя шторка.
  */
 import { useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { FiAlertCircle, FiLoader, FiLock, FiX } from "react-icons/fi";
 import { IoSparklesOutline } from "react-icons/io5";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import { aspectHint } from "@/components/ui/AspectIcon";
 import { isUid, newClientRequestId, runShot, trackVs } from "@/lib/vstudio/api";
 import { errorText, issueText, reactionFor } from "@/lib/vstudio/errors";
@@ -97,6 +100,7 @@ export default function ImageGenMini({ open, onClose, anchor, onCreated }: Image
 
 function ImageGenForm({ onClose, onCreated }: { onClose: () => void; onCreated: (asset: AssetJSON) => void }) {
   const { t } = useTranslation("vstudio", { useSuspense: false });
+  const money = useCreditMoney();
   const { state, dispatch, actions, authed } = useVStudio();
   const models = useMemo(() => state.models?.image ?? [], [state.models]);
   const composer = state.composer;
@@ -209,6 +213,8 @@ function ImageGenForm({ onClose, onCreated }: { onClose: () => void; onCreated: 
       : credits != null
         ? ct(t, "imagegen.run", { credits: fmtNum(credits) })
         : ct(t, "imagegen.runNoPrice");
+  // Деньги — к цене на кнопке; когда кредитов не хватает, на кнопке «Пополнить» и суммы нет.
+  const approx = missing === 0 && credits != null ? money.approx(credits) : null;
   const disabled = sending || mainSending || !prompt || limited || (quote != null && errors.length > 0);
 
   return (
@@ -308,7 +314,16 @@ function ImageGenForm({ onClose, onCreated }: { onClose: () => void; onCreated: 
         )}
         <span className={q.loading && prompt ? "opacity-70" : ""}>{runLabel}</span>
       </button>
-      {authed !== false && <p className="-mt-1 text-center text-[11px] text-muted-2">{ct(t, "price.note")}</p>}
+      {authed !== false && (
+        <p className="-mt-1 text-center text-[11px] text-muted-2">
+          {approx && (
+            <span title={money.hint} className="whitespace-nowrap tabular-nums text-muted">
+              {approx} ·{" "}
+            </span>
+          )}
+          {ct(t, "price.note")}
+        </p>
+      )}
     </form>
   );
 }

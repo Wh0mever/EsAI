@@ -10,6 +10,7 @@ import type { AudioConfig } from "./SceneAudioDialog";
 import type { ApiRefusal } from "./cartoonTypes";
 import { linePrice } from "./lineVoice";
 import { useVoices } from "./VoicePicker";
+import StudioMoney, { MONEY_TIP_HOST } from "./ui/StudioMoney";
 
 /**
  * «Озвучить весь мультфильм».
@@ -262,9 +263,11 @@ export default function VoiceAllDialog({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-vs-ink/10 pt-3">
+        <div className={vx("flex flex-wrap items-center justify-between gap-3 border-t border-vs-ink/10 pt-3", MONEY_TIP_HOST)}>
           <div className="text-sm tabular-nums text-foreground">
             {t("studio_ui.voiceall_total", { count: active.length, credits: total })}
+            {/* Примерно в деньгах (ТЗ Fara 03.12.2026) — у итога, а не в кнопке; ⓘ раскрывается по ширине строки. */}
+            <StudioMoney credits={active.length ? total : null} prefix="· " className="ml-1 align-middle text-xs text-muted" />
             {typeof plan?.balance === "number" && (
               <span className="ml-2 text-xs text-muted-2">
                 {t("studio_ui.balance", { count: plan.balance })}

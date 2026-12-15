@@ -9,6 +9,7 @@ import { VS_CARD, VS_ON_MEDIA, vx } from "@/components/vstudio/ui/skin";
 import { useAutoplayAllowed } from "@/components/vstudio/ui/useAutoplayAllowed";
 import type { CardPrice, Preset } from "../cartoonTypes";
 import { CS_CARD_BTN, CS_SKELETON } from "../ui/cartoonSkin";
+import StudioMoney, { MONEY_TIP_HOST } from "../ui/StudioMoney";
 
 export type SceneCardProps = {
   preset: Preset;
@@ -115,12 +116,18 @@ export default function SceneCard({
           {p.title}
         </h3>
         {p.subtitle && <p className="line-clamp-2 text-[12px] leading-snug text-muted-2">{p.subtitle}</p>}
-        <p className="mt-auto inline-flex items-center gap-1 pt-1.5 text-[12px] tabular-nums text-muted">
-          <FiZap aria-hidden className="shrink-0 text-vs-accent" />
-          {price.credits != null
-            ? t("studio_ui.price", { credits: price.credits, duration: price.duration })
-            : t("studio_ui.price_unavailable", { defaultValue: "Цена сейчас недоступна" })}
-        </p>
+        {/* Цена в кредитах и под ней — примерно в деньгах (ТЗ Fara 03.12.2026), тише и
+            мельче. Своей строкой: на телефоне карточка в две колонки, в одну не влезает.
+            Выноска ⓘ раскрывается по ширине этого блока — у карточки overflow-hidden. */}
+        <div className={vx("mt-auto flex flex-col gap-0.5 pt-1.5", MONEY_TIP_HOST)}>
+          <p className="inline-flex items-center gap-1 text-[12px] tabular-nums text-muted">
+            <FiZap aria-hidden className="shrink-0 text-vs-accent" />
+            {price.credits != null
+              ? t("studio_ui.price", { credits: price.credits, duration: price.duration })
+              : t("studio_ui.price_unavailable", { defaultValue: "Цена сейчас недоступна" })}
+          </p>
+          <StudioMoney credits={price.credits} className="-my-0.5 pl-4 text-[11px] text-muted-2" />
+        </div>
         {/* Низ карточки — столбиком: на телефоне цена, примерка и «Добавить в
             мультфильм» в одну строку не помещались, и главная кнопка уезжала за край
             (жалоба клиента). */}

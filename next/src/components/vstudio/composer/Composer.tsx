@@ -69,7 +69,7 @@ import FrameSlots, { showFrameSlots } from "./FrameSlots";
 import ImageGenMini from "./ImageGenMini";
 import { lastKnown } from "./promptFold";
 import PromptMeter from "./PromptMeter";
-import RunButton, { PriceInfoButton, quietReason, runTexts } from "./RunButton";
+import RunButton, { PriceInfoButton, RunMoney, quietReason, runTexts } from "./RunButton";
 import SettingsPills from "./SettingsPills";
 import { useBalanceRequote } from "./useBalanceRequote";
 import { usePromptFold } from "./usePromptFold";
@@ -756,6 +756,8 @@ export default function Composer() {
               {!emptyText && <span className="hidden shrink-0 text-[11px] text-muted-2 xl:inline">{ct(t, "composer.shortcut")}</span>}
               <span className="h-px min-w-6 flex-1 bg-border" aria-hidden />
               {meterLine}
+              {/* Деньги к цене на кнопке (ТЗ Fara 03.12.2026) — стоят прямо над «Создать». */}
+              {priceInfo && <RunMoney quote={fresh} />}
               {reason && (
                 <p
                   className={`max-w-[22rem] text-right text-xs leading-snug ${quietReason(view) ? "text-muted" : "text-status-fail"}`}

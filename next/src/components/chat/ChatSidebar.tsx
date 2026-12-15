@@ -41,6 +41,8 @@ import PromoActivate from "@/components/cabinet/PromoActivate";
 import { clearAuthTokens, fetchData } from "@/tools/fetchData";
 import { useTheme } from "@/hooks/useTheme";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
+import CurrencyToggle from "@/components/money/CurrencyToggle";
 import { pushSupported, pushPermission, enablePush } from "@/tools/webPush";
 import { CREATORS_NAV } from "@/lib/creators/format";
 import { NAV_RU } from "@/lib/creators/labels";
@@ -100,6 +102,8 @@ export default function ChatSidebar({
   const router = useRouter();
   const { preference, setPreference } = useTheme();
   const bonus = useBonusSettings();
+  // «≈ 449 сом» — оплаченная часть баланса (ТЗ Fara 03.12.2026); null — не показываем.
+  const paidMoney = useCreditMoney().paid();
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
@@ -695,6 +699,14 @@ export default function ChatSidebar({
                 </div>
               </div>
 
+              {/* Валюта цен (ТЗ Fara 03.12.2026) — рядом с языком; в шапке чата она тоже есть. */}
+              <div className="px-3 pt-3 shrink-0">
+                <div className="text-[11px] uppercase tracking-wide text-muted-2 px-1 mb-1">
+                  {t("money.switch_label", { defaultValue: "Валюта цен" })}
+                </div>
+                <CurrencyToggle />
+              </div>
+
               {/* Language */}
               <div className="px-3 pt-3 shrink-0">
                 <div className="text-[11px] uppercase tracking-wide text-muted-2 px-1 mb-1">
@@ -755,6 +767,12 @@ export default function ChatSidebar({
                               <div className="mt-0.5 text-xl font-bold text-foreground">
                                 {(balance ?? 0).toLocaleString()}
                               </div>
+                              {/* Ориентир в деньгах только по оплаченным кредитам — не сумма к возврату. */}
+                              {paidMoney && (
+                                <p className="mt-0.5 text-xs text-muted tabular-nums" title={t("money.balance_note")}>
+                                  {t("money.balance_paid", { money: paidMoney })}
+                                </p>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -774,6 +792,14 @@ export default function ChatSidebar({
                               <span className="shrink-0 text-[15px] font-bold tabular-nums text-foreground">
                                 {(balance ?? 0).toLocaleString()}
                               </span>
+                              {paidMoney && (
+                                <span
+                                  className="min-w-0 truncate text-xs text-muted tabular-nums"
+                                  title={t("money.balance_note")}
+                                >
+                                  {paidMoney}
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {

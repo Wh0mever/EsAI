@@ -643,3 +643,27 @@ test("Правки мультфильма уходят по одной и в п�
   assert.equal(await third, "C");
   assert.deepEqual(log, ["start A", "end A", "start B", "start C"]);
 });
+
+test("withCreditsMoney: сумма в деньгах сразу за «N кр» в вопросе «переснять?» (ТЗ Fara 03.12.2026)", () => {
+  const M = dl.CREDITS_MARK;
+  // ru: «кр.» с точкой остаётся, скобки — за ней.
+  assert.equal(
+    dl.withCreditsMoney(`Переснять сцену заново? Спишется ${M} кр., нынешний ролик заменится новым.`, 38, "≈ 30–38 сом"),
+    "Переснять сцену заново? Спишется 38 кр. (≈ 30–38 сом), нынешний ролик заменится новым.",
+  );
+  // ru, длительность: «за N кр,».
+  assert.equal(
+    dl.withCreditsMoney(`новая съёмка за ${M} кр, нынешний ролик заменится.`, 54, "≈ 54 сом"),
+    "новая съёмка за 54 кр (≈ 54 сом), нынешний ролик заменится.",
+  );
+  // en / kg: другая единица и порядок слов.
+  assert.equal(
+    dl.withCreditsMoney(`Re-shoot? ${M} credits will be charged.`, 9, "≈ 120 ₽"),
+    "Re-shoot? 9 credits (≈ 120 ₽) will be charged.",
+  );
+  assert.equal(dl.withCreditsMoney(`${M} кредит кармалат`, 9, "≈ 9 сом"), "9 кредит (≈ 9 сом) кармалат");
+  // Считать нечего — только число, текст как раньше.
+  assert.equal(dl.withCreditsMoney(`Спишется ${M} кр., всё.`, 38, null), "Спишется 38 кр., всё.");
+  // Метки нет — текст не трогаем.
+  assert.equal(dl.withCreditsMoney("Переснять?", 38, "≈ 38 сом"), "Переснять?");
+});

@@ -12,6 +12,10 @@
  * PriceInfoButton в строке счётчика. Экранный диктор читает раскладку как
  * описание самой кнопки.
  *
+ * Деньги (ТЗ Fara 03.12.2026, «≈ 130–164 сом»): на кнопке места нет — она
+ * делит строку с чипами. На компьютере сумма стоит в строке состояния над
+ * кнопкой (Composer) и в раскладке цены, на телефоне — в PriceInfoButton.
+ *
  * Вид: золото — нажатие ведёт дальше (запуск, вход, пополнение); тусклое
  * золото — ждём или поле пустое; серая — запуск закрыт, причина рядом словами.
  */
@@ -19,6 +23,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiInfo, FiLoader, FiLock, FiLogIn, FiPlusCircle } from "react-icons/fi";
 import { IoPlay, IoSparkles } from "react-icons/io5";
+import CreditMoney from "@/components/money/CreditMoney";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import { errorText, issueText } from "@/lib/vstudio/errors";
 import type { QuoteJSON, RefLabels, VsKind } from "@/lib/vstudio/types";
 import { VS_BTN_GOLD, VS_FOCUS, vx } from "../ui/skin";
@@ -138,6 +144,7 @@ export function runTexts(
 export default function RunButton({ view, kind, quote, labels, onClick, compact, hideReason }: RunButtonProps) {
   const { t } = useTranslation("vstudio", { useSuspense: false });
   const { label, reason } = runTexts(t, view, kind, labels, compact);
+  const money = useCreditMoney();
   const clickable = runClickable(view);
   const [info, setInfo] = useState(false);
   const hover = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -263,8 +270,11 @@ export default function RunButton({ view, kind, quote, labels, onClick, compact,
           {[
             ...(quote.breakdown || []).map((line) => priceLineText(t, line)),
             ct(t, "price.total", { credits: fmtNum(quote.credits ?? 0) }),
+            money.approx(quote.credits),
             ct(t, "price.note"),
-          ].join(". ")}
+          ]
+            .filter(Boolean)
+            .join(". ")}
         </span>
       )}
       {reason && !hideReason && (
@@ -303,14 +313,32 @@ export default function RunButton({ view, kind, quote, labels, onClick, compact,
 }
 
 /**
+ * «≈ 130–164 сом» рядом с кнопкой на компьютере (строка состояния над ней):
+ * мельче и тише кредитов, почему примерно — подсказкой при наведении и в
+ * раскладке цены. Считать нечего — ничего не рисует.
+ */
+export function RunMoney({ quote, className }: { quote: QuoteJSON | null; className?: string }) {
+  const { hint } = useCreditMoney();
+  if (!quote || quote.credits == null) return null;
+  return (
+    <span title={hint} className={vx("shrink-0 whitespace-nowrap text-[11px] text-muted", className)}>
+      <CreditMoney credits={quote.credits} hint="none" />
+    </span>
+  );
+}
+
+/**
  * «Из чего цена» отдельной кнопкой — для телефона, где рядом с «Создать» нет
  * места под ⓘ: кнопка стоит в строке счётчика и открывает ту же раскладку.
  */
 export function PriceInfoButton({ quote }: { quote: QuoteJSON | null }) {
   const { t } = useTranslation("vstudio", { useSuspense: false });
+  const money = useCreditMoney();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement | null>(null);
   if (!quote || quote.credits == null) return null;
+  // «≈ 130–164 сом» — тише кредитов; почему примерно, говорит раскладка по нажатию.
+  const approx = money.approx(quote.credits);
   return (
     <>
       <button
@@ -326,6 +354,7 @@ export function PriceInfoButton({ quote }: { quote: QuoteJSON | null }) {
       >
         <FiInfo aria-hidden />
         {ct(t, "composer.priceInfoShort", { credits: fmtNum(quote.credits) })}
+        {approx && <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-2">· {approx}</span>}
       </button>
       <AnchoredPopover anchor={anchor} open={open} onClose={() => setOpen(false)} placement="top-end" role="region" ariaLabel={ct(t, "composer.priceInfo")}>
         <PriceBreakdown quote={quote} />

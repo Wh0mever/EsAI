@@ -33,6 +33,7 @@ import {
 	FiVolume2,
 } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 
 type Filter = "all" | "spend" | "income" | "failed";
 const FILTERS: Filter[] = ["all", "spend", "income", "failed"];
@@ -59,6 +60,9 @@ export type HistoryItem = {
 	percent?: number;
 	count?: number;
 	since?: string;
+	/** Денежный эквивалент, записанный сервером в момент списания (ТЗ Fara 03.12.2026):
+	 *  своя валюта и свой курс; только у строк списания, у старых строк его нет. */
+	money?: { cur: "KGS" | "RUB" | "USD"; lo: number; hi: number } | null;
 };
 
 type Summary = { days: number; spent: number; received: number; failed: number };
@@ -157,6 +161,8 @@ export default function ActionHistory() {
 	const lang = (i18n.resolvedLanguage || i18n.language || "ru").slice(0, 2);
 	const locale = LOCALES[lang] || LOCALES.ru;
 	const fmt = useMemo(() => makeFormats(locale), [locale]);
+	// Эквивалент в деньгах — из самой записи, по нынешнему курсу не пересчитываем.
+	const { stored } = useCreditMoney();
 
 	const [filter, setFilter] = useState<Filter>("all");
 	// Поколение запроса растёт при каждом выборе фильтра и «Повторить»: вернувшись на прежний
@@ -264,6 +270,8 @@ export default function ActionHistory() {
 	}
 
 	const unit = t("history:credits.unit");
+	const historyNote = t("money.history_note", { ns: "common" });
+	const hasMoney = items.some((item) => !!stored(item.money));
 	const live = loading || moreLoading ? t("history:loading") : failed || moreFailed ? t("history:load_error") : "";
 
 	return (
@@ -277,6 +285,8 @@ export default function ActionHistory() {
 					{t("history:title")}
 				</h2>
 				<p className="text-sm text-muted">{t("history:subtitle")}</p>
+				{/* Суммы «≈ …» в строках — в валюте и по курсу на момент операции. */}
+				{hasMoney && <p className="text-xs text-muted-2">≈ … — {historyNote}</p>}
 			</header>
 
 			{/* Одна постоянная «живая» область: экранный диктор объявляет загрузку и ошибку. */}
@@ -339,7 +349,14 @@ export default function ActionHistory() {
 					<h3 className="text-xs font-semibold uppercase tracking-wide text-muted px-1">{group.label}</h3>
 					<ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-background/40">
 						{group.items.map((item) => (
-							<HistoryRow key={item.id} item={item} t={t} fmt={fmt} />
+							<HistoryRow
+								key={item.id}
+								item={item}
+								t={t}
+								fmt={fmt}
+								money={stored(item.money)}
+								moneyNote={historyNote}
+							/>
 						))}
 					</ul>
 				</div>
@@ -391,7 +408,20 @@ export function areaLabel(area: string | undefined, t: TFn): string {
 	return t(`history:area.${area}`, { defaultValue: "" });
 }
 
-function HistoryRow({ item, t, fmt }: { item: HistoryItem; t: TFn; fmt: Formats }) {
+function HistoryRow({
+	item,
+	t,
+	fmt,
+	money,
+	moneyNote,
+}: {
+	item: HistoryItem;
+	t: TFn;
+	fmt: Formats;
+	/** «≈ 38 сом» из записи операции; null — эквивалента нет (старая строка, начисление). */
+	money: string | null;
+	moneyNote: string;
+}) {
 	const Icon = KIND_ICONS[item.kind] || FiActivity;
 	const unit = t("history:credits.unit");
 	const num = (n: number) => fmt.num.format(n);
@@ -469,6 +499,11 @@ function HistoryRow({ item, t, fmt }: { item: HistoryItem; t: TFn; fmt: Formats 
 				<span className={`text-sm font-bold tabular-nums whitespace-nowrap ${creditsClass}`}>
 					{signed(item.credits, fmt.num)} {unit}
 				</span>
+				{money && (
+					<span className="text-[11px] text-muted tabular-nums whitespace-nowrap" title={moneyNote}>
+						{money}
+					</span>
+				)}
 				{status.length > 0 && <span className="hidden sm:flex flex-col items-end gap-0.5 text-[11px] text-muted">{status}</span>}
 				<time dateTime={item.at} className="text-[11px] text-muted tabular-nums">
 					{fmt.time.format(new Date(item.at))}

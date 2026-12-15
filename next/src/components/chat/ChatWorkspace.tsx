@@ -24,6 +24,8 @@ import GuestLimitModal from "./GuestLimitModal";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
 import PaywallModal, { type PaywallContext, type PaywallReason } from "./PaywallModal";
 import { useBalance } from "@/hooks/useBalance";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
+import CurrencyToggle from "@/components/money/CurrencyToggle";
 import { findNewVideo, planRetry, type LiveMessage } from "./chatRetry";
 
 type Props = {
@@ -167,6 +169,8 @@ export default function ChatWorkspace({ chatId, mode = MODE, heroSlot, belowComp
   const [chats, setChats] = useState<ChatItem[]>([]);
 
   const { balance, setBalance, refresh: refreshBalance } = useBalance();
+  // «≈ 449 сом» — оплаченная часть баланса (ТЗ Fara 03.12.2026); null — показывать нечего.
+  const paidMoney = useCreditMoney().paid();
 
   // --- Активный запрос ---
   // Один запрос за раз: Enter во время стрима раньше отправлял второе
@@ -1079,9 +1083,13 @@ export default function ChatWorkspace({ chatId, mode = MODE, heroSlot, belowComp
           >
             <FiMenu className="text-xl" />
           </button>
-          <a href="/" className="flex items-center gap-2">
+          {/* Переключатель валюты (ТЗ Fara 03.12.2026) виден сразу, без меню. На телефоне
+              шапка не вмещает логотип, переключатель и баланс с подписью — логотип
+              (он же есть в меню) показываем только там, где хватает ширины. */}
+          <a href="/" className="hidden min-[440px]:flex items-center gap-2">
             <EsaiLogo className="h-6 w-auto" />
           </a>
+          <CurrencyToggle size="sm" />
         </div>
         <div className="flex items-center gap-2">
           {/* Подпись под кнопкой, а не рядом: на телефоне справа остаётся около
@@ -1098,6 +1106,16 @@ export default function ChatWorkspace({ chatId, mode = MODE, heroSlot, belowComp
               >
                 <FiZap className="text-accent" />
                 <span className="font-medium">{(balance ?? 0).toLocaleString()}</span>
+                {/* Оплаченная часть баланса в деньгах — ориентир, не сумма к возврату.
+                    На телефоне в шапке не помещается: там она в меню и в профиле. */}
+                {paidMoney && (
+                  <span
+                    className="hidden sm:inline text-xs text-muted tabular-nums"
+                    title={t("money.balance_note")}
+                  >
+                    · {paidMoney}
+                  </span>
+                )}
               </button>
               <button
                 type="button"

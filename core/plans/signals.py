@@ -28,3 +28,23 @@ def create_or_reset_usage(sender, instance: UserSubscription, created, **kwargs)
             usage.sunday_bonus_used = True
 
         usage.save()
+
+
+@receiver(post_save, sender="plans.TokenPackage")
+def _forget_money_tariffs(sender, **kwargs):
+    """Цена тарифа сменилась — денежный эквивалент кредитов (plans.money) считать заново."""
+    from .money import forget_tariffs
+
+    forget_tariffs()
+
+
+def _forget_money_tariffs_on_delete(sender, **kwargs):
+    from .money import forget_tariffs
+
+    forget_tariffs()
+
+
+from django.db.models.signals import post_delete  # noqa: E402
+
+post_delete.connect(_forget_money_tariffs_on_delete, sender="plans.TokenPackage",
+                    dispatch_uid="plans.money.forget_on_delete")

@@ -5,6 +5,7 @@ import { FiLogIn, FiZap } from "react-icons/fi";
 import { Modal } from "@/components/dialog/Dialog";
 import { rememberReturnPath } from "@/tools/authNext";
 import { needHref } from "@/lib/packagePick";
+import CreditMoney from "@/components/money/CreditMoney";
 
 /**
  * Всплывающие окна студии.
@@ -60,6 +61,14 @@ export function StudioPaywallDialog({
               balance,
             })}
         </p>
+        {/* Сколько стоит операция примерно в деньгах (ТЗ Fara 03.12.2026): «38 кр ≈ 30–38 сом»
+            и пояснение строкой ниже — места в окне хватает. Считать нечего — строки нет. */}
+        <CreditMoney
+          credits={required}
+          hint="text"
+          prefix={`${required} ${t("studio_ui.credits_short", { defaultValue: "кр" })} `}
+          className="-mt-2 text-xs text-muted"
+        />
 
         <div className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-center">
           <div className="text-2xl font-bold text-foreground">

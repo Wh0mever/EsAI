@@ -376,6 +376,24 @@ def _scaled(value: int, legacy: bool) -> int:
     return int(round(value / 1000)) if legacy else int(value)
 
 
+def _money(meta: dict) -> dict | None:
+    """Денежный эквивалент списания, записанный в момент операции (plans.money.snapshot).
+
+    Валюта и сумма — тогдашние: смена курса или валюты человека историю не меняет.
+    У старых строк его нет — показываем только кредиты.
+    """
+    raw = meta.get("money")
+    if not isinstance(raw, dict) or raw.get("cur") not in ("KGS", "RUB", "USD"):
+        return None
+    try:
+        lo, hi = float(raw.get("lo")), float(raw.get("hi"))
+    except (TypeError, ValueError):
+        return None
+    if not (lo >= 0 and hi >= lo):
+        return None
+    return {"cur": raw["cur"], "lo": lo, "hi": hi}
+
+
 def _tx_item(tx, ctx: _Context, admin: bool) -> dict:
     meta = _meta(tx)
     kind, area = REASONS.get(tx.reason, ("other", "other"))
@@ -463,6 +481,9 @@ def _tx_item(tx, ctx: _Context, admin: bool) -> dict:
         item["kind"] = "account_merge_in" if meta.get("kind") == "merge_in" else "account_merge_out"
     elif reason == "subscription" and meta.get("top_up"):
         item["note"] = "top_up"
+    money = _money(meta) if tx.delta < 0 else None
+    if money:
+        item["money"] = money
     if admin:
         item["admin"] = {"tx_id": tx.pk, "reason": reason, "meta": meta,
                          "genlog_id": log.pk if log else None, "legacy": legacy,

@@ -15,6 +15,7 @@ from .exit_discount import (
     ExitDiscountStatusView, ExitDiscountShowView, ExitDiscountClaimView, ExitDiscountDismissView,
 )
 from .views_history import HistoryView
+from .views_money import CreditValueView, DisplayCurrencyView
 
 
 
@@ -28,6 +29,9 @@ urlpatterns = [
     path("packages/", TokenPackageListView.as_view(), name="token-packages"),
     path("packages/value/", TokenPackageValueListView.as_view(), name="token-packages-value"),
     path("currency-rate/", CurrencyRateView.as_view(), name="currency-rate"),
+    # Денежный эквивалент кредитов (ТЗ Fara 03.12.2026): только показ.
+    path("credit-value/", CreditValueView.as_view(), name="credit-value"),
+    path("display-currency/", DisplayCurrencyView.as_view(), name="display-currency"),
     path("bonus-settings/", PublicBonusSettingsView.as_view(), name="public-bonus-settings"),
     path("transactions/", TokenTransactionListView.as_view(), name="token-transactions"),
     # «История действий» в профиле: за что списались кредиты и что не получилось (Fara 10.12).

@@ -22,6 +22,7 @@ import {
   type StudioDraft,
 } from "@/lib/studioDraft";
 import { apiLang } from "@/lib/apiLang";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import { prefersReducedMotion } from "@/components/vstudio/ui/useAutoplayAllowed";
 import type { StudioCharacter } from "./CharacterPicker";
 import type { SceneDurationChoice, SceneNote, StudioScene } from "./SceneTimeline";
@@ -29,6 +30,7 @@ import type { AudioConfig } from "./SceneAudioDialog";
 import type { VoicePlan } from "./VoiceAllDialog";
 import { emptyPlanKey, guestLineCredits, lineRefusal } from "./lineVoice";
 import {
+  CREDITS_MARK,
   DEFAULT_ASPECT,
   DOCK_RU,
   adjustedNotices,
@@ -58,6 +60,7 @@ import {
   settlePriceNotes,
   switchModel,
   timelineTotal,
+  withCreditsMoney,
   withDuration,
   withResolution,
   type CartoonModel,
@@ -309,6 +312,8 @@ export type CartoonStudioModel = {
 
 export function useCartoonStudio(): CartoonStudioModel {
   const { t, i18n } = useTranslation("common");
+  // Сумма в деньгах в вопросах «переснять?» (ТЗ Fara 03.12.2026): кредиты и рядом эквивалент.
+  const money = useCreditMoney();
   const [presets, setPresets] = useState<Preset[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   // Подборки наверху библиотеки: «Популярное» приходит с сервера по
@@ -1412,13 +1417,22 @@ export function useCartoonStudio(): CartoonStudioModel {
       // Цены нет (себестоимость модели неизвестна) — «спишется 0 кр.» было бы
       // неправдой: спрашиваем без суммы, сервер сам откажет и ничего не спишет.
       // Пересъёмка идёт с нынешними настройками дока — их и называем рядом с ценой.
+      // Вместо числа — метка: за «N кр» встанет «(≈ 30–38 сом)» (withCreditsMoney).
       const question = credits != null && scene.config
-        ? dt("studio_ui.reshoot_confirm_cfg", { credits, config: cfgText(scene.config) })
-        : credits != null
-        ? t("studio_ui.reshoot_confirm", {
-            defaultValue: "Переснять сцену заново? Спишется {{credits}} кр., нынешний ролик заменится новым.",
+        ? withCreditsMoney(
+            dt("studio_ui.reshoot_confirm_cfg", { credits: CREDITS_MARK, config: cfgText(scene.config) }),
             credits,
-          })
+            money.approx(credits),
+          )
+        : credits != null
+        ? withCreditsMoney(
+            t("studio_ui.reshoot_confirm", {
+              defaultValue: "Переснять сцену заново? Спишется {{credits}} кр., нынешний ролик заменится новым.",
+              credits: CREDITS_MARK,
+            }),
+            credits,
+            money.approx(credits),
+          )
         : t("studio_ui.reshoot_confirm_no_price", {
             defaultValue: "Переснять сцену заново? Нынешний ролик заменится новым.",
           });
@@ -1557,7 +1571,13 @@ export function useCartoonStudio(): CartoonStudioModel {
     const question = reshootDurationQuestion({
       shot: scene.shot ?? null, next: res.data.config ?? null, from: was ?? "?", to: next ?? "?", credits,
     });
-    if (!window.confirm(dt(question.key, question.params))) {
+    // Сумма в деньгах — сразу за «N кр» в вопросе (CREDITS_MARK на месте числа).
+    const asked = withCreditsMoney(
+      dt(question.key, { ...question.params, credits: CREDITS_MARK }),
+      credits,
+      money.approx(credits),
+    );
+    if (!window.confirm(asked)) {
       await patch({ duration: before });
       await finish();
       return;

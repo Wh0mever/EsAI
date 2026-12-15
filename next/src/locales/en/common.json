@@ -2634,5 +2634,26 @@
 		"example_text_other": "≈ {{amount}} {{model}} replies",
 		"current_week_one": "{{left}} of {{amount}} credit left this week",
 		"current_week_other": "{{left}} of {{amount}} credits left this week"
+	},
+	"money": {
+		"unit_kgs": "som",
+		"unit_rub": "₽",
+		"unit_usd": "USDT",
+		"up_to": "up to",
+		"hint_range": "The price depends on your plan. The bigger the credit pack, the cheaper each generation.",
+		"hint_own": "Based on your plan {{tariff}}",
+		"hint_own_many": "Based on your plans: {{tariffs}}",
+		"hint_label": "Why the amount is approximate",
+		"charged_note": "You are charged in credits only. The money amount is an estimate.",
+		"balance_paid": "{{money}} — paid credits",
+		"balance_note": "An estimate at your plan's price, not a refund amount. Bonus credits are not included.",
+		"history_note": "in the currency and at the rate of the time",
+		"switch_label": "Price currency",
+		"switch_kgs": "SOM",
+		"switch_rub": "RUB",
+		"switch_usd": "USDT",
+		"switch_kgs_title": "Prices in som",
+		"switch_rub_title": "Prices in rubles",
+		"switch_usd_title": "Prices in USDT (crypto)"
 	}
 }

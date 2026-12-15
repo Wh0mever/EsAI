@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/cards/Cards";
 import PayAsYouGoBanner from "@/components/pricing/PayAsYouGoBanner";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 
 type Props = {
 	t: (k: string, options?: Record<string, unknown>) => string;
@@ -24,6 +25,9 @@ export default function UserBalanceCard({ t, data }: Props) {
 	const balance = Number(user?.token_balance ?? 0);
 	// Размер ежедневного бесплатного пополнения — из админки, не хардкод.
 	const bonus = useBonusSettings();
+	// «≈ 449 сом» — оплаченная часть баланса (ТЗ Fara 03.12.2026). Бонусы не входят;
+	// null — оплаченных кредитов нет, строку не показываем.
+	const paidMoney = useCreditMoney().paid();
 
 	const tierLabel = isUnlimited
 		? t("profile.tier.unlimited", { defaultValue: "Безлимит (тест)" })
@@ -51,6 +55,15 @@ export default function UserBalanceCard({ t, data }: Props) {
 						{t("topup.credits", { defaultValue: "кредитов" })}
 					</span>
 				</div>
+
+				{!isUnlimited && paidMoney && (
+					<div className="-mt-2 flex flex-col gap-0.5">
+						<p className="text-sm text-muted tabular-nums">
+							{t("money.balance_paid", { ns: "common", money: paidMoney })}
+						</p>
+						<p className="text-xs text-muted-2 leading-snug">{t("money.balance_note", { ns: "common" })}</p>
+					</div>
+				)}
 
 				{/* Ежедневное бесплатное пополнение — заметной плашкой прямо под
 				    балансом (просьба клиента: люди не знали, что кредиты

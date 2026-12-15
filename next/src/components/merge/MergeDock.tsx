@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiLoader, FiMusic, FiScissors, FiSliders, FiZap } from "react-icons/fi";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import BottomSheet from "@/components/vstudio/BottomSheet";
 import { VS_BTN_GHOST, VS_FOCUS, VS_LABEL, VS_PILL, VS_PILL_ON, vx } from "@/components/vstudio/ui/skin";
 import { CS_DOT, CS_RUN_GOLD, CS_RUN_OFF } from "@/components/studio/ui/cartoonSkin";
@@ -20,6 +21,8 @@ import { useSoundText } from "./soundText";
  *
  * Голос и музыку оплачивают, когда они готовы; цена на кнопке — только
  * склейка, и строка рядом говорит, что оплаченный звук второй раз не спишется.
+ * В той же строке под кнопкой — цена склейки в деньгах «≈ 18 сом» (ТЗ Fara
+ * 03.12.2026), мельче и тише; на кнопке места под неё нет.
  *
  * Кнопка не disabled, а aria-disabled: фокус остаётся на ней, а причина
  * («добавьте хотя бы 2 фрагмента») читается диктором и видна строкой.
@@ -137,6 +140,7 @@ export default function MergeDock({
   const reasonId = useId();
   const choiceId = useId();
   const paidId = useId();
+  const money = useCreditMoney();
 
   const credits = (n: number) => t("top.balance", { defaultValue: "{{n}} кр", n });
   const fitLabel = (f: MergeFit) => t(`merge.fit.${f}`, { defaultValue: FIT_RU[f] });
@@ -297,6 +301,14 @@ export default function MergeDock({
       {soundOn && !stretch && <span className={CS_DOT} aria-hidden="true" />}
     </button>
   );
+  // Деньги к «Склеить · N кр» — только когда склеить можно и склейка платная. Почему примерно —
+  // подсказкой при наведении и в окне подтверждения: всплывашка ⓘ у правого края дока уехала бы за экран.
+  const moneyText = primary.kind === "run" && primary.price > 0 ? money.approx(primary.price) : null;
+  const moneyNode = moneyText ? (
+    <span title={money.hint} className="whitespace-nowrap tabular-nums">
+      {moneyText}
+    </span>
+  ) : null;
   const paidNode = paidText ? (
     <p id={paidId} className="ml-auto inline-flex items-start gap-1 text-right">
       <FiCheck className="mt-0.5 shrink-0 text-vs-accent" aria-hidden="true" />
@@ -362,7 +374,12 @@ export default function MergeDock({
                   {reason}
                 </p>
               )}
-              {paidNode}
+              {moneyNode || paidNode ? (
+                <div className="ml-auto flex flex-wrap items-start justify-end gap-x-3 gap-y-0.5">
+                  {moneyNode}
+                  {paidNode}
+                </div>
+              ) : null}
             </div>
           ) : (
             <>
@@ -371,7 +388,12 @@ export default function MergeDock({
                   {reason}
                 </p>
               )}
-              {paidNode && <div className="flex px-1 text-xs leading-snug text-muted">{paidNode}</div>}
+              {(moneyNode || paidNode) && (
+                <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-0.5 px-1 text-xs leading-snug text-muted">
+                  {moneyNode}
+                  {paidNode}
+                </div>
+              )}
             </>
           )}
           {saving && <span className="sr-only">{t("merge.dock.saving", { defaultValue: "Сохраняем…" })}</span>}

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { aspectHint, IconAspect } from "@/components/ui/AspectIcon";
+import CreditMoney from "@/components/money/CreditMoney";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import { fetchData, BACKEND } from "@/tools/fetchData";
 
 type VideoParams = {
@@ -197,6 +199,8 @@ function FrameSlot({
  */
 export default function VideoParamsPanel({ model, value, onChange }: Props) {
   const { t } = useTranslation("common");
+  // Денежный эквивалент кредитов (ТЗ Fara 03.12.2026) — только показ, списание в кредитах.
+  const money = useCreditMoney();
   const [params, setParams] = useState<VideoParams | null>(cached(model));
   const [open, setOpen] = useState(true);
 
@@ -307,6 +311,10 @@ export default function VideoParamsPanel({ model, value, onChange }: Props) {
         >
           <IconSpark className="size-3" />
           {cost ?? "—"}
+          {/* «≈ 76 сом» рядом с ценой: мельче и приглушённо; на узком экране не помещается — прячем. */}
+          <span className="hidden min-[400px]:inline">
+            <CreditMoney credits={cost} hint="none" prefix="· " className="text-[11px] font-normal text-muted" />
+          </span>
         </span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
           strokeLinecap="round" strokeLinejoin="round"
@@ -344,7 +352,7 @@ export default function VideoParamsPanel({ model, value, onChange }: Props) {
                             seconds: d,
                             credits: priceOf(d),
                             defaultValue: "{{seconds}} сек — {{credits}} кредитов",
-                          })
+                          }) + (money.approx(priceOf(d)) ? ` · ${money.approx(priceOf(d))}` : "")
                     }
                   >
                     {d}
@@ -427,6 +435,10 @@ export default function VideoParamsPanel({ model, value, onChange }: Props) {
                     credits: cost,
                     defaultValue: "Ролик {{seconds}} сек — спишется {{credits}} кредитов",
                   })}
+              {/* Перед съёмкой — сколько это в деньгах; ⓘ объясняет, почему сумма примерная. */}
+              {cost != null && (
+                <CreditMoney credits={cost} hint="icon" prefix="· " className="ml-1 align-middle text-muted" />
+              )}
             </p>
           </div>
         </div>

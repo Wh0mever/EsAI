@@ -4,6 +4,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { FiChevronDown, FiLogIn } from "react-icons/fi";
+import CreditMoney from "@/components/money/CreditMoney";
 import { cancelJob, getJobs, isOpen, newClientRequestId, run, type JobJSON } from "@/lib/creative/api";
 import { errorText, fieldErrors, jobErrorText } from "@/lib/creative/errors";
 import {
@@ -531,6 +532,12 @@ function RunPanel({
               <span className="text-lg text-muted">—</span>
             )}
           </p>
+          {/* Та же цена в деньгах (ТЗ Fara 03.12.2026): мельче и тише, с пояснением строкой; списание — в кредитах. */}
+          <CreditMoney
+            credits={quote ? quote.credits : missing.length ? priceHint : null}
+            hint="text"
+            className={clsx("mt-1 gap-0.5 text-sm text-muted", q.loading && "opacity-60")}
+          />
         </div>
         {q.loading && <Spinner className="mb-1.5 size-4 text-muted" />}
       </div>
@@ -551,6 +558,10 @@ function RunPanel({
           </p>
           <p id="cs-pc-text" className="text-sm">
             {ct("run.price_changed_text", { n: priceChange })}
+            {/* новая цена в деньгах — строкой ниже, тише (пусто — блок нулевой высоты) */}
+            <span className="block">
+              <CreditMoney credits={priceChange} hint="none" className="mt-0.5 text-xs text-muted" />
+            </span>
           </p>
           <div className="flex flex-wrap gap-2">
             <button ref={confirmRef} type="button" className={BTN_GOLD} onClick={() => onRun(priceChange)} disabled={sending}>

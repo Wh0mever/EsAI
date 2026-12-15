@@ -8,7 +8,11 @@
  * Карточка: точка вендора, имя, бейдж из админки, «от N кр» (для картинок —
  * «N кр за картинку»), обычное время, метки возможностей («до 9 фото», «первый
  * и последний кадр», «звук», «до 15 с»), замок у премиум-моделей (клик ведёт в
- * пэйволл — модель не выбирается). Под карточкой — чем модель не подходит к
+ * пэйволл — модель не выбирается). Под ценой — «≈ 30–38 сом» мельче и тише
+ * (ТЗ Fara 03.12.2026). Пояснение, почему сумма примерная, — строкой под
+ * раскрытым списком и подсказкой при наведении на сумму: кнопка ⓘ в
+ * карточке-кнопке была бы вложенной кнопкой, а её всплывашку у края
+ * прокручиваемой колонки или окошка срезало бы. Под карточкой — чем модель не подходит к
  * фото, которые уже в запросе: причина видна до выбора, а не после оплаты.
  *
  * «Другая модель» из ленты (FE-5) раскрывает список через openModelPicker().
@@ -16,6 +20,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiChevronDown, FiClock, FiLock, FiRefreshCw } from "react-icons/fi";
+import CreditMoney from "@/components/money/CreditMoney";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import type { ModelJSON, VsError, VsKind } from "@/lib/vstudio/types";
 import { VS_BTN_GHOST, VS_TAG, VS_TAG_GOLD } from "../ui/skin";
 import { CARD_HOVER, Pill, Reason, Section, VendorDot, cx } from "./SettingsBits";
@@ -76,12 +82,23 @@ export type ModelPickerProps = {
   inline?: boolean;
 };
 
+/** Цена карточки в кредитах: у картинок — за одну, у видео — «от». */
+function priceCredits(m: ModelJSON, kind: VsKind): number | null {
+  const n = kind === "image" ? (m.per_image ?? m.price_from) : m.price_from;
+  return n ? n : null;
+}
+
 function priceText(t: Translate, m: ModelJSON, kind: VsKind): string {
-  if (kind === "image") {
-    const n = m.per_image ?? m.price_from;
-    return n ? tx(t, "settings.perImage", { n: fmtNum(n) }) : "";
-  }
-  return m.price_from ? tx(t, "settings.priceFrom", { n: fmtNum(m.price_from) }) : "";
+  const n = priceCredits(m, kind);
+  if (!n) return "";
+  return tx(t, kind === "image" ? "settings.perImage" : "settings.priceFrom", { n: fmtNum(n) });
+}
+
+/** «Почему сумма примерная» — один раз под списком. Ни у одной модели суммы нет — ничего. */
+function ModelMoneyNote({ models, kind }: { models: ModelJSON[]; kind: VsKind }) {
+  const money = useCreditMoney();
+  if (!models.some((m) => money.approx(priceCredits(m, kind)) != null)) return null;
+  return <p className="px-3 pt-0.5 text-[11px] leading-snug text-muted">{money.hint}</p>;
 }
 
 /** Метки и причины стоят под именем, а не под точкой: точка 8 px + зазор 10 px. */
@@ -111,6 +128,8 @@ function ModelCard({
   const badges = modelBadges(model, kind);
   const compat = modelCompat(model, kind, counts);
   const price = priceText(t, model, kind);
+  const credits = priceCredits(model, kind);
+  const { hint: moneyHint } = useCreditMoney();
   const reasonId = useId();
   const body = (
     <>
@@ -140,6 +159,12 @@ function ModelCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {price && <span className={cx(VS_TAG, "whitespace-nowrap tabular-nums")}>{price}</span>}
+          {/* Деньги — под кредитами, мельче и тише; ⓘ-пояснение у заголовка раздела. */}
+          {price && (
+            <span title={moneyHint} className="contents">
+              <CreditMoney credits={credits} hint="none" className="whitespace-nowrap text-[11px] leading-4 text-muted" />
+            </span>
+          )}
           {selected && !compact && (
             <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold leading-4 text-vs-accent">
               <FiCheck className="size-3" aria-hidden />
@@ -301,6 +326,7 @@ export default function ModelPicker({
           t={t}
         />
       ))}
+      <ModelMoneyNote models={models} kind={kind} />
     </div>
   );
 

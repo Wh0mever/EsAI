@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FiScissors } from "react-icons/fi";
 import { Modal } from "@/components/dialog/Dialog";
+import CreditMoney from "@/components/money/CreditMoney";
 import { VS_BTN_GHOST, VS_BTN_GOLD, VS_LABEL, vx } from "@/components/vstudio/ui/skin";
 import type { SoundInfo } from "./audioLogic";
 import { formatDuration } from "./mergeLogic";
@@ -14,7 +15,8 @@ import { useSoundText } from "./soundText";
  * Подтверждение перед склейкой: что склеится и сколько это стоит. Цена —
  * та же, что на кнопке; кредиты резервируются при запуске, а списываются,
  * только когда ролик сохранён. Звук сведётся вместе с роликом; голос и
- * музыка уже оплачены, и в цену склейки не входят.
+ * музыка уже оплачены, и в цену склейки не входят. Под ценой — она же в
+ * деньгах с пояснением (ТЗ Fara 03.12.2026); списание — в кредитах.
  */
 export default function MergeConfirmDialog({
   open,
@@ -93,6 +95,7 @@ export default function MergeConfirmDialog({
         <div className="rounded-2xl border border-vs-accent/35 bg-accent/[0.08] px-4 py-3">
           <p className={VS_LABEL}>{t("merge.confirm.price", { defaultValue: "Цена" })}</p>
           <p className="mt-0.5 text-xl font-semibold tabular-nums text-foreground">{priceText}</p>
+          {price > 0 && <CreditMoney credits={price} hint="text" className="mt-0.5 gap-0.5 text-sm text-muted" />}
           <p className="mt-1 text-[13px] leading-snug text-muted">
             {price > 0
               ? t("merge.confirm.charge", {

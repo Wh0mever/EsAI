@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/dialog/Dialog";
 import { FiLock, FiZap, FiClock } from "react-icons/fi";
+import CreditMoney from "@/components/money/CreditMoney";
 
 /**
  * The chat backend rejects a request with one of these `error_code`s
@@ -125,6 +126,12 @@ export default function PaywallModal({ context, onClose, onTopUp }: Props) {
           {icon}
         </div>
         <p className="text-sm text-muted leading-relaxed">{desc}</p>
+        {/* Сколько нужных кредитов в деньгах — мельче, с ⓘ (ТЗ Fara 03.12.2026). */}
+        {reason === "insufficient_balance" && typeof context?.requiredEstimate === "number" && (
+          <div className="mt-1.5 flex justify-center text-xs text-muted">
+            <CreditMoney credits={context.requiredEstimate} hint="icon" />
+          </div>
+        )}
 
         <div className="mt-5 flex gap-2">
           <button

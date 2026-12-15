@@ -144,6 +144,15 @@ export function persistCurrency(code: Currency, markManual = true) {
   }
 }
 
+/** На этом устройстве валюта уже сохранялась (выбрана или подставлена раньше). */
+export function hasStoredCurrency(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (window.localStorage.getItem("APP_CURRENCY")) return true;
+  } catch {}
+  return Boolean(readCookie("APP_CURRENCY"));
+}
+
 /** Валюта была выбрана пользователем явно (а не подставлена авто-детектом). */
 export function isManualCurrency(): boolean {
   if (typeof window === "undefined") return false;

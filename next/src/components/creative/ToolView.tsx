@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FiArrowDown, FiGrid } from "react-icons/fi";
 import { useAuthedHint } from "@/components/bootstrap/AuthHint";
+import CreditMoney from "@/components/money/CreditMoney";
 import { getJob, isUid, type JobJSON } from "@/lib/creative/api";
 import { formFor, initialValues, valuesFromParams, type FormValues } from "@/lib/creative/forms";
 import { useCt } from "@/lib/creative/text";
@@ -126,6 +127,10 @@ export default function ToolView({ id }: { id: string }) {
               <span className="inline-flex min-h-9 items-center rounded-lg bg-[#F5C518]/15 px-3 text-sm font-semibold text-[var(--accent-text)]">
                 {ct("run.price_hint", { n: priceHint })}
               </span>
+            )}
+            {/* «≈ 30–38 сом» к цене «от N кр» (ТЗ Fara 03.12.2026): тише, ⓘ — почему примерно. */}
+            {gate.kind === "form" && priceHint != null && (
+              <CreditMoney credits={priceHint} hint="icon" className="min-h-9 text-sm text-muted" />
             )}
             {gate.kind === "form" && showWorks && (
               <a href="#works" className={clsx("inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:border-[#F5C518]/60", FOCUS)}>

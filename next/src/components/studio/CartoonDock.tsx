@@ -31,7 +31,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { FiChevronDown, FiFilm, FiLoader, FiRefreshCw, FiX } from "react-icons/fi";
+import { FiChevronDown, FiFilm, FiInfo, FiLoader, FiRefreshCw, FiX } from "react-icons/fi";
 import { AspectShape, aspectHint } from "@/components/ui/AspectIcon";
 import AnchoredPopover from "@/components/vstudio/composer/Popover";
 import BottomSheet from "@/components/vstudio/BottomSheet";
@@ -43,6 +43,7 @@ import { OptionButton, Reason, Section, VendorDot } from "@/components/vstudio/s
 import type { InputCounts } from "@/components/vstudio/settings/settingsModel";
 import { VS_BTN_GHOST, VS_FOCUS, VS_ICON_BTN, VS_LABEL, VS_PILL, vx } from "@/components/vstudio/ui/skin";
 import { CS_RUN_GOLD, CS_RUN_OFF } from "./ui/cartoonSkin";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import {
   DOCK_RU,
   compactModelLabel,
@@ -219,12 +220,17 @@ export default function CartoonDock({
   const d = (key: DockTextKey, params?: Record<string, string | number>) =>
     t(key, { defaultValue: DOCK_RU[key], ...(params || {}) });
   const wide = useWide();
+  const money = useCreditMoney();
   const [open, setOpen] = useState<OpenState | null>(null);
   // Какую кнопку тронули последней: пока сохраняется, крутилка — на ней. В конце
   // прокручиваемого ряда её на узком экране не было видно (уезжала за край).
   const [picked, setPicked] = useState<PillKey | null>(null);
   // Нажали выключенную «Собрать мультфильм» на телефоне: причина показывается строкой под доком.
   const [hint, setHint] = useState(false);
+  // ⓘ у суммы в деньгах: пояснение строкой под доком. Не всплывающей выноской —
+  // композер оболочки прокручивается сам (overflow-y-auto) и срезал бы её над доком.
+  const [moneyNote, setMoneyNote] = useState(false);
+  const moneyNoteId = useId();
   const modelRef = useRef<HTMLButtonElement | null>(null);
   const resolutionRef = useRef<HTMLButtonElement | null>(null);
   const durationRef = useRef<HTMLButtonElement | null>(null);
@@ -683,16 +689,32 @@ export default function CartoonDock({
   const totalTitle = d("studio_ui.dock_total_title", { count: total.count });
   const toTimeline = t("studio_ui.dock_cta_total", { defaultValue: "К ленте сцен" });
   const unavailable = t("studio_ui.price_unavailable", { defaultValue: "Цена сейчас недоступна" });
+  // Сумма в деньгах (ТЗ Fara 03.12.2026) — из той же суммы кредитов, поэтому
+  // пересчитывается вместе с ней при любой правке сцен. С 768 px — в строку с
+  // кредитами «76 кр · ≈ 76 сом», на телефоне — третьей строкой: в строке дока
+  // места нет. Пояснение ⓘ — рядом с суммой, но не в ней: сумма бывает кнопкой.
+  const totalMoney = total.credits != null ? money.approx(total.credits) : null;
   const totalBody = (
     <>
       <span className={vx(TOTAL_LABEL, "max-w-full truncate")} aria-hidden>
         {t("studio_ui.dock_total_short", { defaultValue: "К съёмке: {{count}}", count: total.count })}
       </span>
-      <span className="max-w-[9rem] text-sm font-semibold tabular-nums text-foreground" aria-hidden>
-        {total.credits != null ? credits(total.credits) : wide ? unavailable : "—"}
+      <span className="flex max-w-full items-baseline gap-1" aria-hidden>
+        <span className="max-w-[9rem] text-sm font-semibold tabular-nums text-foreground">
+          {total.credits != null ? credits(total.credits) : wide ? unavailable : "—"}
+        </span>
+        {totalMoney && wide && (
+          <span className="whitespace-nowrap text-xs tabular-nums text-muted">· {totalMoney}</span>
+        )}
       </span>
+      {totalMoney && !wide && (
+        <span className="max-w-full truncate text-[11px] tabular-nums text-muted" aria-hidden>
+          {totalMoney}
+        </span>
+      )}
       <span className="sr-only">
         {totalTitle}, {total.credits != null ? credits(total.credits) : unavailable}
+        {totalMoney ? `, ${totalMoney}` : ""}
       </span>
     </>
   );
@@ -714,6 +736,25 @@ export default function CartoonDock({
           {totalBody}
         </div>
       )
+    ) : null;
+  // Значок ⓘ — сосед суммы, а не её часть: сумма бывает кнопкой «к ленте».
+  const totalHint =
+    total.count > 0 && totalMoney ? (
+      <button
+        type="button"
+        onClick={() => setMoneyNote((v) => !v)}
+        aria-expanded={moneyNote}
+        aria-controls={moneyNoteId}
+        aria-label={t("money.hint_label", { defaultValue: "Почему сумма примерная" })}
+        title={money.hint}
+        className={vx(
+          "-mx-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:text-foreground",
+          moneyNote && "text-foreground",
+          VS_FOCUS,
+        )}
+      >
+        <FiInfo className="size-3.5" aria-hidden />
+      </button>
     ) : null;
 
   return (
@@ -785,12 +826,14 @@ export default function CartoonDock({
                 </div>
               </div>
               {totalNode}
+              {totalHint}
               {primaryButton && <div className="ml-auto flex min-w-0 max-w-full shrink-0">{primaryButton}</div>}
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
               {chip}
               {totalNode}
+              {totalHint}
               {primaryButton && <div className="flex min-w-0 shrink-0">{primaryButton}</div>}
             </div>
           )}
@@ -804,6 +847,11 @@ export default function CartoonDock({
               className={wide || hint ? "px-1 text-right text-xs leading-snug text-muted" : "sr-only"}
             >
               {primaryReason}
+            </p>
+          )}
+          {totalHint && (
+            <p id={moneyNoteId} hidden={!moneyNote} className="px-1 text-right text-xs leading-snug text-muted">
+              {money.hint}
             </p>
           )}
         </div>

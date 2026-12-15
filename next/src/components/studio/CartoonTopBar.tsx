@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiAlertCircle, FiEdit2, FiLogIn, FiMenu, FiX, FiZap } from "react-icons/fi";
 import { rememberReturnPath } from "@/tools/authNext";
+import CurrencyToggle from "@/components/money/CurrencyToggle";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 import { VS_FOCUS, VS_ICON_BTN, VS_PILL, VS_PILL_ON, VS_SECTION, vx } from "@/components/vstudio/ui/skin";
 import { CS_NOTE_FAIL, CS_TALL_HIT } from "./ui/cartoonSkin";
 import type { Project } from "./cartoonTypes";
@@ -16,6 +18,9 @@ import type { Project } from "./cartoonTypes";
  * - CartoonTopBar — телефон, планшет и Telegram: ☰ (мои мультфильмы
  *   шторкой), название, баланс.
  * - BalancePill — баланс со ссылкой на пополнение; у гостя вместо него «Войти».
+ *   Под кредитами — примерная цена ОПЛАЧЕННЫХ кредитов (ТЗ Fara 03.12.2026),
+ *   с пояснением, что это ориентир, а не сумма к возврату.
+ * - CurrencyToggle (СОМ · РУБ · USDT) — в обеих верхних строках, видно сразу.
  * - ErrorBanner — отказ или сбой над лентой.
  *
  * Свои компоненты, а не StudioTopBar видеостудии: тот читает её стор, и импорт
@@ -53,6 +58,7 @@ export type BalancePillProps = {
 
 export function BalancePill({ variant = "chip", loading, authed, balance, failed = false, back }: BalancePillProps) {
   const { t } = useTranslation("common");
+  const money = useCreditMoney();
 
   if (loading) {
     // Заглушка той же величины: когда придут баланс или «Войти», соседи не сдвинутся.
@@ -95,6 +101,14 @@ export function BalancePill({ variant = "chip", loading, authed, balance, failed
   const unknown = failed ? "—" : "…";
   const amount = balance == null ? unknown : t("studio_ui.shell_balance", { defaultValue: "{{n}} кр", n: fmt(balance) });
   const topup = t("studio_ui.rail_topup", { defaultValue: "Пополнить" });
+  // «≈ 449 сом» — только оплаченные кредиты (бонусы не входят); null — оплаченных нет.
+  const paid = balance == null ? null : money.paid();
+  const paidText = paid ? t("money.balance_paid", { money: paid, defaultValue: "{{money}} — оплаченные кредиты" }) : "";
+  const paidNote = paid
+    ? `${paidText}. ${t("money.balance_note", {
+        defaultValue: "Ориентир по цене вашего тарифа, не сумма к возврату. Бонусные кредиты сюда не входят.",
+      })}`
+    : "";
 
   if (variant === "compact") {
     // Колонка 64 px: значок и короткое число, сумма целиком — в подсказке.
@@ -106,8 +120,9 @@ export function BalancePill({ variant = "chip", loading, authed, balance, failed
           "flex w-11 flex-col items-center gap-1 rounded-2xl border border-vs-ink/10 bg-vs-ink/[0.05] py-2 text-muted transition-colors hover:border-vs-accent/45 hover:bg-vs-ink/[0.09] hover:text-foreground",
           VS_FOCUS,
         )}
-        title={`${amount} · ${topup}`}
-        aria-label={`${amount}. ${topup}`}
+        // Колонке 64 px вторая строка не по ширине: оплаченная часть — в подсказке.
+        title={paid ? `${amount} · ${paidNote} · ${topup}` : `${amount} · ${topup}`}
+        aria-label={paid ? `${amount}. ${paidText}. ${topup}` : `${amount}. ${topup}`}
       >
         <FiZap className="text-vs-accent" aria-hidden="true" />
         <span className="text-[11px] font-medium leading-none tabular-nums">{short}</span>
@@ -116,7 +131,7 @@ export function BalancePill({ variant = "chip", loading, authed, balance, failed
   }
 
   const rail = variant === "rail";
-  return (
+  const pill = (
     <a
       href={TOPUP_HREF}
       className={vx(
@@ -126,14 +141,32 @@ export function BalancePill({ variant = "chip", loading, authed, balance, failed
         rail ? "!h-11 w-full justify-between md:!h-10" : vx(CS_TALL_HIT, "!h-9 md:!h-10"),
       )}
       title={topup}
-      aria-label={rail ? undefined : `${amount}. ${topup}`}
+      aria-label={rail ? undefined : paid ? `${amount}. ${paidText}. ${topup}` : `${amount}. ${topup}`}
     >
       <span className="inline-flex items-center gap-1.5">
         <FiZap className="shrink-0 text-vs-accent" aria-hidden="true" />
-        <span className="font-semibold tabular-nums text-foreground">{amount}</span>
+        <span className="flex flex-col leading-none">
+          <span className="font-semibold tabular-nums text-foreground">{amount}</span>
+          {/* В чипе — второй строкой под кредитами, мелко: ширину чипа почти не меняет. */}
+          {paid && !rail && (
+            <span className="mt-0.5 text-[10px] font-normal tabular-nums text-muted" title={paidNote} aria-hidden="true">
+              {paid}
+            </span>
+          )}
+        </span>
       </span>
       {rail && <span className="text-xs font-semibold text-vs-accent">{topup}</span>}
     </a>
+  );
+  if (!rail || !paid) return pill;
+  // Колонка: место есть — подпись целиком, «≈ 449 сом — оплаченные кредиты».
+  return (
+    <div className="flex flex-col gap-1">
+      {pill}
+      <p className="px-3 text-[11px] leading-snug tabular-nums text-muted-2" title={paidNote}>
+        {paidText}
+      </p>
+    </div>
   );
 }
 
@@ -267,6 +300,7 @@ export function CartoonHeader({ loading, authed, balance, balanceFailed, project
           className={project ? "max-w-full text-base" : "text-sm"}
         />
       </div>
+      <CurrencyToggle size="sm" />
       <BalancePill loading={loading} authed={authed} balance={balance} failed={balanceFailed} back={back} />
     </header>
   );
@@ -288,6 +322,8 @@ export default function CartoonTopBar({ onMenu, ...top }: CartoonTopProps & { on
           className="max-w-full text-[15px]"
         />
       </div>
+      {/* Валюта цен — видно сразу, без меню. На 375 px место берёт название: оно обрезается. */}
+      <CurrencyToggle size="sm" />
       <BalancePill
         loading={top.loading}
         authed={top.authed}

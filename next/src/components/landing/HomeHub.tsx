@@ -28,6 +28,7 @@ import { CHAT_PATH, CREATIVE_PATH } from "@/lib/nav/paths";
 import { CREATIVE_NAV, VSTUDIO_NAV } from "@/lib/nav/menu";
 import { CREATORS_NAV } from "@/lib/creators/format";
 import { HAS_EXAMPLES } from "@/lib/creative/examples";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 
 // Новая главная — центральная страница платформы (решение клиента 16.11.2026):
 // открывается у всех (гость, вошедший, установленное приложение), никого не
@@ -98,6 +99,8 @@ export default function HomeHub() {
 
   const examplesHref = HAS_EXAMPLES ? `${CREATIVE_PATH}#examples` : CREATIVE_PATH;
   const balance = me ? (me.is_unlimited ? "∞" : Number(me.token_balance ?? 0).toLocaleString("ru-RU")) : null;
+  // «≈ 449 сом — оплаченные кредиты» под балансом (ТЗ Fara 03.12.2026); null — не показываем.
+  const paidMoney = useCreditMoney().paid();
 
   const dirs: Dir[] = [
     {
@@ -176,6 +179,7 @@ export default function HomeHub() {
 
             {authed ? (
               <div className="mt-7 flex flex-wrap items-center gap-3">
+                <div className="flex flex-col gap-1">
                 <Link
                   href="/pricing"
                   className="inline-flex items-center gap-3 rounded-full border border-white/20 bg-black/40 py-2 pl-5 pr-2 backdrop-blur hover:border-white/40"
@@ -188,6 +192,13 @@ export default function HomeHub() {
                     {t("hub.topup", { defaultValue: "Пополнить" })}
                   </span>
                 </Link>
+                {/* Ориентир по оплаченным кредитам, не сумма к возврату (пояснение — в подсказке). */}
+                {paidMoney && !me?.is_unlimited && (
+                  <span className="pl-5 text-xs tabular-nums text-white/65" title={t("money.balance_note", { ns: "common" })}>
+                    {t("money.balance_paid", { ns: "common", money: paidMoney })}
+                  </span>
+                )}
+                </div>
                 {/* Было «Открыть чат»; Fara 06.12.2026: главная ведёт в Мультстудию. Чат — в меню и в «Основных направлениях». */}
                 <Link href="/studio" className={clsx(btn, "border border-white/60 text-white hover:bg-white/10 focus-visible:ring-white")}>
                   <FaClapperboard aria-hidden="true" />

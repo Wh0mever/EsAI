@@ -28,6 +28,36 @@ class InsufficientTokens(Exception):
         self.total = balance if total is None else total
 
 
+# Не траты: эквивалент в деньгах к ним не пишем (ТЗ Fara 03.12 — эквивалент операции
+# в истории показывается у списаний за генерации).
+_NOT_SPENDING = frozenset({"refund", "transfer_out", "admin", "subscription_expire", "expired"})
+
+
+def _with_money(user, amount: int, reason: str, meta):
+    """meta + эквивалент списания в деньгах на момент операции (plans.money.snapshot).
+
+    Считается до замка строки: там нужен только сам баланс. Сбой — meta как была.
+    """
+    if amount <= 0 or reason in _NOT_SPENDING or not (meta is None or isinstance(meta, dict)):
+        return meta
+    from .money import snapshot
+
+    snap = snapshot(user, amount)
+    if snap is None:
+        return meta
+    return {**(meta or {}), "money": snap}
+
+
+def _scaled_money(meta, planned: int, actual: int):
+    """Изъяли меньше, чем просили, — эквивалент пропорционально меньше."""
+    if not isinstance(meta, dict) or "money" not in meta or planned == actual or planned <= 0:
+        return meta
+    snap = dict(meta["money"])
+    for key in ("lo", "hi"):
+        snap[key] = snap[key] * actual / planned
+    return {**meta, "money": snap}
+
+
 def _user_model():
     from django.contrib.auth import get_user_model
     return get_user_model()
@@ -77,6 +107,7 @@ def charge_tokens(user, amount: int, reason: str, meta=None, *, respect_reserves
     amount = int(amount or 0)
     if amount < 0:
         raise ValueError("amount must be non-negative for charge_tokens")
+    meta = _with_money(user, amount, reason, meta)
 
     User = _user_model()
     with transaction.atomic():
@@ -273,6 +304,8 @@ def clawback_tokens(user, amount: int, reason: str = "refund", meta=None) -> int
     amount = int(amount or 0)
     if amount <= 0 or not user or not getattr(user, "pk", None):
         return 0
+    # Студии зовут изъятие и для оплаты готового результата (причина — трата).
+    meta = _with_money(user, amount, reason, meta)
 
     User = _user_model()
     with transaction.atomic():
@@ -290,7 +323,7 @@ def clawback_tokens(user, amount: int, reason: str = "refund", meta=None) -> int
             delta=-debited,
             reason=reason,
             balance_after=new_balance,
-            meta=meta,
+            meta=_scaled_money(meta, amount, debited),
         )
 
     try:

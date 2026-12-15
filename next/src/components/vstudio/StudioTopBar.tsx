@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiChevronDown, FiEdit2, FiArchive, FiMenu, FiMoreHorizontal, FiSliders, FiZap, FiLogIn } from "react-icons/fi";
 import { ConfirmationModal } from "@/components/dialog/Dialog";
+import CurrencyToggle from "@/components/money/CurrencyToggle";
 import { rememberReturnPath } from "@/tools/authNext";
 import { useVStudio } from "./context";
 import { signInReturnPath } from "./deepLink";
 import { selectModel } from "./store";
 import { VS_FOCUS, VS_ICON_BTN, VS_MENU, VS_MENU_ITEM, VS_PILL, VS_PILL_ON, vx } from "./ui/skin";
+import { usePaidMoney } from "./ui/usePaidMoney";
 import type { ModelJSON, ProjectJSON, ShotParams, VsKind } from "@/lib/vstudio/types";
 
 /**
@@ -20,7 +22,12 @@ import type { ModelJSON, ProjectJSON, ShotParams, VsKind } from "@/lib/vstudio/t
  *   переименованием, баланс, меню «⋯» и кнопка панели параметров (§9.2). Вид
  *   («Видео | Картинка») выбирают в панели запроса и в параметрах.
  * - BalanceChip — баланс из useBalance и резерв «N кр ждут результата»; у
- *   гостя вместо него «Войти».
+ *   гостя вместо него «Войти». Рядом — «≈ 449 сом»: оплаченные кредиты в
+ *   деньгах (ТЗ Fara 03.12.2026, п. 4), мельче и тише; что это ориентир, а не
+ *   сумма к возврату, — в подсказке. С 768 px сумма в самом чипе, на телефоне —
+ *   строкой под ним (если нет строки резерва), в колонке — строкой
+ *   «≈ 449 сом — оплаченные кредиты», в узкой колонке — только в подсказке.
+ * - CurrencyToggle — СОМ · РУБ · USDT в обеих строках верха, без меню.
  *
  * Обе строки прозрачные и без своей нижней линии: линию по прокрутке ленты
  * рисует оболочка (VStudioShell), иначе на первом экране верх отрезал бы сцену.
@@ -56,6 +63,7 @@ export function paramsSummary(t: T, model: ModelJSON | null, kind: VsKind, param
 export function BalanceChip({ variant = "chip" }: { variant?: "chip" | "rail" | "compact" }) {
   const { t } = useTranslation("vstudio", { useSuspense: false });
   const { state, authed, balance, reserved, actions, routeProject } = useVStudio();
+  const paidMoney = usePaidMoney();
 
   if (authed === false) {
     // С первого экрана — обратно к тем же виду и модели, а не к модели по умолчанию.
@@ -83,6 +91,8 @@ export function BalanceChip({ variant = "chip" }: { variant?: "chip" | "rail" | 
   const amount = balance == null ? "…" : t("top.balance", { defaultValue: "{{n}} кр", n: fmt(balance) });
   const waiting = reserved > 0 ? t("top.reserved", { defaultValue: "{{n}} кр ждут результата", n: fmt(reserved) }) : "";
   const topupLabel = t("top.topup", { defaultValue: "Пополнить" });
+  // Пока баланс не пришёл, сумма в деньгах не показывается: «… кр · ≈ 449 сом» сбивало бы.
+  const paid = balance == null ? null : paidMoney;
 
   if (variant === "compact") {
     // Колонка 64 px: только значок и короткое число, подробности — в подсказке.
@@ -95,8 +105,8 @@ export function BalanceChip({ variant = "chip" }: { variant?: "chip" | "rail" | 
           "flex w-11 cursor-pointer flex-col items-center gap-1 rounded-2xl border border-vs-ink/10 bg-vs-ink/[0.05] py-2 text-muted transition-colors hover:border-vs-accent/45 hover:bg-vs-ink/[0.09] hover:text-foreground",
           VS_FOCUS,
         )}
-        title={[amount, waiting, topupLabel].filter(Boolean).join(" · ")}
-        aria-label={[amount, waiting, topupLabel].filter(Boolean).join(". ")}
+        title={[amount, paid?.label, waiting, topupLabel].filter(Boolean).join(" · ")}
+        aria-label={[amount, paid?.label, waiting, topupLabel].filter(Boolean).join(". ")}
       >
         <FiZap className="text-vs-accent" aria-hidden="true" />
         <span className="text-[11px] font-medium leading-none tabular-nums">{short}</span>
@@ -117,14 +127,31 @@ export function BalanceChip({ variant = "chip" }: { variant?: "chip" | "rail" | 
           "hover:!border-vs-accent/45",
           rail ? "!h-11 w-full justify-between md:!h-10" : vx(TALL_HIT, "!h-9 md:!h-10"),
         )}
-        title={topupLabel}
+        title={paid ? `${topupLabel} · ${paid.title}` : topupLabel}
       >
         <span className="inline-flex items-center gap-1.5">
           <FiZap className="shrink-0 text-vs-accent" aria-hidden="true" />
           <span className="font-semibold tabular-nums text-foreground">{amount}</span>
+          {paid && !rail && (
+            <span className="hidden whitespace-nowrap text-xs font-normal tabular-nums text-muted md:inline">
+              · {paid.text}
+              <span className="sr-only">. {paid.title}</span>
+            </span>
+          )}
         </span>
         {rail && <span className="text-xs font-semibold text-vs-accent">{topupLabel}</span>}
       </button>
+      {paid && rail && (
+        <span className="px-3.5 text-[11px] leading-[14px] text-muted tabular-nums" title={paid.title}>
+          {paid.label}
+        </span>
+      )}
+      {paid && !rail && !waiting && (
+        // Телефон: в чипе рядом с переключателем валюты места нет — сумма строкой под ним.
+        <span className="whitespace-nowrap text-[11px] leading-[14px] text-muted tabular-nums md:hidden" title={paid.title}>
+          {paid.text}
+        </span>
+      )}
       {waiting && (
         <span
           className={vx("whitespace-nowrap text-[11px] leading-[14px] text-muted", rail ? "px-3.5" : "md:text-xs")}
@@ -401,6 +428,7 @@ export default function StudioTopBar({ onMenu, onSettings }: { onMenu: () => voi
       <div className="min-w-0 flex-1">
         <ProjectTitle className="max-w-full text-[15px]" />
       </div>
+      <CurrencyToggle size="sm" />
       <BalanceChip />
       {/* На телефоне чип с текстом живёт в строке композера (§9.7), здесь — только значок. */}
       <ParamsChip onClick={onSettings} iconOnly={breakpoint === "mobile"} />
@@ -433,6 +461,7 @@ export function StudioHeader({
           className={state.project ? "max-w-full text-base" : "text-sm"}
         />
       </div>
+      <CurrencyToggle size="sm" />
       <BalanceChip />
       <ProjectMenu onRename={() => setEditing(true)} />
       <button

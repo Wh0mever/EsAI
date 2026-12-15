@@ -10,6 +10,8 @@ import {
   videoPriceFrom,
   type VideoPriceTable,
 } from "@/lib/modelBilling";
+import CreditMoney from "@/components/money/CreditMoney";
+import { useCreditMoney } from "@/hooks/useCreditMoney";
 
 /**
  * CreditsExplainer — блок «Как списываются кредиты?» для страницы тарифов.
@@ -69,6 +71,8 @@ async function loadVideoFrom(openrouterId: string): Promise<number | null> {
 
 export default function CreditsExplainer() {
   const { t } = useTranslation("common");
+  // Денежный эквивалент цены картинки и ролика (ТЗ Fara 03.12.2026) — только показ.
+  const money = useCreditMoney();
   // null — список ещё не пришёл; failed — сервер не ответил.
   const [rows, setRows] = useState<ModelRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -183,6 +187,16 @@ export default function CreditsExplainer() {
 
   const unavailable = t("packages.credits_price_unavailable", { defaultValue: "Цена сейчас недоступна" });
 
+  /** Кредиты строки для денежного эквивалента: картинка — её цена, ролик — «от N». Текст — нет
+   *  (тариф за 1000 токенов не цена запроса). null — считать нечего. */
+  const creditsOf = (kind: string, m: ModelRow): number | null => {
+    if (kind === "image") return fluxImageCredits(m) || null;
+    if (kind !== "video") return null;
+    const id = String(m.openrouter_id ?? "");
+    return (id && videoFrom[id]) || null;
+  };
+  const withMoney = (kind: string) => (kind === "image" || kind === "video") && money.mode != null;
+
   /** Число в правой колонке: тариф, цена картинки или «от N» за ролик. */
   const priceCell = (kind: string, m: ModelRow) => {
     if (kind === "image") return fluxImageCredits(m);
@@ -279,8 +293,15 @@ export default function CreditsExplainer() {
                       </span>
                     )}
                   </span>
-                  <span className="text-right tabular-nums font-semibold text-foreground">
-                    {priceCell(g.key, m)}
+                  <span className="flex flex-col items-end text-right tabular-nums font-semibold text-foreground">
+                    <span>{priceCell(g.key, m)}</span>
+                    {withMoney(g.key) && (
+                      <CreditMoney
+                        credits={creditsOf(g.key, m)}
+                        hint="none"
+                        className="text-[11px] font-normal text-muted"
+                      />
+                    )}
                   </span>
                 </li>
               ))}
@@ -297,6 +318,15 @@ export default function CreditsExplainer() {
             )}
           </div>
         ))}
+
+        {/* Пояснение к суммам «≈ …» в таблицах — одно на весь блок, строкой: подсказка ⓘ
+            в шапке таблицы обрезалась бы рамкой таблицы (overflow-hidden). */}
+        {groups.some((g) => withMoney(g.key)) && (
+          <p className="text-xs text-muted-2">
+            {t("money.charged_note", { defaultValue: "Списание — только в кредитах. Сумма в деньгах — ориентир." })}{" "}
+            {money.hint}
+          </p>
+        )}
 
         <p className="text-xs text-muted-2">
           {t("packages.credits_free_note", {
