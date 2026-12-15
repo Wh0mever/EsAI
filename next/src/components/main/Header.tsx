@@ -152,7 +152,8 @@ export default function Header() {
 						</span>
 					</button>
 
-					<NextLink href="/">
+					{/* < 360 px: логотип уступает место переключателю валюты — он есть в меню */}
+					<NextLink href="/" className="max-[359px]:hidden">
 						<EsaiLogo
 							className={`h-7 w-auto max-w-[92px] sm:h-9 sm:max-w-[150px] ${onDarkHero ? "drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]" : ""}`}
 							tone={onDarkHero ? "ondark" : "auto"}
