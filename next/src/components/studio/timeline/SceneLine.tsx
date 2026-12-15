@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FiLoader, FiMic, FiPause, FiPlay } from "react-icons/fi";
+import { FiLoader, FiMic, FiPause, FiPlay, FiRepeat } from "react-icons/fi";
 import { VS_FOCUS, VS_INPUT, VS_LABEL, vx } from "@/components/vstudio/ui/skin";
 import { CS_CARD_GOLD } from "../ui/cartoonSkin";
 import { dialogueMaxLength } from "../dockLogic";
@@ -37,6 +37,7 @@ export default function SceneLine({
   onDub,
   onChangeVoice,
   onRestore,
+  onRetake,
 }: {
   scene: StudioScene;
   /** Длина снимка: под неё считается, сколько слов уместится. */
@@ -49,6 +50,8 @@ export default function SceneLine({
   onDub?: (scene: StudioScene) => void;
   onChangeVoice?: (scene: StudioScene) => void;
   onRestore?: (scene: StudioScene) => void;
+  /** «Новый дубль»: те же слова тем же голосом заново, за цену голоса. */
+  onRetake?: (scene: StudioScene) => void;
 }) {
   const { t } = useTranslation("common");
   const [used, setUsed] = useState((scene.dialogue || "").length);
@@ -155,6 +158,28 @@ export default function SceneLine({
               )}
               {t("studio_ui.line_voice_btn", { credits: view.dubPrice })}
             </button>
+          )}
+
+          {/* Произношение не то: новый дубль за цену голоса. Пересъёмка голос не меняет —
+              с теми же словами она кладёт ту же дорожку (жалоба 15.12). */}
+          {view.retakePrice != null && onRetake && (
+            <>
+              <button
+                type="button"
+                onClick={() => onRetake(scene)}
+                disabled={busy}
+                aria-busy={busy || undefined}
+                className={vx(VOICE_LINK, "inline-flex w-full items-center justify-center gap-1.5")}
+              >
+                {busy ? (
+                  <FiLoader className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : (
+                  <FiRepeat className="shrink-0" aria-hidden />
+                )}
+                {t("studio_ui.line_retake_btn", { credits: view.retakePrice })}
+              </button>
+              <p className="text-[11px] leading-snug text-muted-2">{t("studio_ui.line_retake_hint")}</p>
+            </>
           )}
 
           {view.canRestore && onRestore && (

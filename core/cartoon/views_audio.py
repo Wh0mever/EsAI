@@ -363,6 +363,9 @@ class SceneLineView(StudioAPIView):
     POST {voice_id?} — озвучить реплику: тем же голосом героя или новым, и новый
     голос становится голосом героя на весь мультфильм. Цена известна заранее
     (line_voice_price), списание — за готовый и уже сведённый голос.
+    POST {retake: true} — «Новый дубль»: те же слова тем же голосом озвучить заново (за цену
+    голоса). Иначе исправить произношение можно было только пересъёмкой, а она кладёт
+    прежнюю дорожку — человек платил за сцену и слышал то же самое (жалоба 15.12).
     DELETE — «Вернуть голос модели»: убрать дорожку и свести заново.
     """
 
@@ -406,12 +409,13 @@ class SceneLineView(StudioAPIView):
             return refused
         voice_id, voice_name = voice["voice_id"], voice.get("voice_name", "")
         chosen = bool(str(_data(request).get("voice_id") or "").strip())
+        retake = _data(request).get("retake") in (True, "true", "1", 1)
         lang = voiceover.line_lang(scene)
         try:
             # Сводим сами, до списания: другой ffmpeg затёр бы результат.
             with audio.mix_lock(scene.pk, wait=False):
                 old = voiceover.line_track(scene)
-                if old is not None and old.text == text and old.voice_id == voice_id:
+                if old is not None and old.text == text and old.voice_id == voice_id and not retake:
                     # Те же слова тем же голосом: второго синтеза и второго списания не будет.
                     response = Response(track_json(old))
                 else:
@@ -419,7 +423,8 @@ class SceneLineView(StudioAPIView):
                                          price=audio.voice_price(text), reason="cartoon_voice",
                                          make=lambda: audio.tts(text, voice_id, lang=lang), text=text,
                                          voice_id=voice_id, voice_name=voice_name, character=character,
-                                         meta={"chars": len(text)}, old_line=old)
+                                         meta={"chars": len(text), **({"retake": True} if retake else {})},
+                                         old_line=old)
         except audio.MixBusy:
             return Response({"detail": "Сцена уже сводится"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         if response.status_code not in (status.HTTP_200_OK, status.HTTP_201_CREATED):

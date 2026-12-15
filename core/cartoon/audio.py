@@ -214,6 +214,25 @@ def line_lang(text: str) -> str:
     return "ky" if _KY_LETTERS & set(str(text or "").lower()) else ""
 
 
+# Служебные слова, которых в кыргызском нет: по ним видно русскую фразу, даже если в ней
+# кыргызские имена («Эльмар братик!!! Айлин наверное ещё дома…» режиссёр счёл кыргызской,
+# 08.12, и её читала кыргызская модель с языком ky — с акцентом и не теми звуками).
+_RU_WORDS = frozenset((
+    # Без «там» и «как»: в кыргызском это свои слова (стена, сушёный).
+    "и не я ты он она мы вы они что это но нет ещё еще уже вот мне меня тебя тебе нас вас "
+    "очень тоже только наверное сейчас потом здесь где когда почему если был была были будет "
+    "будем хочу могу пора давай спасибо пожалуйста сегодня завтра"
+).split())
+
+
+def looks_russian(text: str) -> bool:
+    """Без букв ң ө ү и с русскими служебными словами — фраза русская."""
+    if line_lang(text):
+        return False
+    words = re.findall(r"[а-яё]+", str(text or "").lower())
+    return any(w in _RU_WORDS for w in words)
+
+
 def ky_model() -> str:
     """Модель для кыргызского (ELEVENLABS_KY_MODEL). Пусто — кыргызский читает общая.
 
@@ -265,7 +284,8 @@ def tts(text: str, voice_id: str, model: str | None = None, language_code: str |
     if not valid_voice_id(voice_id):
         raise AudioProviderError("недопустимый идентификатор голоса")
     default = getattr(settings, "ELEVENLABS_TTS_MODEL", "eleven_multilingual_v2")
-    kyrgyz = lang == "ky" if lang else bool(line_lang(text))
+    # Режиссёр сказал «кыргызский», а фраза явно русская (имена сбивают) — читаем как русскую.
+    kyrgyz = (lang == "ky" and not looks_russian(text)) if lang else bool(line_lang(text))
     special = ky_model() if model is None and language_code is None and kyrgyz else ""
     if special:
         try:

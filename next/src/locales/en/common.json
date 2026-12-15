@@ -2188,6 +2188,8 @@
 		"line_voice_pick": "Choose",
 		"line_voice_btn": "Dub in the hero's voice · {{credits}} cr",
 		"line_voice_restore": "Bring back the model's voice",
+		"line_retake_btn": "New take, same voice · {{credits}} cr",
+		"line_retake_hint": "Wrong pronunciation? “New take” voices the same words again, “Change” uses another voice. You can spell a tricky word the way it sounds. Reshooting does not change the voice.",
 		"line_restore_confirm": "Bring back the model's voice? The hero's voiceover will be deleted and its credits won't be refunded.",
 		"line_err": "Couldn't voice the line. No credits were charged — please try again.",
 		"line_err_no_dialogue": "Write the hero's words first",

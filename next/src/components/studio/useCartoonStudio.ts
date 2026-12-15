@@ -1280,14 +1280,15 @@ export function useCartoonStudio(): CartoonStudioModel {
    * секунды: списание — за готовый и уже сведённый голос, поэтому ролик и баланс
    * перечитываем после ответа. Вернёт текст отказа; null — готово (или окно покупки).
    */
-  const dubLine = async (scene: StudioScene, voiceId?: string): Promise<string | null> => {
+  const dubLine = async (scene: StudioScene, voiceId?: string, retake = false): Promise<string | null> => {
     if (!project) return null;
     // Слова не сохранились — у строки уже отказ; озвучивать прежние за деньги незачем.
     const saving = dialogueSaves.current[scene.id];
     if (saving && !(await saving).ok) return null;
     markBusy(scene.id, true);
     const res = await fetchData(
-      `cartoon/scenes/${scene.id}/audio/line/`, "POST", voiceId ? { voice_id: voiceId } : {}, true
+      `cartoon/scenes/${scene.id}/audio/line/`, "POST",
+      { ...(voiceId ? { voice_id: voiceId } : {}), ...(retake ? { retake: true } : {}) }, true
     );
     if (res.ok) {
       await refresh(project.id);
@@ -1312,6 +1313,13 @@ export function useCartoonStudio(): CartoonStudioModel {
   const dubFromCard = async (scene: StudioScene) => {
     noteScene(scene.id, null);
     const refused = await dubLine(scene);
+    if (refused) noteScene(scene.id, refused);
+  };
+
+  /** «Новый дубль»: те же слова тем же голосом заново — отказ у этой строки ленты. */
+  const retakeFromCard = async (scene: StudioScene) => {
+    noteScene(scene.id, null);
+    const refused = await dubLine(scene, undefined, true);
     if (refused) noteScene(scene.id, refused);
   };
 
@@ -2022,6 +2030,7 @@ export function useCartoonStudio(): CartoonStudioModel {
         onLineVoice: authed ? (s) => void dubFromCard(s) : undefined,
         onChangeVoice: authed ? (s) => setVoiceSceneId(s.id) : undefined,
         onRestoreVoice: authed ? (s) => void restoreModelVoice(s) : undefined,
+        onRetakeVoice: authed ? (s) => void retakeFromCard(s) : undefined,
         onAudio: audioConfig?.enabled
           ? authed
             ? (s) => setAudioScene(s)

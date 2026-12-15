@@ -154,6 +154,7 @@ export default function SceneTimeline({
   onLineVoice,
   onChangeVoice,
   onRestoreVoice,
+  onRetakeVoice,
   aspect = "16:9",
   durationFor,
   onDuration,
@@ -186,6 +187,8 @@ export default function SceneTimeline({
   onChangeVoice?: (scene: StudioScene) => void;
   /** «Вернуть голос модели». */
   onRestoreVoice?: (scene: StudioScene) => void;
+  /** «Новый дубль»: те же слова тем же голосом заново. */
+  onRetakeVoice?: (scene: StudioScene) => void;
   /** Перерисовать кадр сцены: прежний не понравился или вышел не тот герой. */
   onRedraw?: (scene: StudioScene) => void;
   /** Открыть звук сцены. Нет — озвучка выключена, кнопку не показываем. */
@@ -530,6 +533,7 @@ export default function SceneTimeline({
                   onDub={onLineVoice}
                   onChangeVoice={onChangeVoice}
                   onRestore={onRestoreVoice}
+                  onRetake={onRetakeVoice}
                 />
               )}
               {/* Готовая сцена с репликой: переснять, чтобы рот двигался под новые слова. Кнопка

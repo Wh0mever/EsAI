@@ -37,6 +37,7 @@ test("голос есть: Голос: Имя · Сменить · Вернут�
     voice: { id: "bella", name: "Bella" },
     canChange: true,
     dubPrice: null,
+    retakePrice: 5,
     canRestore: true,
     stale: false,
   });
@@ -57,12 +58,12 @@ test("дорожка важнее решения режиссёра: озвуч�
 
 test("реплику поправили после озвучки: цена новой озвучки и возврат, без строки голоса", () => {
   const view = lv.lineVoiceView({ status: "ready", dialogue: "Новые слова", line_voice: { ...BELLA, stale: true }, line_voice_price: 5 });
-  assert.deepEqual(view, { kind: "voice", voice: null, canChange: false, dubPrice: 5, canRestore: true, stale: true });
+  assert.deepEqual(view, { kind: "voice", voice: null, canChange: false, dubPrice: 5, retakePrice: null, canRestore: true, stale: true });
 });
 
 test("реплику стёрли, а дорожка осталась: только вернуть голос модели, иначе старые слова звучат без выхода", () => {
   const view = lv.lineVoiceView({ status: "ready", dialogue: "", line_voice: { ...BELLA, stale: true }, line_voice_price: null });
-  assert.deepEqual(view, { kind: "voice", voice: null, canChange: false, dubPrice: null, canRestore: true, stale: true });
+  assert.deepEqual(view, { kind: "voice", voice: null, canChange: false, dubPrice: null, retakePrice: null, canRestore: true, stale: true });
 });
 
 test("устаревшая дорожка у не готовой сцены: озвучивать нельзя (scene_not_ready), вернуть — можно", () => {
@@ -78,7 +79,7 @@ test("описание: подсказка, денег и кнопок нет", 
 
 test("готовая сцена без голоса: кнопка с ценой; голоса героя ещё нет — подберём сами", () => {
   const view = lv.lineVoiceView({ status: "ready", dialogue: "Ура!", dialogue_is_speech: true, line_voice: null, line_voice_price: 5, ...HERO });
-  assert.deepEqual(view, { kind: "voice", voice: null, canChange: true, dubPrice: 5, canRestore: false, stale: false });
+  assert.deepEqual(view, { kind: "voice", voice: null, canChange: true, dubPrice: 5, retakePrice: null, canRestore: false, stale: false });
 });
 
 test("готовая сцена без голоса: голос героя закреплён — он и в строке", () => {
@@ -117,7 +118,7 @@ test("голос на черновике виден и до слов: выбра
   const blank = { dialogue: "", line_voice: null, line_voice_price: null, line_voice_on: true, ...HERO };
   for (const status of ["draft", "failed"]) {
     assert.deepEqual(lv.lineVoiceView({ ...blank, status }),
-      { kind: "voice", voice: null, canChange: true, dubPrice: null, canRestore: false, stale: false });
+      { kind: "voice", voice: null, canChange: true, dubPrice: null, retakePrice: null, canRestore: false, stale: false });
   }
   assert.equal(lv.lineVoiceView({ ...blank, status: "draft" }, PINNED).voice.name, "Adam");
   // Выключено, нет героя или сцена уже снята: на карточке ничего нового.
@@ -250,4 +251,15 @@ test("emptyPlanKey: своё объяснение по коду, неизвес�
   assert.equal(lv.emptyPlanKey("erased"), "studio_ui.voiceall_nothing_erased");
   assert.equal(lv.emptyPlanKey("empty"), "studio_ui.voiceall_nothing");
   assert.equal(lv.emptyPlanKey(undefined), "studio_ui.voiceall_nothing");
+});
+
+test("новый дубль: только у готовой озвученной сцены и с ценой голоса", () => {
+  const ready = lv.lineVoiceView({ status: "ready", dialogue: "Ура!", line_voice: BELLA, line_voice_price: 5, ...HERO }, PINNED);
+  assert.equal(ready.retakePrice, 5);
+  const off = lv.lineVoiceView({ status: "ready", dialogue: "Ура!", line_voice: BELLA, line_voice_price: null });
+  assert.equal(off.retakePrice, null);
+  const stale = lv.lineVoiceView({ status: "ready", dialogue: "Новые", line_voice: { ...BELLA, stale: true }, line_voice_price: 5 });
+  assert.equal(stale.retakePrice, null);
+  const draft = lv.lineVoiceView({ status: "draft", dialogue: "Ура!", line_voice: BELLA, line_voice_price: 5, ...HERO }, PINNED);
+  assert.equal(draft.retakePrice, null);
 });

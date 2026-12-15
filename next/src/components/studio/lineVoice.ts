@@ -50,6 +50,8 @@ export type LineVoiceView =
       canChange: boolean;
       /** Цена кнопки «Озвучить голосом героя»; null — кнопки нет. */
       dubPrice: number | null;
+      /** Цена «Новый дубль» (те же слова тем же голосом заново); null — кнопки нет. */
+      retakePrice: number | null;
       /** Есть «Вернуть голос модели». */
       canRestore: boolean;
       /** Слова поправили или убрали, а звучит прежняя озвучка. */
@@ -88,13 +90,15 @@ export function lineVoiceView(scene: LineScene, heroVoices?: HeroVoices | null):
     // Реплику стёрли, а дорожка осталась: в ролике всё ещё звучат прежние слова — поэтому
     // это тоже «устарело», а не «ничего»: иначе убрать голос можно было бы только из окна звука.
     if (line.stale || !dialogue) {
-      return { kind: "voice", voice: null, canChange: false, dubPrice: ready && dialogue ? price : null, canRestore: true, stale: true };
+      return { kind: "voice", voice: null, canChange: false, dubPrice: ready && dialogue ? price : null, retakePrice: null, canRestore: true, stale: true };
     }
     return {
       kind: "voice",
       voice: { id: line.voice_id, name: shortVoiceName(line.voice_name) },
       canChange: ready && price != null,
       dubPrice: null,
+      // Произношение не то: новый дубль дешевле пересъёмки, а пересъёмка голос не меняет.
+      retakePrice: ready && price != null ? price : null,
       canRestore: true,
       stale: false,
     };
@@ -105,7 +109,7 @@ export function lineVoiceView(scene: LineScene, heroVoices?: HeroVoices | null):
     if (!scene.line_voice_on || !scene.character || (scene.status !== "draft" && scene.status !== "failed")) {
       return { kind: "none" };
     }
-    return { kind: "voice", voice: voiceOf(heroVoiceOf(heroVoices, scene)), canChange: true, dubPrice: null, canRestore: false, stale: false };
+    return { kind: "voice", voice: voiceOf(heroVoiceOf(heroVoices, scene)), canChange: true, dubPrice: null, retakePrice: null, canRestore: false, stale: false };
   }
   if (scene.dialogue_is_speech === false) return { kind: "description" };
   // Цены нет — режим выключен, не для этого человека или нет ключа: ничего нового.
@@ -113,11 +117,11 @@ export function lineVoiceView(scene: LineScene, heroVoices?: HeroVoices | null):
 
   const voice = voiceOf(heroVoiceOf(heroVoices, scene));
   const canChange = Boolean(scene.character);
-  if (ready) return { kind: "voice", voice, canChange, dubPrice: price, canRestore: false, stale: false };
+  if (ready) return { kind: "voice", voice, canChange, dubPrice: price, retakePrice: null, canRestore: false, stale: false };
   // До съёмки: голос можно выбрать заранее и бесплатно. Снимается сцена — поля реплики нет.
   if (scene.status === "draft" || scene.status === "failed") {
     return canChange
-      ? { kind: "voice", voice, canChange, dubPrice: null, canRestore: false, stale: false }
+      ? { kind: "voice", voice, canChange, dubPrice: null, retakePrice: null, canRestore: false, stale: false }
       : { kind: "none" };
   }
   return { kind: "none" };

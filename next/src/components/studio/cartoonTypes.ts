@@ -134,6 +134,8 @@ export type SceneHandlers = {
   onLineVoice?: (scene: StudioScene) => void;
   onChangeVoice?: (scene: StudioScene) => void;
   onRestoreVoice?: (scene: StudioScene) => void;
+  /** «Новый дубль»: те же слова тем же голосом заново. */
+  onRetakeVoice?: (scene: StudioScene) => void;
   onAudio?: (scene: StudioScene) => void;
   durationFor: (scene: StudioScene) => SceneDurationChoice | null;
   onDuration: (scene: StudioScene, value: number | null) => void;
