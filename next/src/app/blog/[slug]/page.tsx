@@ -25,6 +25,8 @@ import {
   formatBlogDate,
   hreflangMap,
   htmlLang,
+  indexedLangs,
+  isIndexedBlogLang,
   langUrl,
   type BlogLang,
 } from "@/lib/blog/lang";
@@ -56,7 +58,8 @@ export async function generateMetadata(
 
   const view = articleLangView(article, lang);
   const path = `/blog/${article.slug}`;
-  const langs = availableLangs(article);
+  // В hreflang — только версии, открытые поисковикам (английская закрыта noindex, SEO 17.12).
+  const langs = indexedLangs(availableLangs(article));
   // Адрес той языковой версии, чей текст на странице. Английский текст — адрес ?lang=en,
   // даже когда язык выбран браузером или cookie, а не адресом: иначе canonical и
   // hreflang спорили бы с текстом. Русский (в том числе вместо непереведённой) — без параметра.
@@ -77,6 +80,8 @@ export async function generateMetadata(
       canonical: url,
       ...(langs.length > 1 ? { languages: hreflangMap(path, langs) } : {}),
     },
+    // Английский машинный перевод читателям доступен, но в поиск не идёт (SEO 17.12.2026).
+    ...(isIndexedBlogLang(view.lang) ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title: fullTitle,
       description,

@@ -42,6 +42,7 @@ const SSR_ROUTES: ReadonlyArray<readonly [path: string, match: Match, ns: readon
 	["/ai", "prefix", []], // SEO-страницы функций
 	["/blog", "prefix", []], // блог и статьи
 	["/models", "exact", []], // каталог моделей
+	["/chatgpt-kyrgyzcha", "exact", []], // SEO-страница «ChatGPT кыргызча» (SeoShell, 17.12.2026)
 	["/academy", "exact", ["academy"]],
 ];
 

@@ -92,6 +92,17 @@ test("ссылки, canonical и hreflang", () => {
   assert.equal(b.htmlLang("kg"), "ky");
 });
 
+test("в поиск идут только русская и кыргызская версии", () => {
+  assert.equal(b.isIndexedBlogLang("ru"), true);
+  assert.equal(b.isIndexedBlogLang("kg"), true);
+  assert.equal(b.isIndexedBlogLang("en"), false);
+  assert.deepEqual(b.indexedLangs(["ru", "en", "kg"]), ["ru", "kg"]);
+  assert.deepEqual(b.hreflangMap("/blog/slug", b.indexedLangs(b.availableLangs(article()))), {
+    ru: "/blog/slug",
+    "x-default": "/blog/slug",
+  });
+});
+
 test("даты по языку", () => {
   const iso = "2026-12-10T10:00:00Z";
   assert.match(b.formatBlogDate(iso, "ru"), /декабря 2026/);

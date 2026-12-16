@@ -17,8 +17,10 @@ import {
   articleLangView,
   blogHref,
   formatBlogDate,
+  INDEXED_BLOG_LANGS,
   hreflangMap,
   htmlLang,
+  isIndexedBlogLang,
   langUrl,
   type BlogLang,
 } from "@/lib/blog/lang";
@@ -47,7 +49,9 @@ export async function generateMetadata(
   return {
     title: t.listMetaTitle,
     description: t.listMetaDescription,
-    alternates: { canonical: absoluteUrl(canonical), languages: hreflangMap("/blog", BLOG_LANGS) },
+    alternates: { canonical: absoluteUrl(canonical), languages: hreflangMap("/blog", INDEXED_BLOG_LANGS) },
+    // Английская версия списка — для читателей, не для поиска (SEO 17.12.2026).
+    ...(isIndexedBlogLang(lang) ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title: t.listMetaTitle,
       description: t.listMetaDescription,

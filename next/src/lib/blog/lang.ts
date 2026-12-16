@@ -290,6 +290,24 @@ export function langUrl(path: string, lang: BlogLang): string {
   return lang === "ru" ? path : `${path}?lang=${lang}`;
 }
 
+/**
+ * Языки блога, которые отдаём поисковикам (SEO 17.12.2026). Английские версии —
+ * машинный перевод для посетителей не из Кыргызстана: в Search Console 324 адреса
+ * ?lang=en|kg висели в «Обнаружена, не проиндексирована» и съедали обход сайта.
+ * Английские закрыты noindex и убраны из hreflang и sitemap; кыргызские оставлены —
+ * по кыргызским запросам почти нет конкурентов.
+ */
+export const INDEXED_BLOG_LANGS: readonly BlogLang[] = ["ru", "kg"];
+
+export function isIndexedBlogLang(lang: BlogLang): boolean {
+  return INDEXED_BLOG_LANGS.includes(lang);
+}
+
+/** Только индексируемые языки — для hreflang и карты сайта. */
+export function indexedLangs(langs: readonly BlogLang[]): BlogLang[] {
+  return langs.filter(isIndexedBlogLang);
+}
+
 /** hreflang-ссылки статьи или списка: русская, переведённые и x-default. */
 export function hreflangMap(path: string, langs: readonly BlogLang[]): Record<string, string> {
   const out: Record<string, string> = {};

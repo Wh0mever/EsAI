@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/seo/site";
 import { SEO_MODELS } from "@/lib/seo/models";
 import { SEO_FUNCTIONS } from "@/lib/seo/functions";
 import { getArticles, articleDate } from "@/lib/content";
-import { BLOG_LANGS, availableLangs, hreflangMap, langUrl } from "@/lib/blog/lang";
+import { INDEXED_BLOG_LANGS, availableLangs, hreflangMap, indexedLangs, langUrl } from "@/lib/blog/lang";
 import { CREATIVE_TOOLS } from "@/lib/creative/tools";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -23,6 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     // Чат — на своём адресе: с этапа A6 «/» — хаб платформы.
     { path: "/chat", priority: 0.9 },
+    // Страница под запросы «чат гпт / джипити / чачи пити кыргызча» (SEO 17.12.2026).
+    { path: "/chatgpt-kyrgyzcha", priority: 0.9 },
     // Creative Studio и её 15 инструментов — в карте вместе с пунктом меню (флаг
     // сборки), как видеостудия. Пока флаг выключен, страницы закрыты noindex.
     ...(creativeOpen
@@ -60,17 +62,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: "weekly" as const,
     priority,
     // Блог на трёх языках (Fara 09.12.2026): версии списка — /blog?lang=en|kg.
-    ...(path === "/blog" ? { alternates: { languages: absoluteLanguages(hreflangMap("/blog", BLOG_LANGS)) } } : {}),
+    ...(path === "/blog" ? { alternates: { languages: absoluteLanguages(hreflangMap("/blog", INDEXED_BLOG_LANGS)) } } : {}),
   }));
 
-  // Английская и кыргызская версии списка блога — своими записями карты, с теми же
-  // hreflang-связями, что у /blog (одних ссылок xhtml:link поисковикам мало).
-  const blogLangPages: MetadataRoute.Sitemap = BLOG_LANGS.filter((l) => l !== "ru").map((l) => ({
+  // Кыргызская версия списка блога — своей записью карты, с теми же hreflang-связями,
+  // что у /blog (одних ссылок xhtml:link поисковикам мало). Английской в карте нет:
+  // она закрыта noindex (SEO 17.12.2026, см. INDEXED_BLOG_LANGS).
+  const blogLangPages: MetadataRoute.Sitemap = INDEXED_BLOG_LANGS.filter((l) => l !== "ru").map((l) => ({
     url: `${SITE_URL}${langUrl("/blog", l)}`,
     lastModified: now,
     changeFrequency: "weekly" as const,
     priority: 0.5,
-    alternates: { languages: absoluteLanguages(hreflangMap("/blog", BLOG_LANGS)) },
+    alternates: { languages: absoluteLanguages(hreflangMap("/blog", INDEXED_BLOG_LANGS)) },
   }));
 
   const modelPages: MetadataRoute.Sitemap = SEO_MODELS.map((m) => ({
@@ -95,7 +98,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const d = articleDate(a);
       const lm = d ? new Date(d) : now;
       // Переведённая статья: у каждой языковой версии своя запись, все связаны hreflang.
-      const langs = availableLangs(a);
+      const langs = indexedLangs(availableLangs(a));
       const path = `/blog/${a.slug}`;
       const alternates =
         langs.length > 1 ? { alternates: { languages: absoluteLanguages(hreflangMap(path, langs)) } } : {};

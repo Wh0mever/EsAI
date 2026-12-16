@@ -17,7 +17,12 @@ export default function Footer() {
   const columns: { title: string; items: MenuItem[] }[] = [
     { title: t("nav.studios", { defaultValue: "Студии" }), items: STUDIOS },
     { title: t("nav.tools", { defaultValue: "Инструменты" }), items: TOOLS.filter((i) => !i.href.includes("?cat=")) },
-    { title: t("nav.company", { defaultValue: "Компания" }), items: [...MAIN_TAIL, ...COMPANY] },
+    // «ChatGPT кыргызча» — только в подвале: ссылка с главной на страницу под самый
+    // частый небрендовый запрос (SEO 17.12.2026), меню не трогаем.
+    {
+      title: t("nav.company", { defaultValue: "Компания" }),
+      items: [...MAIN_TAIL, ...COMPANY, { href: "/chatgpt-kyrgyzcha", label: "nav.chatgpt_kg", fallback: "ChatGPT кыргызча" }],
+    },
     { title: t("nav.legal", { defaultValue: "Документы" }), items: LEGAL },
   ];
 
