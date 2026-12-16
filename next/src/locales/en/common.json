@@ -2176,7 +2176,7 @@
 		"reshoot_btn_plain": "Re-shoot",
 		"audio_lips_note": "This voice is laid over the finished video, so the hero's mouth does not move. To make the hero speak with lips, write the line in the “The hero's words” field on the scene card before shooting (or re-shoot the scene).",
 		"dialogue_fit": "{{used}}/{{max}} · {{seconds}}s",
-		"dialogue_ph": "E.g. “I'd like to return this document”",
+		"dialogue_ph": "E.g. “Time to open up new possibilities!”",
 		"audio_tab_line": "Hero's voice",
 		"audio_track_line": "Hero's voice instead of the model's",
 		"line_price_part": "Includes the hero's voice: {{credits}} cr",

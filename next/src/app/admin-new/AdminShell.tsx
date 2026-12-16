@@ -135,7 +135,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="flex">
         {/* Сайдбар */}
-        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col border-r border-border p-3 md:flex">
+        {/* Пунктов больше, чем влезает по высоте: без overflow-y-auto нижние были недоступны (Fara 17.12.2026). */}
+        <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-border p-3 md:flex">
           <nav className="flex flex-col gap-1">
             {NAV.map((item) => {
               const Icon = item.icon;

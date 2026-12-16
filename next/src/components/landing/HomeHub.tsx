@@ -97,7 +97,9 @@ export default function HomeHub() {
   const tHome = useTranslation("home").t;
   const { authed, me, failed } = useMe();
 
-  const examplesHref = HAS_EXAMPLES ? `${CREATIVE_PATH}#examples` : CREATIVE_PATH;
+  // «Посмотреть примеры» для гостя — в Видеостудию: там сразу ролики с «Снять похожее» (Fara 17.12.2026).
+  // Пока Видеостудия закрыта флагом сборки — как раньше, в Creative Studio.
+  const examplesHref = VSTUDIO_NAV ? "/video-studio" : HAS_EXAMPLES ? `${CREATIVE_PATH}#examples` : CREATIVE_PATH;
   const balance = me ? (me.is_unlimited ? "∞" : Number(me.token_balance ?? 0).toLocaleString("ru-RU")) : null;
   // «≈ 449 сом — оплаченные кредиты» под балансом (ТЗ Fara 03.12.2026); null — не показываем.
   const paidMoney = useCreditMoney().paid();
