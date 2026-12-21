@@ -794,6 +794,12 @@ def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset(), 
         offer = ExitDiscountOffer.objects.select_for_update().filter(user=ident_user).first()
     if offer is None and device_key:
         offer = ExitDiscountOffer.objects.select_for_update().filter(device_key=device_key).first()
+        # Гостевую скидку, найденную по ключу устройства, закрепляем за человеком.
+        # Иначе после покупки она оставалась ничьей: новый ключ устройства —
+        # новая «гостевая» скидка, и так на каждую покупку (аудит 22.12.2026).
+        if offer is not None and offer.user_id is None and ident_user is not None:
+            offer.user = ident_user
+            offer.save(update_fields=["user"])
 
     if (
         offer is not None

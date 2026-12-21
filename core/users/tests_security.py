@@ -331,3 +331,35 @@ class TransferPurchasedOnlyTests(TestCase):
         r = self._send(10)
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.data["message"], "Недостаточно кредитов")
+
+
+@override_settings(CACHES=TEST_CACHES, TEST_LOGIN_EMAIL="", TEST_LOGIN_CODE="")
+class MailLimitSigninTests(TestCase):
+    """22.12.2026: хостинг почты упирается в лимит (554) — вход не должен ломаться молча."""
+    email = "limit@example.com"
+
+    def setUp(self):
+        cache.clear()
+
+    def test_quota_refusal_keeps_previous_code_and_pauses_mailings(self):
+        import smtplib
+
+        from mails import broadcast as bc
+
+        cache.set(f"email_code:{self.email}", "654321", 600)  # код из прошлого письма
+        err = smtplib.SMTPDataError(554, b"5.7.0 The limit on the number of allowed outgoing messages was exceeded.")
+        with patch("users.views.send_template_email", side_effect=err):
+            r = APIClient().post("/api/users/signin/", {"email": self.email}, format="json")
+        self.assertEqual(r.status_code, 502)
+        self.assertEqual(r.data["error_code"], "mail_limit")
+        self.assertIn("Google", r.data["message"])
+        self.assertEqual(cache.get(f"email_code:{self.email}"), "654321")  # старый код живой
+        self.assertTrue(bc.quota_paused())
+        self.assertIsNone(cache.get(f"otp_cooldown:{self.email}"))  # можно сразу попросить ещё раз
+
+    @patch("users.views.send_template_email")
+    def test_code_is_stored_only_after_send(self, send):
+        r = APIClient().post("/api/users/signin/", {"email": self.email}, format="json")
+        self.assertEqual(r.status_code, 200)
+        sent_code = send.call_args.kwargs["context"]["code"]
+        self.assertEqual(cache.get(f"email_code:{self.email}"), sent_code)

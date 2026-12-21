@@ -217,6 +217,17 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         except User.DoesNotExist:
             return
 
+        # Привязываем к чужому аккаунту, только если провайдер ПОДТВЕРДИЛ эту почту
+        # (аудит 22.12.2026). Facebook allauth всегда помечает непроверенной, Google
+        # может вернуть email_verified=false: кто завёл там аккаунт с адресом
+        # жертвы, входил бы в её EsAI. Кнопки Facebook на сайте нет, но вход по
+        # прямой ссылке жив, и ключи на проде заданы.
+        if not _provider_verified_email(sociallogin, email):
+            logger.warning("social link refused: provider=%s, почта не подтверждена провайдером",
+                           getattr(getattr(sociallogin, "account", None), "provider", "?"))
+            site_base = _frontend_base_from_request(request)
+            raise ImmediateHttpResponse(HttpResponseRedirect(f"{site_base}/auth/signin?error=link_failed"))
+
         # Attach this social account to the existing user
         try:
             sociallogin.connect(request, existing)
@@ -308,3 +319,17 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
                 except Exception:
                     pass
         return user
+
+
+def _provider_verified_email(sociallogin, email: str) -> bool:
+    """Провайдер сам подтвердил, что этот адрес принадлежит владельцу аккаунта."""
+    want = str(email or "").strip().lower()
+    for addr in getattr(sociallogin, "email_addresses", None) or []:
+        if str(getattr(addr, "email", "") or "").strip().lower() == want and getattr(addr, "verified", False):
+            return True
+    extra = getattr(getattr(sociallogin, "account", None), "extra_data", None) or {}
+    if str(extra.get("email") or "").strip().lower() == want:
+        flag = extra.get("email_verified", extra.get("verified_email"))
+        if flag is True or str(flag).lower() == "true":
+            return True
+    return False

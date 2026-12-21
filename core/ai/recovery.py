@@ -18,6 +18,7 @@ import uuid
 from datetime import timedelta
 
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
@@ -192,7 +193,15 @@ def deliver(row: GenerationLog) -> str:
     from .handlers import _openrouter_config
 
     entry = genlog.Entry(row)
-    cfg = _openrouter_config()
+    # Опрашиваем тем ключом, которым ролик отправлен (после автопереключения
+    # счёта текущий ключ работу не видит). Старые записи без отметки — текущим.
+    fp = str((row.params or {}).get("provider_key_fp") or "") if isinstance(row.params, dict) else ""
+    if fp:
+        from .provider_keys import config_for
+
+        cfg = config_for(None, fp)
+    else:
+        cfg = _openrouter_config()
     headers = {"Authorization": f"Bearer {cfg['api_key']}"}
     try:
         poll = requests.get(row.polling_url, headers=headers, timeout=(10, 30)).json() or {}
@@ -206,7 +215,9 @@ def deliver(row: GenerationLog) -> str:
         poll = {}
     status = str((poll or {}).get("status") or "").lower()
 
-    if status in ("failed", "error", "canceled"):
+    from .provider_keys import VIDEO_FAILED_STATES
+
+    if status in VIDEO_FAILED_STATES:  # + cancelled/expired (аудит 22.12)
         entry.failed(str(poll.get("error") or f"провайдер вернул {status}")[:500])
         return "failed"
     if status != "completed":
@@ -290,6 +301,12 @@ def recover_open_videos(limit: int = 20) -> dict:
         row.refresh_from_db()
         try:
             result = deliver(row)
+        except SoftTimeLimitExceeded:
+            # Мягкий лимит задачи — выходим, остальные ролики довезёт следующий
+            # запуск. Раньше except Exception глотал его, и цикл шёл дальше до
+            # жёсткого убийства воркера (аудит 22.12.2026).
+            logger.warning("довоз: мягкий лимит времени, остаток — в следующий раз")
+            break
         except Exception as exc:
             logger.exception("довоз ролика %s упал", row.pk)
             result = "error"

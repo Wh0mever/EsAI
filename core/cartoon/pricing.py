@@ -914,4 +914,14 @@ def reserved_credits(user, exclude_scene_id: int | None = None) -> int:
             total += int(part if ready and part is not None else scene.credits_planned)
             continue
         total += _reserve_for(scene, ready)
-    return total
+    # Музыка и эффекты в очереди: списываются по готовности, а до неё баланс
+    # не держали — видео студии, запущенное следом, проходило проверку, и звук
+    # потом списывался из его резерва (аудит 22.12.2026).
+    from django.db.models import Sum
+
+    from .models import CartoonAudioTrack
+
+    tracks = CartoonAudioTrack.objects.filter(
+        scene__project__user=user, status=CartoonAudioTrack.STATUS_PENDING,
+    ).aggregate(s=Sum("credits_planned"))["s"]
+    return total + max(0, int(tracks or 0))

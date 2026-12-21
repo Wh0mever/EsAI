@@ -74,7 +74,9 @@ def _render_messages(rows) -> str:
     return "\n".join(lines)
 
 
-@shared_task(name="ai.tasks.summarize_session_context")
+# ignore_result: с CELERY_RESULT_EXTENDED аргументы (полные тексты переписки)
+# сутки лежали в Redis вместе с результатом (аудит 22.12.2026).
+@shared_task(name="ai.tasks.summarize_session_context", ignore_result=True)
 def summarize_session_context(session_id: int) -> dict:
     """Инкрементально свернуть «состарившуюся» часть диалога в context_summary.
 

@@ -658,7 +658,9 @@ class ProjectVoicePlanView(StudioAPIView):
             return resp
         project = get_object_or_404(CartoonProject, pk=pk, user=request.user)
         lock = f"studio:voiceplan:{request.user.pk}"
-        if not cache.add(lock, "1", timeout=60):
+        # Замок дольше самого долгого плана (пачки по 90 с + голоса + повтор):
+        # с 60 с второй клик после «долгого» запуска шёл параллельно (аудит 22.12).
+        if not cache.add(lock, "1", timeout=420):
             return Response({"detail": "Реплики уже придумываются — подождите"},
                             status=status.HTTP_429_TOO_MANY_REQUESTS)
         # Язык берём тот, на котором человек смотрит студию, а не язык браузера.

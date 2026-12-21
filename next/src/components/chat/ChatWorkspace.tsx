@@ -758,7 +758,16 @@ export default function ChatWorkspace({ chatId, mode = MODE, heroSlot, belowComp
               // fall back to an inline error bubble for everything else.
               const frame = { ...(ev.payload || {}), error_code: ev.error_code, error: ev.error };
               const consumed = handleErrorCode(frame, { authed });
-              if (!consumed) pushError(ev.error);
+              // Тексты ошибок сервер пишет по-русски. В EN/KG знакомые коды
+              // показываем переводом, остальное — как прислал сервер (аудит 22.12.2026).
+              if (!consumed) {
+                const uiLang = String(i18n?.language || "ru").slice(0, 2);
+                pushError(
+                  uiLang !== "ru" && ev.error_code
+                    ? t(`chat.err_code.${ev.error_code}`, { defaultValue: ev.error })
+                    : ev.error,
+                );
+              }
               if (!sawOutput) restoreDraft();
               else restoreExtend();
             } else if (ev.type === "done") {

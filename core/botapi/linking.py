@@ -193,13 +193,19 @@ def merge_into(stub, target) -> dict:
         has_cd = _creators_has_data(stub, target)
         if has_cd:
             _creators_check_merge(stub, target)
-        moved = movable_credits(stub)
+        # Резерв генераций, которые ещё идут у заглушки (видео бота и т.п.), остаётся
+        # на ней: их довоз спишет кредиты с заглушки. Раньше уезжал весь баланс, и
+        # готовый ролик выдавался бесплатно, а кредиты оказывались на сайте (аудит 22.12.2026).
+        from vstudio.reserve import total_reserved
+
+        balance = int(stub.token_balance or 0)
+        free = max(0, balance - int(total_reserved(stub) or 0))
+        moved = min(movable_credits(stub), free)
         # Считаем до списания: остаток Creator Credits выводится из леджера заглушки.
         # Их выдают только креаторам, так что без данных программы остаток — ноль.
         cc = _creator_credits_left(stub) if has_cd else 0
-        balance = int(stub.token_balance or 0)
-        if balance > 0:
-            clawback_tokens(stub, balance, "admin",
+        if free > 0:
+            clawback_tokens(stub, free, "admin",
                             meta={"kind": "merge_out", "merge_into": target.pk, "moved": moved})
         # Creator Credits переезжают как Creator Credits: зачисленные причиной
         # "admin", они стали бы обычными кредитами, которые можно перевести.

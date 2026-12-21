@@ -143,11 +143,43 @@ class BroadcastTests(TestCase):
     def test_temporary_smtp_refusal_keeps_recipient_pending(self, queue):
         b = self._draft(channels=["email"])
         bc.start(b, self.boss)
-        err = smtplib.SMTPDataError(451, b"Ratelimit exceeded")
+        err = smtplib.SMTPDataError(451, b"Greylisted, please try again")
         with mock.patch("django.core.mail.backends.locmem.EmailBackend.send_messages", side_effect=err):
             self.assertEqual(bc.tick(b.pk), "continue")
         self.assertEqual(b.recipients.filter(status="pending").count(), 4)
         queue.assert_called_with(b.pk, 10 * 60)
+
+    @mock.patch("mails.broadcast._queue_tick")
+    def test_hosting_quota_554_keeps_everyone_pending_and_pauses_all_mailings(self, queue):
+        # satcom отвечает на лимит кодом 554 — раньше это сжигало всю очередь в «failed».
+        from django.core.cache import cache
+
+        cache.delete(bc.QUOTA_CACHE_KEY)
+        b = self._draft(channels=["email"])
+        bc.start(b, self.boss)
+        err = smtplib.SMTPDataError(554, b"5.7.0 Your message could not be sent. The limit on the number "
+                                         b"of allowed outgoing messages was exceeded. Try again later.")
+        with mock.patch("django.core.mail.backends.locmem.EmailBackend.send_messages", side_effect=err) as send:
+            self.assertEqual(bc.tick(b.pk), "continue")
+            self.assertEqual(send.call_count, 1)  # после первого отказа дальше не долбим
+        self.assertEqual(b.recipients.filter(status="failed").count(), 0)
+        self.assertEqual(b.recipients.filter(status="pending").count(), 4)
+        queue.assert_called_with(b.pk, bc.QUOTA_PAUSE_MINUTES * 60)
+        self.assertTrue(bc.quota_paused())
+        # Пока пауза — следующая порция даже не пробует слать.
+        with mock.patch("django.core.mail.backends.locmem.EmailBackend.send_messages") as send:
+            self.assertEqual(bc.tick(b.pk), "continue")
+            send.assert_not_called()
+        cache.delete(bc.QUOTA_CACHE_KEY)
+        bc.tick(b.pk)
+        self.assertGreaterEqual(len(mail.outbox), 1)  # пауза кончилась — письма пошли
+        self.assertEqual(b.recipients.filter(status="failed").count(), 0)
+
+    def test_quota_error_is_recognised_by_text_not_code(self):
+        self.assertTrue(bc.is_quota_error(smtplib.SMTPDataError(
+            554, b"The limit on the number of allowed outgoing messages was exceeded")))
+        self.assertTrue(bc.is_quota_error(smtplib.SMTPDataError(451, b"Ratelimit exceeded")))
+        self.assertFalse(bc.is_quota_error(smtplib.SMTPRecipientsRefused({"x@y.z": (550, b"No such user")})))
 
     @mock.patch("mails.broadcast._queue_tick")
     def test_cancel_stops_sending(self, queue):

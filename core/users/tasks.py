@@ -122,7 +122,8 @@ def _parse_facts_json(raw: str) -> list[dict]:
     return [x for x in data if isinstance(x, dict)]
 
 
-@shared_task(name="users.tasks.extract_user_memory")
+# ignore_result: аргументы — полные сообщения; хранить их в Redis незачем (аудит 22.12.2026).
+@shared_task(name="users.tasks.extract_user_memory", ignore_result=True)
 def extract_user_memory(user_id: int, user_text: str, assistant_text: str) -> dict:
     """Извлечь долгоиграющие факты о пользователе из пары user/assistant и сохранить.
 

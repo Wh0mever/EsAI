@@ -40,6 +40,8 @@ export default function Pricing() {
 	// Пока режим «выключено», ответ пустой и блока на странице нет.
 	const [subs, setSubs] = useState<SubsResponse | null>(null);
 	const [subsAuthed, setSubsAuthed] = useState(false);
+	// Ответ о подписках пришёл (любой): до него держим место под блок, после — нет.
+	const [subsDone, setSubsDone] = useState(false);
 	// Перечитать подписки: после оплаты по QR на этой же странице блок должен показать
 	// новую подписку, а не прежнее «нет подписки».
 	const [subsVersion, setSubsVersion] = useState(0);
@@ -51,7 +53,8 @@ export default function Pricing() {
 			if (!alive) return;
 			setSubsAuthed(authed);
 			if (res.ok && res.data && typeof res.data === "object") setSubs(res.data);
-		})().catch(() => {});
+			setSubsDone(true);
+		})().catch(() => setSubsDone(true));
 		return () => {
 			alive = false;
 		};
@@ -93,7 +96,7 @@ export default function Pricing() {
 	};
 
 	return (
-		<main className="pt-80 overflow-hidden relative">
+		<main className="pt-32 sm:pt-48 lg:pt-64 overflow-hidden relative">
 			<Breadcrumb />
 
 			{/* format — от переключателя валюты страницы, иначе «Старт от» отстаёт от карточек */}
@@ -119,6 +122,22 @@ export default function Pricing() {
 				onClaim={handleClaim}
 				onDecline={dismiss}
 			/>
+
+			{subs === null && !subsDone && (
+				// Подписки грузятся в браузере и встают НАД пакетами. Без места под них
+				// страница прыгала на ~1000 px через секунду после загрузки (CLS 0.5),
+				// и палец попадал не в тот пакет (аудит 22.12.2026).
+				<div aria-hidden className="mx-auto mb-8 mt-4 flex min-h-[1040px] max-w-6xl flex-col items-center gap-4 px-4 sm:min-h-[1010px]">
+					<div className="h-10 w-64 animate-pulse rounded-xl bg-surface-2/60" />
+					<div className="h-6 w-40 animate-pulse rounded-full bg-surface-2/50" />
+					<div className="h-12 w-full max-w-xl animate-pulse rounded-2xl bg-surface-2/50" />
+					<div className="mt-4 grid w-full gap-4 md:grid-cols-3">
+						{[0, 1, 2].map((i) => (
+							<div key={i} className="h-56 animate-pulse rounded-3xl border border-border/40 bg-surface-2/40 md:h-[520px]" />
+						))}
+					</div>
+				</div>
+			)}
 
 			{switchOnTop && (
 				<div className="mt-4 flex justify-center px-4">

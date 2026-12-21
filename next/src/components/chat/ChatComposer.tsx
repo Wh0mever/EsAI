@@ -491,7 +491,9 @@ export default function ChatComposer({
           className="w-full resize-none overflow-y-auto bg-transparent outline-none text-foreground placeholder:text-muted-2 px-1 py-1 leading-6 max-h-[200px]"
         />
         <div className="flex items-center justify-between gap-2 mt-1.5">
-          <div className="flex items-center gap-1.5">
+          {/* min-w-0 + flex-1: на телефоне левая группа сжимается (название модели
+              обрезается), а «Отправить» остаётся на экране — аудит 22.12.2026. */}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
             <ModelSelector value={model} onChange={onModelChange} menuDirection={menuDirection} />
             <button
               type="button"
@@ -559,8 +561,9 @@ export default function ChatComposer({
           <button
             type="submit"
             disabled={disabled || uploading || uploadFailed || imageNeedsVision || !input.trim()}
-            className="w-10 h-10 grid place-items-center rounded-full bg-accent text-on-accent hover:bg-accent-strong transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-10 h-10 shrink-0 grid place-items-center rounded-full bg-accent text-on-accent hover:bg-accent-strong transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             title={t("chat.send", { defaultValue: "Отправить" })}
+            aria-label={t("chat.send", { defaultValue: "Отправить" })}
           >
             <IoIosSend className="text-xl" />
           </button>

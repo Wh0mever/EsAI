@@ -21,6 +21,21 @@ _HTTP_429 = r"(?<![a-z])(?:http|status|code)[\s\"':=_]*429\b"
 
 # (что искать в теле ответа, без учёта регистра) → (сообщение человеку, код для фронта)
 _RULES: list[tuple[str, str, str]] = [
+    # Раньше «content policy/violat» ниже: текст отказа Seedance — «may be related
+    # to copyright restrictions», у OpenAI — «violated our Terms … copyrighted_material».
+    (r"copyright",
+     "Модель остановила результат: он похож на чужое — известного персонажа, бренд, фильм или песню. Уберите из описания названия и имена, опишите героя своими словами — и попробуйте снова. Кредиты не списаны.",
+     "copyright"),
+    # Модерация Alibaba (Wan/HappyWan): «DataInspectionFailed: Green net check
+    # rejected text (input)» — отказ по тексту; «… rejected image» — по картинке.
+    (r"(?:Green net check|DataInspection\w*)[^\n]{0,80}image",
+     "Модель отказалась от этой картинки: на ней что-то из запрещённого "
+     "(обнажённость, насилие, кровь). Возьмите другую картинку.",
+     "image_sensitive"),
+    (r"Green net check|DataInspection",
+     "Модель отказалась от этого запроса: в описании есть то, что она считает "
+     "запрещённым. Перефразируйте — без насилия, взрослых тем и реальных известных людей.",
+     "prompt_rejected"),
     # \bface\b: без границ слова «face» находилось в «interface»/«surface» —
     # любая ошибка со словом interface превращалась в «фото реальных людей».
     (r"PrivacyInformation|may contain real person|real person|real people|\bfaces?\b",
@@ -58,7 +73,7 @@ _RULES: list[tuple[str, str, str]] = [
      "bad_params"),
 ]
 
-_DEFAULT = ("Не удалось запустить генерацию видео. Попробуйте ещё раз.", "provider_error")
+_DEFAULT = ("Модель не смогла сделать видео. Кредиты не списаны — попробуйте ещё раз или выберите другую модель.", "provider_error")
 
 # Коды, при которых провайдер отверг само ФОТО (модерация входа, реальное лицо,
 # битый файл). Видеостудия по ним подсвечивает виноватый материал в ленте

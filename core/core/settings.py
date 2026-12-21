@@ -560,6 +560,12 @@ LOGGING = {
             "level": "WARNING",
             "propagate": False,
         },
+        # Воркер celery поднимает корневой логгер до INFO, и httpx (клиент OpenAI)
+        # писал строку на КАЖДЫЙ запрос к модели — celery.log дорос до 234 МБ
+        # (аудит 22.12.2026). Свои ошибки httpx пишет уровнем WARNING и выше.
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+        "openai": {"level": "WARNING"},
     },
 }
 

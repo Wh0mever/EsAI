@@ -1527,6 +1527,10 @@ def _make_openai_client(provider: AiProvider | None = None) -> OpenAI:
     except Exception:
         to = 480
     kwargs["timeout"] = to
+    # SDK по умолчанию повторяет запрос дважды: с таймаутом 480 с зависший ответ
+    # держал воркер до 24 минут (аудит 22.12.2026). Один повтор оставляем —
+    # он спасает от случайного 5xx/обрыва до начала ответа.
+    kwargs["max_retries"] = 1
     return OpenAI(**kwargs)
 
 
@@ -3293,7 +3297,45 @@ def _authed_chat_stream(request):
             _release_daily_request(user)
             yield _sse({**_friendly_provider_error(e), "done": True})
 
+    if _is_image_gen_model(selected_model_name) or _is_flux_image_model(selected_model_name):
+        return ("stream", _with_image_lock(generator(), user))
     return ("stream", generator())
+
+
+# Одна картинка чата за раз на человека (аудит 22.12.2026). Картинка списывается
+# после генерации и резерва не держит: пять вкладок с «нарисуй» при балансе на
+# одну проходили проверку все разом — провайдеру платили за пять, а списать
+# удавалось только за одну. Резерв тут не подходит: списание картинки смотрит на
+# свободный остаток, и открытая запись о ней самой мешала бы её же оплате.
+IMAGE_LOCK_TTL = 300
+IMAGE_BUSY_ERROR = "У вас уже создаётся картинка — дождитесь её, и можно следующую."
+
+
+def _image_lock_key(user) -> str:
+    return f"ai:image:lock:{getattr(user, 'pk', None)}"
+
+
+def _with_image_lock(inner, user):
+    key = _image_lock_key(user)
+    try:
+        locked = bool(cache.add(key, "1", timeout=IMAGE_LOCK_TTL))
+    except Exception:
+        # Кэш недоступен — не блокируем платящего (как замок видео).
+        logger.warning("image lock: кэш недоступен, работаем без замка", exc_info=True)
+        locked, key = True, None
+    if not locked:
+        inner.close()
+        _release_daily_request(user)
+        yield _sse({"error": IMAGE_BUSY_ERROR, "error_code": "image_in_progress", "done": True})
+        return
+    try:
+        yield from inner
+    finally:
+        if key:
+            try:
+                cache.delete(key)
+            except Exception:
+                logger.warning("image lock: не снялся", exc_info=True)
 
 
 def stream_chat(request):

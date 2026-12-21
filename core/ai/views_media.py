@@ -273,13 +273,12 @@ class GenerationJobCreateView(APIView):
         # Ролики «снимается дольше» (задача delayed) ещё не списаны, но спишутся
         # при довозе — их цену вычитаем, как и в самой генерации.
         # и дубли студии, и склейки, и задачи Creative Studio
-        from vstudio.reserve import creative_reserved, merge_reserved, vstudio_reserved
+        # Все резервы сайта — с 22.12.2026 и сцены мультстудии (их не было).
+        from vstudio.reserve import total_reserved
 
-        from .generation import reserved_video_credits, video_balance_error
+        from .generation import video_balance_error
 
-        refusal = video_balance_error(
-            balance, reserved_video_credits(user) + vstudio_reserved(user) + merge_reserved(user)
-            + creative_reserved(user), need)
+        refusal = video_balance_error(balance, total_reserved(user), need)
         if refusal:
             return Response(refusal, status=status.HTTP_402_PAYMENT_REQUIRED)
 

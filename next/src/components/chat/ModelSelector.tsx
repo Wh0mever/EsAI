@@ -324,7 +324,7 @@ export default function ModelSelector({ value, onChange, className }: Props) {
   );
 
   return (
-    <div className={`relative ${className || ""}`}>
+    <div className={`relative min-w-0 ${className || ""}`}>
       {goneNote && (
         <p
           role="status"
@@ -340,11 +340,11 @@ export default function ModelSelector({ value, onChange, className }: Props) {
         type="button"
         onClick={() => { setGoneNote(null); setOpen(true); }}
         disabled={loading && models.length === 0}
-        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 hover:border-accent/60 text-foreground text-sm px-3 py-1.5 transition-colors cursor-pointer disabled:opacity-60"
+        className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-surface-2 hover:border-accent/60 text-foreground text-sm px-3 py-1.5 transition-colors cursor-pointer disabled:opacity-60"
         title={t("chat.model.select", { defaultValue: "Выбрать модель" })}
       >
         <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
-        <span className="max-w-[10rem] truncate">{label}</span>
+        <span className="min-w-0 max-w-[6.5rem] truncate sm:max-w-[10rem]">{label}</span>
         {current && isImageGen(current) && (
           <FiImage
             className="text-emerald-400 text-[13px] shrink-0"

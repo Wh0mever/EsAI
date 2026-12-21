@@ -40,7 +40,7 @@ class ProviderErrorTests(SimpleTestCase):
     def test_unknown_error_keeps_the_generic_text(self):
         shown, code = explain_video_error("video submit http 400: something odd")
         self.assertEqual(code, "provider_error")
-        self.assertEqual(shown, "Не удалось запустить генерацию видео. Попробуйте ещё раз.")
+        self.assertEqual(shown, "Модель не смогла сделать видео. Кредиты не списаны — попробуйте ещё раз или выберите другую модель.")
 
     def test_image_path_has_its_own_wording(self):
         shown, code = explain_image_error(SEEDANCE_REAL_PERSON)
@@ -48,3 +48,25 @@ class ProviderErrorTests(SimpleTestCase):
         shown, code = explain_image_error("flux images http 500: boom")
         self.assertEqual(code, "provider_error")
         self.assertIn("изображение", shown)
+
+
+class ProviderRefusalsSeenOnProd22Dec(SimpleTestCase):
+    """Тексты отказов, которые 13–18.12.2026 люди видели как «попробуйте ещё раз»."""
+
+    def test_seedance_copyright(self):
+        shown, code = explain_video_error(
+            "The request failed because the output video may be related to copyright restrictions. Request id: 0217")
+        self.assertEqual(code, "copyright")
+        self.assertIn("персонажа", shown)
+
+    def test_alibaba_green_net_text(self):
+        raw = '{"name": "DataInspectionFailed", "code": 400, "message": "Green net check rejected text (input)"}'
+        self.assertEqual(explain_video_error(raw)[1], "prompt_rejected")
+
+    def test_alibaba_green_net_image(self):
+        raw = '{"name": "DataInspectionFailed", "message": "Green net check rejected image (input)"}'
+        self.assertEqual(explain_video_error(raw)[1], "image_sensitive")
+
+    def test_image_path_keeps_copyright(self):
+        self.assertEqual(explain_image_error("output may be related to copyright restrictions")[1], "copyright")
+

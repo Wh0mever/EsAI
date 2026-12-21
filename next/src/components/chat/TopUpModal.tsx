@@ -362,7 +362,13 @@ export default function TopUpModal({ open, onClose, returnTo, need = null }: Pro
           }
         }
         if (method) setKgsError(kgsPurchaseError(res?.status, res?.error));
-        else setError(res?.error || t("topup.purchase_error", { defaultValue: "Не удалось начать оплату" }));
+        else {
+          // Сетевой сбой и технические ответы («Failed to fetch», «HTTP 502»)
+          // человеку во время оплаты не показываем — только понятный текст.
+          const raw = String(res?.error || "");
+          const technical = !raw || /failed to fetch|networkerror|load failed|^http \d|<html|timeout|internal server/i.test(raw);
+          setError(technical ? t("topup.purchase_error", { defaultValue: "Не удалось начать оплату" }) : raw);
+        }
         return;
       }
       if (isQrInvoice(res.data)) {

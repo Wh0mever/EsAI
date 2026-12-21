@@ -39,6 +39,34 @@ VIDEO_LOCK_TTL = 900
 VIDEO_BUSY_ERROR = "У вас уже снимается видео — дождитесь его."
 
 
+def remember_provider_key(entry, cfg: dict) -> None:
+    """Запомнить отпечаток ключа, которым отправлен ролик (аудит 22.12.2026).
+
+    Довоз (recovery.deliver) опрашивал текущим ключом: после автопереключения
+    OpenRouter на запасной счёт оплаченный ролик отвечал 401/404 и через шесть
+    часов считался потерянным. Видеостудия так уже делает (Take.provider_key_fp).
+    """
+    try:
+        from .provider_keys import key_fingerprint
+
+        fp = key_fingerprint((cfg or {}).get("api_key"))
+        row = getattr(entry, "row", None)
+        if not fp or row is None:
+            return
+        params = dict(row.params or {})
+        params["provider_key_fp"] = fp
+        row.params = params
+        entry._save(["params"])
+    except Exception:  # noqa: BLE001 — журнал не должен ронять генерацию
+        logger.warning("video: отпечаток ключа не записался", exc_info=True)
+
+
+def mp_failed_states() -> frozenset:
+    from .provider_keys import VIDEO_FAILED_STATES
+
+    return VIDEO_FAILED_STATES
+
+
 def _video_lock_key(user) -> str:
     return f"ai:video:lock:{getattr(user, 'pk', None)}"
 
@@ -232,12 +260,12 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
     except Exception:
         pass
     bal = int(getattr(user, "token_balance", 0) or 0)
-    # Дубли видеостудии, склейки и задачи Creative Studio в работе тоже держат баланс.
-    from vstudio.reserve import creative_reserved, merge_reserved, vstudio_reserved
+    # Все резервы сайта: видео чата и бота, сцены мультстудии, дубли студии,
+    # склейки, Creative Studio. До 22.12.2026 здесь не было сцен мультстудии:
+    # сцена и видео чата проходили проверку по одному и тому же балансу.
+    from vstudio.reserve import total_reserved
 
-    refusal = video_balance_error(
-        bal, reserved_video_credits(user) + vstudio_reserved(user) + merge_reserved(user)
-        + creative_reserved(user), need)
+    refusal = video_balance_error(bal, total_reserved(user), need)
     if refusal:
         _release_daily_request(user)
         yield ({**refusal, "done": True})
@@ -403,6 +431,7 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
                     f"{_base_url}/videos/{late_id}" if late_id else "")
                 if late_url:
                     entry.submitted(late_id, late_url)
+                    remember_provider_key(entry, cfg)
                 else:
                     entry.lost(f"принято без id (человек ушёл): {str(data)[:300]}")
             elif late.status_code >= 500:
@@ -499,6 +528,7 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
         yield ({"error": "Не удалось запустить генерацию видео. Попробуйте ещё раз.", "done": True})
         return
     entry.submitted(job_id, polling_url)
+    remember_provider_key(entry, cfg)
 
     # d) Poll каждые 5 с до VIDEO_GEN_TIMEOUT_S. Кадр video_progress на
     #    КАЖДОЙ итерации ОБЯЗАТЕЛЕН — это keepalive против обрыва прокси
@@ -538,7 +568,9 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
         if status == "completed":
             completed = True
             break
-        if status == "failed":
+        # Все итоговые отказы (expired/cancelled тоже): раньше ловился только
+        # «failed», а expired ждал до таймаута и обещал «появится позже» (аудит 22.12).
+        if status in mp_failed_states():
             break
     if not completed:
         # failed ИЛИ вышли по таймауту — кредиты не тронуты.
@@ -547,8 +579,8 @@ def _run_video_generation(*, user, model_obj, selected_model_name: str, message:
             status, (poll or {}).get("error"), str(poll)[:300],
         )
         _release_daily_request(user)
-        if status == "failed":
-            entry.failed(str((poll or {}).get("error") or "провайдер вернул failed")[:500])
+        if status in mp_failed_states():
+            entry.failed(str((poll or {}).get("error") or f"провайдер вернул {status}")[:500])
             yield ({"error": "Видео не получилось сгенерировать. Кредиты не списаны.", "done": True})
             return
         # Не дождались, но провайдер ещё снимает (и возьмёт за это деньги).

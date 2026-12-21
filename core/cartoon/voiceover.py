@@ -642,7 +642,22 @@ class RenderLine:
 
 
 def _ask_model(listing: list, lang: str, numbers: list) -> dict:
-    """Одна пачка сцен → {номер: реплика}. Ошибки — PlanFailed."""
+    """Одна пачка сцен → {номер: реплика}. Ошибки — PlanFailed.
+
+    Один повтор на случайный сбой (сеть, 429/5xx, ответ не JSON): 7–8.12.2026
+    ~110 планов озвучки упали с первого же сбоя пачки, и человек видел «не
+    получилось» (аудит 22.12.2026). Отказ 4xx по самому запросу не повторяем.
+    """
+    try:
+        return _ask_model_once(listing, lang, numbers)
+    except PlanFailed as exc:
+        if " http 4" in str(exc) and " http 429" not in str(exc):
+            raise
+        logger.warning("%s — повторяю пачку один раз", exc)
+        return _ask_model_once(listing, lang, numbers)
+
+
+def _ask_model_once(listing: list, lang: str, numbers: list) -> dict:
     from ai.handlers import _openrouter_config
 
     from ai.service_llm import post_chat

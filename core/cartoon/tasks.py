@@ -55,6 +55,10 @@ ASSEMBLE_HARD_LIMIT = ASSEMBLE_SOFT_LIMIT + 60
 # «круг» стоящих впереди, но не дольше STALE_QUEUED_CAP.
 STALE_WORK_AFTER = timedelta(minutes=20)
 STALE_QUEUED_AFTER = timedelta(minutes=45)
+# Музыка/эффект в «Готовится» дольше этого — задача умерла (убили воркер, лимит):
+# сама make_audio ограничена ~10 минутами (аудит 22.12.2026).
+STALE_AUDIO_AFTER = timedelta(minutes=45)
+STALE_AUDIO_ERROR = "Звук не получился — попробуйте ещё раз. Кредиты не списаны."
 STALE_QUEUED_CAP = timedelta(hours=6)
 MEDIA_SLOTS = 3
 HEARTBEAT_EVERY = 60
@@ -670,7 +674,34 @@ def fail_stale_work() -> dict:
                 status=CartoonProject.STATUS_FAILED, error=STALE_MOVIE_ERROR, updated_at=now):
             out["projects"] += 1
             logger.warning("мультфильм %s: склейка оборвалась", project.pk)
+    audio_failed = _fail_stale_audio(now)
+    if audio_failed:
+        out["audio"] = audio_failed
     return out
+
+
+def _fail_stale_audio(now) -> int:
+    """Дорожки музыки и эффектов, которые остались «Готовится» навсегда.
+
+    Списание у звука — только за готовый файл (make_audio), значит, деньги не
+    трогаем: дорожка становится «Не получилась», открытая запись журнала — lost.
+    """
+    from ai import genlog
+    from ai.models import GenerationLog
+
+    from .models import CartoonAudioTrack
+
+    border = now - STALE_AUDIO_AFTER
+    done = CartoonAudioTrack.objects.filter(
+        status=CartoonAudioTrack.STATUS_PENDING, created_at__lt=border,
+    ).update(status=CartoonAudioTrack.STATUS_FAILED, error=STALE_AUDIO_ERROR)
+    for row in GenerationLog.objects.filter(
+            kind__in=(GenerationLog.KIND_MUSIC, GenerationLog.KIND_SFX),
+            status__in=GenerationLog.OPEN_STATES, created_at__lt=border)[:200]:
+        genlog.Entry(row).lost("звук не доделан (задачу остановили)")
+    if done:
+        logger.warning("звук: %s дорожек зависли в «Готовится» — закрыты", done)
+    return done
 
 
 @shared_task(ignore_result=True, soft_time_limit=330, time_limit=360)

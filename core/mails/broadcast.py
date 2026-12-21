@@ -52,6 +52,40 @@ PUSH_PER_TICK = 200
 TICK_SECONDS = 60
 UNSUB_SALT = "mails.unsubscribe"
 
+# Лимит исходящих писем у хостинга (hosting.satcom.kg). Хостинг отвечает на него
+# кодом 554 — по стандарту «постоянная ошибка», хотя лимит временный. До 22.12.2026
+# рассылка считала такой адрес безнадёжным, помечала «не доставлено» и сразу шла
+# к следующему: 5044 письма потеряны, а лимит выжигался до нуля — и у людей не
+# уходил код входа (503 на /api/users/signin/). Теперь отказ по лимиту узнаём по
+# тексту при любом коде: адрес остаётся в очереди, рассылки замолкают на
+# QUOTA_PAUSE_MINUTES, а коды входа шлются как прежде — им достаётся остаток лимита.
+QUOTA_PAUSE_MINUTES = 30
+QUOTA_CACHE_KEY = "mails:smtp_quota_until"
+_QUOTA_RE = re.compile(
+    r"limit on the number of allowed outgoing|outgoing messages was exceeded|"
+    r"sending limit|quota|ratelimit|rate limit|too many (?:messages|mails|emails|recipients)",
+    re.IGNORECASE,
+)
+
+
+def is_quota_error(exc) -> bool:
+    """Отказ почтового сервера из-за лимита исходящих (при любом SMTP-коде)."""
+    raw = getattr(exc, "smtp_error", None)
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    text = f"{raw or ''} {exc}"
+    return bool(_QUOTA_RE.search(text))
+
+
+def mark_quota_hit(minutes: int = QUOTA_PAUSE_MINUTES) -> None:
+    """Хостинг упёрся в лимит: рассылки молчат minutes минут (коды входа — нет)."""
+    until = timezone.now() + timedelta(minutes=minutes)
+    cache.set(QUOTA_CACHE_KEY, until.isoformat(), timeout=minutes * 60)
+
+
+def quota_paused() -> bool:
+    return bool(cache.get(QUOTA_CACHE_KEY))
+
 
 class BroadcastError(Exception):
     """Ошибка, которую панель показывает человеку как есть (code — для фронта)."""
@@ -517,6 +551,10 @@ def _tick(broadcast_id: int) -> str:
     if left_today <= 0:
         note = "Достигнут суточный лимит писем — продолжу, когда он освободится."
         retry_in = 15 * 60
+    elif quota_paused():
+        note = ("Почтовый хостинг упёрся в лимит писем — рассылка ждёт, "
+                "чтобы коды входа доходили. Продолжу сама.")
+        retry_in = QUOTA_PAUSE_MINUTES * 60
     else:
         batch = list(pending.filter(channel="email").order_by("pk")[: min(per_minute(), left_today)])
         if batch:
@@ -531,6 +569,10 @@ def _tick(broadcast_id: int) -> str:
             elif outcome == "throttled":
                 retry_in = 10 * 60
                 note = "Почтовый сервер просит подождать — продолжу через 10 минут."
+            elif outcome == "quota":
+                retry_in = QUOTA_PAUSE_MINUTES * 60
+                note = ("Почтовый хостинг упёрся в лимит писем — рассылка ждёт "
+                        f"{QUOTA_PAUSE_MINUTES} минут, чтобы коды входа доходили.")
 
     # --- пуши (быстро, порциями побольше) ---
     push_batch = list(pending.filter(channel="push").select_related("user").order_by("pk")[:PUSH_PER_TICK])
@@ -574,6 +616,13 @@ def _send_email_batch(b: Broadcast, batch: list[BroadcastRecipient]) -> str:
                 return "smtp_down"
             except smtplib.SMTPException as exc:
                 code = _smtp_code(exc) or 0
+                if is_quota_error(exc):
+                    # Лимит хостинга (у satcom — 554): адрес остаётся в очереди,
+                    # все рассылки молчат, пока лимит не отпустит.
+                    mark_quota_hit()
+                    Broadcast.objects.filter(pk=b.pk).update(last_error=f"Лимит писем у хостинга: {exc}"[:500])
+                    logger.warning("broadcast %s: лимит исходящих писем — пауза %s мин", b.pk, QUOTA_PAUSE_MINUTES)
+                    return "quota"
                 if 400 <= code < 500:
                     # Временный отказ (лимит хостинга): адрес остаётся в очереди.
                     Broadcast.objects.filter(pk=b.pk).update(last_error=f"Почта просит подождать: {exc}"[:500])

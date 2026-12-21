@@ -1936,7 +1936,12 @@ def _queue_render(request, scene, *, new_keyframe: bool = False, quoted: int | N
         # один и тот же свободный остаток.
         locked = get_user_model().objects.select_for_update().get(pk=request.user.pk)
         balance = int(getattr(locked, "token_balance", 0) or 0)
+        # + видео чата и бота (до 22.12.2026 не учитывались: сцена и ролик в чате
+        # проходили проверку по одному балансу, один из них снимался бесплатно).
+        from ai.generation import reserved_video_credits
+
         reserved = (reserved_credits(request.user, exclude_scene_id=scene.pk)
+                    + reserved_video_credits(request.user)
                     + vstudio_reserved(request.user) + merge_reserved(request.user)
                     + creative_reserved(request.user))
         free = max(0, balance - reserved)

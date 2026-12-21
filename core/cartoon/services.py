@@ -421,7 +421,9 @@ def generate_scene_video(preset, keyframe_path: str, prompt: str = "",
         st = str(poll.get("status") or "").lower()
         if st == "completed":
             break
-        if st in ("failed", "error", "canceled"):
+        from ai.media_provider import VIDEO_FAILED_STATES
+
+        if st in VIDEO_FAILED_STATES:  # + cancelled/expired (аудит 22.12)
             raise RuntimeError(f"провайдер вернул {st}")
 
     # Ссылка лежит в unsigned_urls и требует Bearer — без заголовка отдаёт 401.

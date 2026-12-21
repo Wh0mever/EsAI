@@ -902,7 +902,12 @@ def _mark_exit_discount_redeemed(payment: "Payment") -> None:
             )
         if not offer.redeemed_at:
             offer.redeemed_at = timezone.now()
-            offer.save(update_fields=["redeemed_at"])
+            fields = ["redeemed_at"]
+            # Погашенная скидка — за покупателем: по user её больше не выдадут.
+            if offer.user_id is None and payment.user_id:
+                offer.user_id = payment.user_id
+                fields.append("user")
+            offer.save(update_fields=fields)
 
 
 def _mark_user_paid(user: User) -> None:
@@ -1362,8 +1367,12 @@ class FreedomPayTokenPurchaseResultBaseView(APIView):
                             payment.error = "refunded"
                         payment.save(update_fields=["response", "success", "error"])
                 except Exception as exc:
+                    # Клавбэк откатился вместе с транзакцией. Сохранять ответ из памяти
+                    # нельзя: в нём уже стоит token_purchase_clawed_back, и повтор
+                    # возврата пропустил бы изъятие навсегда (аудит 22.12.2026).
+                    payment = Payment.objects.get(pk=payment.pk)
                     payment.error = f"token_clawback_failed:{exc}"
-                    payment.save(update_fields=["response", "success", "error"])
+                    payment.save(update_fields=["error"])
                 _log_payment_event(payment, "tokens_refund")
                 return _result_ok(script, secret, "Refund accepted")
 
@@ -1529,8 +1538,10 @@ class FreedomPayTokenRefundPostbackView(APIView):
                     payment.error = "refunded"
                 payment.save(update_fields=["response", "success", "error"])
         except Exception as exc:
+            # См. выше: флаг клавбэка из памяти не сохраняем — транзакция откатилась.
+            payment = Payment.objects.get(pk=payment.pk)
             payment.error = f"token_clawback_failed:{exc}"
-            payment.save(update_fields=["response", "success", "error"])
+            payment.save(update_fields=["error"])
         _log_payment_event(payment, "tokens_refund")
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 

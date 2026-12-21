@@ -224,7 +224,7 @@ services:
       RUN_COLLECTSTATIC: "0"
     command: >
       sh -lc "exec celery -A core beat
-      --loglevel=${CELERY_LOG_LEVEL:-INFO}
+      --loglevel=${CELERY_BEAT_LOG_LEVEL:-WARNING}
       --logfile=/app/logs/celery_beat.log
       --pidfile=/tmp/celerybeat.pid
       --scheduler django_celery_beat.schedulers:DatabaseScheduler"

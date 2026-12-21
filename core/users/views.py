@@ -266,8 +266,9 @@ class SigninApiView(APIView):
         # Отправку кода не запираем даже после чужих промахов: хозяин почты
         # должен войти всегда. Перебор держат замки на проверке кода.
         code = str(100000 + secrets.randbelow(900000))
-        cache.set(f"email_code:{email}", code, timeout=600)
 
+        # Код запоминаем только когда письмо ушло: если повторная отправка
+        # сорвалась, код из прошлого письма должен продолжать работать.
         try:
             send_template_email(
                 subject="Код входа в EsAI",
@@ -276,14 +277,30 @@ class SigninApiView(APIView):
                 recipient_list=[email],
             )
         except Exception as ex:
-            print("send code error:", ex)
+            from mails.broadcast import is_quota_error, mark_quota_hit
+
+            if is_quota_error(ex):
+                # Лимит писем у хостинга (22.12.2026: 16 таких отказов за 10 дней).
+                # Глушим рассылки, чтобы остаток лимита достался кодам входа, и
+                # подсказываем вход, которому почта не нужна.
+                mark_quota_hit()
+                logger.warning("signin: лимит исходящих писем, код не отправлен")
+                return Response(
+                    {"status": "error", "error_code": "mail_limit",
+                     "message": "Почта сейчас перегружена, и код не ушёл. Войдите через Google "
+                                "или Telegram — кнопки ниже, или попробуйте почту через 10–15 минут."},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+            logger.warning("signin: код не отправлен: %s", ex)
             return Response(
-                {"status": "error", "message": "Не удалось отправить код, попробуйте позже"},
+                {"status": "error", "message": "Не удалось отправить код. Попробуйте ещё раз "
+                                               "или войдите через Google или Telegram."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
         # Код отправлен: ставим cooldown ~60с и сбрасываем счётчик неудачных попыток,
         # чтобы новый код начинал проверку «с чистого листа».
+        cache.set(f"email_code:{email}", code, timeout=600)
         cache.set(f"otp_cooldown:{email}", "1", timeout=60)
         cache.delete(f"otp_attempts:{email}")
 
