@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchData } from "@/tools/fetchData";
+import HealthCard from "./HealthCard";
 import OnlineCard from "./OnlineCard";
 import {
   FiUsers,
@@ -184,7 +185,11 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Дашборд</h1>
+      <div>
+        <h1 className="text-2xl font-semibold">Дашборд</h1>
+      </div>
+
+      <HealthCard />
 
       <OnlineCard />
 

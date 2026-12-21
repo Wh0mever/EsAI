@@ -194,6 +194,8 @@ ADMIN_ACTIONS = frozenset({
     "broadcast.start", "broadcast.cancel", "broadcast.resume",
     # Автонапоминание новичкам: включение, выключение, текст, задержка.
     "broadcast.auto_edit",
+    # Почта: сколько писем в час принимает хостинг (mails/budget.py).
+    "broadcast.hourly_limit",
 })
 
 

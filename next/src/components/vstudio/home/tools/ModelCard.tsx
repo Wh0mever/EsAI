@@ -4,6 +4,7 @@ import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { FiArrowRight, FiCheck, FiClock, FiLock } from "react-icons/fi";
 import { vendorColorByOpenRouterId, vendorInitialByOpenRouterId, vendorLabelByOpenRouterId } from "@/lib/vendorColors";
+import { modelBadgeText } from "@/lib/vstudio/modelBadge";
 import type { ModelJSON, VsKind } from "@/lib/vstudio/types";
 import { etaText } from "../../settings/settingsModel";
 import { tx, txRef } from "../../settings/settingsText";
@@ -112,7 +113,7 @@ function ModelCard({ model, kind, selected, onPick }: ModelCardProps) {
           </span>
           {model.badge && (
             <span className={vx(VS_TAG_GOLD, "min-w-0 max-w-full")}>
-              <span className="truncate">{model.badge}</span>
+              <span className="truncate">{modelBadgeText(t, model.badge)}</span>
             </span>
           )}
         </span>

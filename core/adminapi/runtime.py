@@ -157,6 +157,10 @@ KEYS = (
     # subscriptions.access.mode и subscriptions.economics.fee_pct.
     "subscriptions_mode",
     "subscriptions_fee_pct",
+    # Почта: сколько писем в час принимает хостинг от всего сайта (целое 1…100000, нет
+    # значения — MAIL_HOURLY_LIMIT, 5). Пишет PATCH mailing/limits/ (только главный
+    # администратор), читает mails.budget.hourly_limit.
+    "mail_hourly_limit",
 )
 
 # Сентинел «в кэше пусто» — None невалиден: мы кэшируем и None («ключа нет в БД»).

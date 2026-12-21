@@ -48,12 +48,17 @@ export default function BackToTopButton({ threshold = 100, className = "" }: Pro
     const el = document.scrollingElement || document.documentElement;
     if (el && el.scrollTo) el.scrollTo({ top: 0, behavior });
     else window.scrollTo({ top: 0, behavior });
+    // Кнопка сейчас спрячется — фокус на невидимом элементе оставаться не должен.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }, [prefersNoMotion]);
 
   return (
     <button
       type="button"
       onClick={scrollToTop}
+      // Пока кнопки не видно, её не должно быть и для клавиатуры: Tab вёл в пустоту.
+      tabIndex={visible ? 0 : -1}
+      aria-hidden={visible ? undefined : true}
       aria-label={t("common.back_to_top", { defaultValue: "Back to top" })}
       title={t("common.back_to_top", { defaultValue: "Back to top" })}
       className={[

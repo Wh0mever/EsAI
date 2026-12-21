@@ -476,7 +476,10 @@ TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", default="")
 # Почта на домене esai.kg (хостинг satcom). Всё из env, чтобы менять почтовый
 # ящик/сервер без правок кода. ВАЖНО: порт 465 = неявный SSL (НЕ STARTTLS), значит
 # EMAIL_USE_SSL=True и EMAIL_USE_TLS=False (в Django они взаимоисключающие).
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+# Все письма идут через бэкенд с учётом (mails/backend.py): он считает часовой лимит
+# хостинга и передаёт письмо настоящему отправителю — MAIL_TRANSPORT_BACKEND.
+EMAIL_BACKEND = "mails.backend.BudgetEmailBackend"
+MAIL_TRANSPORT_BACKEND = env("MAIL_TRANSPORT_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = env('EMAIL_HOST', default="hosting.satcom.kg")
 EMAIL_PORT = env.int('EMAIL_PORT', default=465)
 EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=True)
@@ -491,6 +494,15 @@ EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=30)
 # Gmail считает отправителя «массовым» от 5000 писем в сутки и тогда требует DKIM и DMARC.
 MAIL_BROADCAST_PER_MINUTE = env.int('MAIL_BROADCAST_PER_MINUTE', default=20)
 MAIL_BROADCAST_PER_DAY = env.int('MAIL_BROADCAST_PER_DAY', default=3000)
+# Сколько писем в час (скользящие 60 минут) хостинг принимает от всего сайта. Замер 22.12.2026:
+# пять. Поднимет хостинг — меняется в админке → «Рассылки» без выкладки (mails/budget.py).
+MAIL_HOURLY_LIMIT = env.int('MAIL_HOURLY_LIMIT', default=5)
+
+# --- Сторож сайта (adminapi/health.py, scripts/healthwatch.sh) ---
+# Кому слать пуш о неполадках: ID аккаунтов через запятую (у человека должны быть
+# разрешены уведомления сайта). И, если задан, чат Telegram — пишет продуктовый бот.
+ALERT_USER_IDS = env.str("ALERT_USER_IDS", default="")
+ALERT_TELEGRAM_CHAT_ID = env.str("ALERT_TELEGRAM_CHAT_ID", default="")
 
 # --- Logging ---
 LOG_DIR = Path(os.environ.get("APP_LOG_DIR") or os.environ.get("DJANGO_LOG_DIR") or (BASE_DIR / "logs"))

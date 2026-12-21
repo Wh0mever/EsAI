@@ -1,0 +1,4 @@
+# Сторож EsAI (scripts/healthwatch.sh). Ставится в /etc/cron.d/esai-healthwatch (root, 0644).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root cd /opt/esai && bash scripts/healthwatch.sh >> /opt/esai/logs/healthwatch.log 2>&1

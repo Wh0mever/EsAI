@@ -782,7 +782,7 @@ def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset(), 
     и применяется, только если выходит дешевле акции; иначе остаётся цена по
     акции, а личная скидка не тратится.
     """
-    from .exit_discount import _resolve_identity
+    from .exit_discount import _resolve_identity, bind_offer_to_user
 
     identity = _resolve_identity(request)
     ident_user, device_key = identity["user"], identity["device_key"]
@@ -798,8 +798,9 @@ def _pick_exit_discount(request, base_amount, now=None, superseded=frozenset(), 
         # Иначе после покупки она оставалась ничьей: новый ключ устройства —
         # новая «гостевая» скидка, и так на каждую покупку (аудит 22.12.2026).
         if offer is not None and offer.user_id is None and ident_user is not None:
-            offer.user = ident_user
-            offer.save(update_fields=["user"])
+            if not bind_offer_to_user(offer, ident_user):
+                # Своя скидка появилась параллельным запросом — действует она.
+                offer = ExitDiscountOffer.objects.select_for_update().filter(user=ident_user).first()
 
     if (
         offer is not None

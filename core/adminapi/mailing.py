@@ -14,6 +14,7 @@
   GET    mailing/auto/            автонапоминание новичкам: настройки, сводка, последние запуски
   PATCH  mailing/auto/            поменять (включить, текст, задержку) — только главный администратор
   POST   mailing/auto/test/       пробная отправка себе текущего текста автонапоминания {email}
+  PATCH  mailing/limits/          сколько писем в час принимает хостинг {hourly_limit} — только главный администратор
 
 Логика — mails/broadcast.py; здесь разбор запроса и ответ.
 """
@@ -59,6 +60,32 @@ class MailingListView(StaffAPIView):
             return _error(exc)
         b = Broadcast.objects.create(created_by=request.user, **fields)
         return Response(bc.row(b), status=status.HTTP_201_CREATED)
+
+
+class MailingLimitsView(StaffAPIView):
+    """Часовой лимит хостинга (mails/budget.py). Подняли на хостинге — меняем здесь, без выкладки."""
+
+    permission_classes = [IsSuperuser]
+
+    def patch(self, request):
+        from audit.services import log_admin_action
+        from mails import budget
+
+        from .runtime import set_runtime
+
+        raw = _body(request).get("hourly_limit")
+        try:
+            value = 0 if isinstance(raw, bool) else int(raw)
+        except (TypeError, ValueError):
+            value = 0
+        if not 1 <= value <= budget.LIMIT_MAX:
+            return Response({"error": "hourly_limit", "detail": f"Лимит писем в час — целое от 1 до {budget.LIMIT_MAX}"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        before = budget.hourly_limit()
+        set_runtime(budget.LIMIT_KEY, value)
+        log_admin_action(request.user, "broadcast.hourly_limit", request=request,
+                         before={"hourly_limit": before}, after={"hourly_limit": value})
+        return Response(bc.limits_payload())
 
 
 class MailingAudienceView(StaffAPIView):

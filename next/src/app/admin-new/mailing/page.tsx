@@ -15,6 +15,7 @@ import {
 } from "react-icons/fi";
 import { fetchData } from "@/tools/fetchData";
 import AutoNudgeCard from "./AutoNudgeCard";
+import MailLimitCard from "./MailLimitCard";
 
 /**
  * «Рассылки»: письмо на почту, уведомление на сайте (в профиле — «Уведомления») и пуш
@@ -28,7 +29,7 @@ type Channel = "email" | "site" | "push";
 type AudienceKind = "all" | "paid" | "unpaid" | "new" | "old" | "idle" | "list";
 type Audience = { kind: AudienceKind; days?: number; list?: string };
 type Stat = { total: number; sent: number; failed: number; pending: number; skipped: number };
-type Progress = { email: Stat; push: Stat; site: { total: number }; eta_minutes: number };
+type Progress = { email: Stat; push: Stat; site: { total: number }; eta_minutes: number | null };
 type Status = "draft" | "sending" | "paused" | "done" | "cancelled";
 type Broadcast = {
   id: number;
@@ -49,7 +50,22 @@ type Broadcast = {
   last_error: string;
   progress: Progress | null;
 };
-type Limits = { per_minute: number; per_day: number; sent_24h: number };
+type Limits = {
+  per_minute: number;
+  per_day: number;
+  sent_24h: number;
+  /** Сколько писем в час принимает почта хостинга на весь сайт. */
+  hourly_limit: number;
+  /** Сколько из них держим для кодов входа. */
+  hourly_reserve: number;
+  /** Сколько остаётся рассылкам. 0 — рассылкам места нет. */
+  bulk_per_hour: number;
+  sent_60m: number;
+  codes_refused_24h: number;
+  refused_24h: number;
+  last_refusal_at: string | null;
+  accepted_before_refusal: number | null;
+};
 type Counts = { users: number; email: number; site: number; push: number; unsubscribed: number };
 type ListPayload = { items: Broadcast[]; limits: Limits; can_start: boolean };
 type Form = Pick<Broadcast, "name" | "channels" | "subject" | "body" | "button_text" | "button_url" | "audience">;
@@ -96,8 +112,10 @@ function fmtDate(iso: string | null) {
     : d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-function fmtDuration(minutes: number) {
+function fmtDuration(minutes: number | null) {
+  if (minutes === null) return "при таком лимите почты письма не уйдут";
   if (minutes <= 1) return "около минуты";
+  if (minutes >= 48 * 60) return `около ${num(Math.ceil(minutes / 1440))} дн.`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return h ? `около ${h} ч ${m} мин` : `около ${m} мин`;
@@ -115,6 +133,21 @@ function toForm(b: Broadcast): Form {
   };
 }
 
+/** Сколько займут письма: в минуту, в час и в сутки — по самому тесному пределу (как broadcast.eta_minutes). */
+function mailMinutes(count: number, l: Limits): number | null {
+  if (count <= 0) return 0;
+  if (l.bulk_per_hour <= 0) return null;
+  return Math.max(
+    Math.ceil(count / Math.max(1, l.per_minute)),
+    Math.floor((count - 1) / l.bulk_per_hour) * 60,
+    Math.floor((count - 1) / Math.max(1, l.per_day)) * 1440,
+  );
+}
+
+/** При тесном лимите письма рассылки идут, только когда в этот час почти не просили кодов входа. */
+const bulkNote = (l: Limits) =>
+  l.bulk_per_hour > 0 && l.bulk_per_hour < 20 ? " или дольше: коды входа идут первыми" : "";
+
 /** Выбор получателей с числом дней «N». */
 function withDays(kind: AudienceKind) {
   return kind === "new" || kind === "old" || kind === "idle";
@@ -127,7 +160,10 @@ function audienceText(a: Audience) {
 
 export default function AdminMailingPage() {
   const [items, setItems] = useState<Broadcast[]>([]);
-  const [limits, setLimits] = useState<Limits>({ per_minute: 20, per_day: 3000, sent_24h: 0 });
+  const [limits, setLimits] = useState<Limits>({
+    per_minute: 20, per_day: 3000, sent_24h: 0, hourly_limit: 5, hourly_reserve: 4, bulk_per_hour: 1, sent_60m: 0,
+    codes_refused_24h: 0, refused_24h: 0, last_refusal_at: null, accepted_before_refusal: null,
+  });
   const [canStart, setCanStart] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -161,7 +197,7 @@ export default function AdminMailingPage() {
       return;
     }
     setItems(res.data.items);
-    setLimits(res.data.limits);
+    setLimits((prev) => ({ ...prev, ...res.data!.limits }));
     setCanStart(res.data.can_start);
     setLoading(false);
     if (first) select(res.data.items[0] || null);
@@ -348,12 +384,12 @@ export default function AdminMailingPage() {
   }
 
   const emailCount = form?.channels.includes("email") ? counts?.email || 0 : 0;
-  const emailMinutes = Math.ceil(emailCount / Math.max(1, limits.per_minute));
-  const emailDays = Math.ceil((emailCount + limits.sent_24h) / Math.max(1, limits.per_day));
+  const emailMinutes = mailMinutes(emailCount, limits);
   const stalled =
     selected?.status === "sending" &&
     selected.last_tick_at &&
-    now - new Date(selected.last_tick_at).getTime() > 20 * 60 * 1000;
+    // Между часовыми порциями сервер сам ждёт до часа: это не остановка.
+    now - new Date(selected.last_tick_at).getTime() > 75 * 60 * 1000;
 
   return (
     <div className="space-y-6">
@@ -362,14 +398,15 @@ export default function AdminMailingPage() {
           <h1 className="text-2xl font-semibold">Рассылки</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted">
             Письмо на почту, уведомление на сайте и пуш — одним окном. Сначала отправьте пробу себе, потом
-            запускайте. Письма уходят не быстрее {num(limits.per_minute)} в минуту и не больше{" "}
-            {num(limits.per_day)} в сутки (почта хостинга); за последние сутки ушло {num(limits.sent_24h)}.
+            запускайте.
           </p>
         </div>
         <button type="button" onClick={create} disabled={busy === "create"} className={BTN_GOLD}>
           <FiPlus /> Новая рассылка
         </button>
       </div>
+
+      <MailLimitCard limits={limits} canEdit={canStart} onSaved={setLimits} />
 
       {notice && (
         <div
@@ -634,8 +671,7 @@ export default function AdminMailingPage() {
                 <li className="flex gap-2">
                   <FiMail className="mt-0.5 shrink-0 text-accent" />
                   <span>
-                    Письма: <b>{num(counts?.email)}</b> — {fmtDuration(emailMinutes)}
-                    {emailDays > 1 && `, с суточным лимитом растянется на ${emailDays} дн.`}
+                    Письма: <b>{num(counts?.email)}</b> — {fmtDuration(emailMinutes)}{bulkNote(limits)}
                   </span>
                 </li>
               )}
@@ -720,7 +756,7 @@ function RunPanel({
         </div>
       )}
       {b.status === "sending" && p.email.pending > 0 && (
-        <p className="text-xs text-muted-2">Осталось писем: {num(p.email.pending)} — {fmtDuration(p.eta_minutes)} без учёта суточного лимита.</p>
+        <p className="text-xs text-muted-2">Осталось писем: {num(p.email.pending)} — {fmtDuration(p.eta_minutes)}.</p>
       )}
       {b.last_error && running && <p className="text-xs text-orange-400">{b.last_error}</p>}
       {stalled && <p className="text-xs text-orange-400">Отправка давно не двигалась — нажмите «Продолжить».</p>}

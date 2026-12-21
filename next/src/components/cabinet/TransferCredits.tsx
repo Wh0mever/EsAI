@@ -154,7 +154,7 @@ export default function TransferCredits({ onBalance }: { onBalance?: (balance: n
 				if (typeof data?.transferable === "number") setTransferable(data.transferable);
 				setMsg({
 					type: "error",
-					text: data?.detail || res.error || t("transfer.error", { defaultValue: "Не удалось выполнить перевод." }),
+					text: data?.message || data?.detail || t("transfer.error", { defaultValue: "Не удалось выполнить перевод." }),
 				});
 			}
 		} catch {

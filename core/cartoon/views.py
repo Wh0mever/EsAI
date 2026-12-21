@@ -428,6 +428,16 @@ def scene_json(s: CartoonScene, lang: str = "ru", pair_videos: dict | None = Non
     }
     if video_price is None:
         row["price_unavailable"] = True
+    elif (s.status == CartoonScene.STATUS_FAILED and s.keyframe and config is not None
+          and config.model is not None and getattr(s.character or s.project.character, "user_id", None)):
+        # Модель приняла героя за живого человека. Тот же кадр она отвергнет снова, поэтому
+        # повтор — с новым, мультяшным кадром; цена та же, что у новой сцены. Сменили модель
+        # в доке — обычный повтор: другая модель фото может и принять. Кадра уже нет — обычный
+        # повтор и так нарисует новый. Герой библиотеки нарисован нами: перерисовка не поможет.
+        from .real_person import refused_model
+
+        if refused_model(s) == config.model.openrouter_id:
+            row["redraw_credits"] = frame_price + video_price
     return row
 
 
@@ -916,9 +926,6 @@ class CharacterGenerateView(StudioAPIView):
     """
 
     def post(self, request):
-        import requests as http
-
-        from ai.handlers import _openrouter_config
         from ai.models import GPTModels
 
         prompt = (request.data.get("prompt") or "").strip()
@@ -943,6 +950,24 @@ class CharacterGenerateView(StudioAPIView):
         if balance < price:
             return Response({"detail": "Недостаточно кредитов", "required": price,
                              "balance": balance}, status=status.HTTP_402_PAYMENT_REQUIRED)
+
+        # Один герой за раз: рисуется он прямо в запросе, до минуты, и списывается после.
+        # Второе нажатие или вторая вкладка рисовали второго героя и брали второй раз.
+        from django.core.cache import cache
+
+        lock = f"cartoon:hero:{request.user.pk}"
+        if not cache.add(lock, "1", timeout=200):
+            return Response({"detail": "Герой уже рисуется — подождите несколько секунд",
+                             "error_code": "hero_in_progress"}, status=status.HTTP_409_CONFLICT)
+        try:
+            return self._draw(request, prompt, model, price)
+        finally:
+            cache.delete(lock)
+
+    def _draw(self, request, prompt, model, price):
+        import requests as http
+
+        from ai.handlers import _openrouter_config
 
         cfg = _openrouter_config()
         # «character sheet» из промпта убрано намеренно: Nano Banana хорошо

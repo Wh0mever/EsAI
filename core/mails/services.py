@@ -84,7 +84,7 @@ def send_simple_mail(mail: SimpleMail, *, test_to: str | None = None) -> int:
     sent = 0
     for to in recipients:
         try:
-            send_template_email(
+            if not send_template_email(
                 subject=subject,
                 raw_html=html,
                 raw_text=None,
@@ -93,7 +93,9 @@ def send_simple_mail(mail: SimpleMail, *, test_to: str | None = None) -> int:
                 recipient_list=[to],
                 from_email=None,
                 attachments=None,
-            )
+                kind="bulk",
+            ):
+                break  # час почты занят: старая рассылка очереди не ведёт, остальное не шлём
             sent += 1
         except Exception:
             continue

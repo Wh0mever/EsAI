@@ -20,7 +20,7 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 
 
 @override_settings(CACHES=CACHES, SITE_BASE_URL="https://esai.kg",
-                   MAIL_BROADCAST_PER_MINUTE=2, MAIL_BROADCAST_PER_DAY=100)
+                   MAIL_BROADCAST_PER_MINUTE=2, MAIL_BROADCAST_PER_DAY=100, MAIL_HOURLY_LIMIT=1000)
 class BroadcastTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -180,6 +180,15 @@ class BroadcastTests(TestCase):
             554, b"The limit on the number of allowed outgoing messages was exceeded")))
         self.assertTrue(bc.is_quota_error(smtplib.SMTPDataError(451, b"Ratelimit exceeded")))
         self.assertFalse(bc.is_quota_error(smtplib.SMTPRecipientsRefused({"x@y.z": (550, b"No such user")})))
+
+    def test_full_mailbox_of_a_recipient_is_not_our_limit(self):
+        # Иначе адрес с переполненным ящиком оставался бы в очереди и останавливал рассылки вечно.
+        for text in (b"5.2.2 Mailbox is over quota", b"4.2.2 The recipient's mailbox is full, rate limit",
+                     b"Recipient over quota", b"552 mailbox quota exceeded"):
+            self.assertFalse(bc.is_quota_error(smtplib.SMTPDataError(552, text)), text)
+        for text in (b"Outgoing message quota exceeded", b"Hourly sending limit reached",
+                     b"too many messages, slow down"):
+            self.assertTrue(bc.is_quota_error(smtplib.SMTPDataError(554, text)), text)
 
     @mock.patch("mails.broadcast._queue_tick")
     def test_cancel_stops_sending(self, queue):

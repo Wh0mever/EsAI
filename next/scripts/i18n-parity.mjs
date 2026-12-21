@@ -274,7 +274,7 @@ export const CODE_SCAN = {
     ],
     // Ключи, которые код собирает шаблоном (`errors.${code}`). Под этими
     // префиксами в ru бывают и коды одного бэкенда — их не зовём «лишними».
-    dynamic: ["errors.", "warnings.", "subject.", "fields.", "sent.mode.", "empty.examples.", "home.tpl.", "library.filter.",
+    dynamic: ["errors.", "warnings.", "subject.", "fields.", "sent.mode.", "empty.examples.", "home.tpl.", "settings.modelBadge.", "library.filter.",
       "merge.err.", "merge.fail.", "merge.tab.", "merge.source.", "merge.status.", "merge.aspect.", "merge.fit.", "merge.fitHint."],
   },
   // EsAI Creators. Только папки программы: в них t() без ns — ключ creators.

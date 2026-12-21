@@ -667,3 +667,12 @@ test("withCreditsMoney: сумма в деньгах сразу за «N кр» 
   // Метки нет — текст не трогаем.
   assert.equal(dl.withCreditsMoney("Переснять?", 38, "≈ 38 сом"), "Переснять?");
 });
+
+test("отвергнутый кадр: в «Итого» и в заметке о цене — цена повтора с новым кадром", () => {
+  const row = { id: 7, status: "failed", render_credits: 200, redraw_credits: 215 };
+  assert.deepEqual(dl.timelineTotal([row]), { credits: 215, count: 1 });
+  assert.deepEqual(dl.timelineTotal([{ ...row, redraw_credits: undefined }]), { credits: 200, count: 1 });
+  const note = { 7: { text: "Цена изменилась", price: 215 } };
+  assert.equal(dl.settlePriceNotes(note, [row], true), note);
+  assert.deepEqual(dl.settlePriceNotes(note, [{ ...row, redraw_credits: 230 }], true), {});
+});

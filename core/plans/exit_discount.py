@@ -23,6 +23,32 @@ from .models import ExitDiscountOffer
 DEVICE_KEY_MAX_LEN = 64
 
 
+def bind_offer_to_user(offer, user) -> bool:
+    """Закрепить ничью (гостевую) скидку за человеком. True — скидка теперь его.
+
+    У человека может быть только одна скидка (uniq_exit_discount_user). Если своя уже
+    есть, гостевую не трогаем и ошибку наружу не выпускаем: вызывают это в том числе
+    внутри транзакции зачисления, и IntegrityError там отменил бы оплаченный заказ.
+    """
+    user_id = getattr(user, "pk", None)
+    if user_id is None or offer is None:
+        return False
+    if offer.user_id is not None:
+        return offer.user_id == user_id
+    if ExitDiscountOffer.objects.filter(user_id=user_id).exists():
+        return False
+    try:
+        # Точка сохранения: гонка двух запросов не должна отравить внешнюю транзакцию.
+        with transaction.atomic():
+            bound = ExitDiscountOffer.objects.filter(
+                pk=offer.pk, user__isnull=True).update(user_id=user_id)
+    except IntegrityError:
+        return False
+    if bound:
+        offer.user_id = user_id
+    return bool(bound)
+
+
 def _resolve_identity(request) -> dict:
     """identity = {"user": User|None, "device_key": str}.
 

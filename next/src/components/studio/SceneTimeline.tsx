@@ -84,6 +84,11 @@ export type StudioScene = {
   credits_spent: number;
   /** Сколько спишет съёмка прямо сейчас (с готовым кадром — только видео; голос героя уже внутри). null — цены нет. */
   render_credits?: number | null;
+  /**
+   * Модель приняла героя за живого человека: тот же кадр она отвергнет снова, поэтому
+   * повтор — с новым, мультяшным кадром. Число — цена такого повтора (кадр и съёмка).
+   */
+  redraw_credits?: number | null;
   /** Сколько звуковых дорожек у сцены (голоса, музыка, эффекты). */
   audio_count?: number;
   /** Своя длительность сцены, секунды; null — как у мультфильма (или сцены библиотеки). */
@@ -264,7 +269,8 @@ export default function SceneTimeline({
               ? Math.max(1, s.preset.credits - frameCredits)
               : null;
           // Цена строки — ровно то, что спишет «Снять» сейчас (с готовым кадром — только видео).
-          const rowCredits = s.render_credits ?? s.preset.credits;
+          const redraw = s.status === "failed" && s.redraw_credits != null;
+          const rowCredits = (redraw ? s.redraw_credits : null) ?? s.render_credits ?? s.preset.credits;
           // Снимающаяся сцена идёт по снимку — её длительность уже не поменять.
           const choice = !working && onDuration ? durationFor?.(s) ?? null : null;
           const own = s.duration ?? null;
@@ -456,6 +462,11 @@ export default function SceneTimeline({
                   наведения нет, и человек видел одно «Не получилось». */}
               {s.status === "failed" && s.error && (
                 <p className="line-clamp-4 text-[12px] leading-snug text-status-fail">{s.error}</p>
+              )}
+              {redraw && (
+                <p className="text-[12px] leading-snug text-muted">
+                  {t("studio_ui.redraw_hint", { defaultValue: DOCK_RU["studio_ui.redraw_hint"] })}
+                </p>
               )}
 
               {/* Ответ на то, что человек только что нажал у этой сцены («цена
@@ -667,15 +678,25 @@ export default function SceneTimeline({
                     // прямо в подсказке. У готовой сцены — подписанная кнопка выше.
                     // Подписанная кнопка на любой ширине: это единственный повтор у
                     // такой строки, и отказ «нажмите ещё раз» указывает именно на неё.
-                    title={`${t("studio_ui.retry_failed")}${
-                      s.render_credits ? ` · ${s.render_credits} ${creditsShort}` : ""
-                    }`}
-                    className={vx(VS_BTN_GHOST, "!gap-1.5 !px-3 !text-[13px] md:!min-h-9")}
+                    title={`${
+                      redraw
+                        ? t("studio_ui.redraw_btn", { defaultValue: DOCK_RU["studio_ui.redraw_btn"] })
+                        : t("studio_ui.retry_failed")
+                    }${rowCredits ? ` · ${rowCredits} ${creditsShort}` : ""}`}
+                    className={vx(
+                      VS_BTN_GHOST,
+                      "!gap-1.5 !px-3 !text-[13px] md:!min-h-9",
+                      // Длинная подпись не делит строку со стрелками: в карточке 240 px корзина
+                      // уезжала бы на третью строку.
+                      redraw && "order-first basis-full justify-center",
+                    )}
                   >
                     <FiRefreshCw className={busy ? SPIN : ""} aria-hidden />
-                    {t("studio_ui.retry_failed_short", { defaultValue: DOCK_RU["studio_ui.retry_failed_short"] })}
-                    {s.render_credits ? (
-                      <span className="sr-only">{` · ${s.render_credits} ${creditsShort}`}</span>
+                    {redraw
+                      ? t("studio_ui.redraw_btn", { defaultValue: DOCK_RU["studio_ui.redraw_btn"] })
+                      : t("studio_ui.retry_failed_short", { defaultValue: DOCK_RU["studio_ui.retry_failed_short"] })}
+                    {rowCredits ? (
+                      <span className="sr-only">{` · ${rowCredits} ${creditsShort}`}</span>
                     ) : null}
                   </button>
                 )}

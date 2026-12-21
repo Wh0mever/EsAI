@@ -10,6 +10,7 @@ urlpatterns = [
     path("login/", views.AdminLoginAPIView.as_view(), name="login"),
     path("summary/", views.SummaryView.as_view(), name="summary"),
     path("online/", views.OnlineView.as_view(), name="online"),
+    path("health/", views.HealthView.as_view(), name="health"),
     path("models/", views.ModelsListView.as_view(), name="models-list"),
     # «Добавить модель»: поиск в каталоге OpenRouter; пересчёт тарифов текста и
     # тарифа картинок Nano Banana в чате.
@@ -49,6 +50,7 @@ urlpatterns = [
     # Рассылки: письмо, уведомление на сайте и пуш (mails/broadcast.py). Фиксированные
     # хвосты — раньше mailing/<int:pk>/.
     path("mailing/", mailing.MailingListView.as_view(), name="mailing-list"),
+    path("mailing/limits/", mailing.MailingLimitsView.as_view(), name="mailing-limits"),
     path("mailing/audience/", mailing.MailingAudienceView.as_view(), name="mailing-audience"),
     path("mailing/preview/", mailing.MailingPreviewView.as_view(), name="mailing-preview"),
     path("mailing/auto/", mailing.MailingAutoView.as_view(), name="mailing-auto"),

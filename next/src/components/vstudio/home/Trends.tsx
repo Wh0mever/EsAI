@@ -6,6 +6,7 @@ import { FiChevronDown } from "react-icons/fi";
 import { VS_BTN_GHOST, VS_SECTION, VS_SECTION_GAP, vx } from "../ui/skin";
 import { useCanHover } from "../ui/useAutoplayAllowed";
 import { useReveal } from "../ui/useReveal";
+import { scenarioLabel } from "./scenarios";
 import type { ReelItem } from "./showreelData";
 import { HOME_CELLS, HOME_CELL_IN, staggerStyle } from "./tools/cardSkin";
 import SectionHead from "./tools/SectionHead";
@@ -30,7 +31,7 @@ export type TrendsProps = {
  * долистают, ответ уже здесь.
  */
 function Trends({ items, onUse }: TrendsProps) {
-  const { t } = useTranslation("vstudio", { useSuspense: false });
+  const { t, i18n } = useTranslation("vstudio", { useSuspense: false });
   const reveal = useReveal<HTMLElement>();
   const canHover = useCanHover();
   const headId = useId();
@@ -57,6 +58,8 @@ function Trends({ items, onUse }: TrendsProps) {
     like: t("home.reel.like", { defaultValue: "Снять похожее" }),
     model: t("home.reel.model", { defaultValue: "Выбрать эту модель" }),
   };
+  // Названия работ владелец пишет по-русски: на английском сайте вместо них — имя сценария.
+  const foreign = (title: string) => i18n.language === "en" && /[а-яё]/i.test(title);
   const untitled = t("home.trends.untitled", { defaultValue: "Ролик из видеостудии" });
 
   const showMore = () => {
@@ -75,7 +78,8 @@ function Trends({ items, onUse }: TrendsProps) {
       />
       <ul ref={gridRef} className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:mt-6 sm:gap-x-4 lg:grid-cols-4">
         {shown.map((item, index) => {
-          const text = trendText(item);
+          const scenario = item.scenario && foreign(item.title) ? scenarioLabel(t, item.scenario) : "";
+          const text = trendText(foreign(item.title) ? { ...item, title: scenario } : item);
           const seconds = trendSeconds(item);
           return (
             <li key={item.id} className={vx("min-w-0", HOME_CELL_IN)} style={staggerStyle(index)}>

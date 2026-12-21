@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -17,6 +18,7 @@ from rest_framework.test import APIClient
 from audit.models import EventLog
 from payments.models import Payment
 from payments.views import _mark_exit_discount_redeemed
+from plans.exit_discount import bind_offer_to_user
 from plans.models import ExitDiscountOffer, TokenPackage
 
 TEST_CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -120,3 +122,55 @@ class ExitDiscountSingleUseTests(TestCase):
         self.offer.refresh_from_db()
         self.assertIsNotNone(self.offer.redeemed_at)
         self.assertFalse(EventLog.objects.filter(message__startswith="exit_discount_reused").exists())
+
+    def test_credit_survives_when_buyer_already_owns_another_offer(self):
+        """Гостевая скидка погашена покупкой человека, у которого есть своя: зачисление не падает."""
+        now = timezone.now()
+        guest = ExitDiscountOffer.objects.create(
+            device_key="dev-1", shown_at=now, claimed_at=now, percent=20, expires_at=now + timedelta(hours=2))
+        pay = Payment.objects.create(
+            user=self.user, amount=392, currency="KGS", order_id="tokpkg-guest", success=True,
+            request={"exit_discount": {"offer_id": guest.pk, "percent": 20}}, response={})
+        guest.applied_to_payment = pay
+        guest.save(update_fields=["applied_to_payment"])
+
+        with transaction.atomic():
+            _mark_exit_discount_redeemed(pay)
+            # Транзакция зачисления жива: следующий запрос к базе проходит.
+            self.assertTrue(Payment.objects.filter(pk=pay.pk).exists())
+
+        guest.refresh_from_db()
+        self.assertIsNotNone(guest.redeemed_at)
+        self.assertIsNone(guest.user_id)
+        self.offer.refresh_from_db()
+        self.assertIsNone(self.offer.redeemed_at)
+
+    def test_guest_offer_becomes_the_buyers_after_purchase(self):
+        buyer = get_user_model().objects.create_user(email="new@example.com", password="x")
+        now = timezone.now()
+        guest = ExitDiscountOffer.objects.create(
+            device_key="dev-2", shown_at=now, claimed_at=now, percent=20, expires_at=now + timedelta(hours=2))
+        pay = Payment.objects.create(
+            user=buyer, amount=392, currency="KGS", order_id="tokpkg-new", success=True,
+            request={"exit_discount": {"offer_id": guest.pk, "percent": 20}}, response={})
+        guest.applied_to_payment = pay
+        guest.save(update_fields=["applied_to_payment"])
+        _mark_exit_discount_redeemed(pay)
+        guest.refresh_from_db()
+        self.assertEqual(guest.user_id, buyer.pk)
+
+    def test_bind_lost_to_a_parallel_request_does_not_raise(self):
+        now = timezone.now()
+        guest = ExitDiscountOffer.objects.create(
+            device_key="dev-3", shown_at=now, percent=20, expires_at=now + timedelta(hours=2))
+        # Проверка «своей скидки нет» прошла, а строка появилась следом: срабатывает уникальность в базе.
+        with patch("plans.exit_discount.ExitDiscountOffer.objects.filter", wraps=ExitDiscountOffer.objects.filter) as f:
+            def once(*args, **kwargs):
+                return ExitDiscountOffer.objects.none() if set(kwargs) == {"user_id"} else f._mock_wraps(*args, **kwargs)
+
+            f.side_effect = once
+            with transaction.atomic():
+                self.assertFalse(bind_offer_to_user(guest, self.user))
+                self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+        guest.refresh_from_db()
+        self.assertIsNone(guest.user_id)

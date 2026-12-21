@@ -1,6 +1,11 @@
+import logging
+
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.conf import settings
+
+logger = logging.getLogger("mails")
+
 
 def send_template_email(
     subject,
@@ -11,10 +16,20 @@ def send_template_email(
     attachments=None,
     raw_html: str | None = None,
     raw_text: str | None = None,
+    kind: str = "info",
 ):
     """
     Either render from template_name or use raw_html/raw_text.
+
+    kind — важность письма (mails.budget): code / contact / info. Возвращает False,
+    если письмо не отправлялось: час почты занят более важными. Код входа (kind="code")
+    отправляется всегда.
     """
+    from . import budget
+
+    if not budget.allows(kind):
+        logger.info("mail %s: не отправлено, часовой лимит почты бережём для кодов входа", kind)
+        return False
     context = context or {}
     # Inject branding defaults if not provided
     context.setdefault("company_name", getattr(settings, "SITE_NAME", "EsAI"))
@@ -41,4 +56,6 @@ def send_template_email(
         for attachment in attachments:
             msg.attach(*attachment)
 
+    msg.mail_kind = kind
     msg.send()
+    return True

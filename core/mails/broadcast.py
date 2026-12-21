@@ -10,8 +10,9 @@
   push  — пуш в браузер/на телефон тем, кто разрешил (users.WebPushSubscription).
 
 Почта уходит через ящик хостинга (SMTP), поэтому медленно и с потолком:
-не больше MAIL_BROADCAST_PER_MINUTE писем в минуту и MAIL_BROADCAST_PER_DAY за
-сутки на все рассылки вместе. Задача mails.broadcast_tick отправляет порцию
+не больше MAIL_BROADCAST_PER_MINUTE писем в минуту, MAIL_BROADCAST_PER_DAY за
+сутки на все рассылки вместе и — главное — в пределах часового лимита хостинга
+за вычетом мест под коды входа (mails/budget.py). Задача mails.broadcast_tick отправляет порцию
 и ставит себя снова через минуту; получатели заморожены строками
 BroadcastRecipient, поэтому перезапуск воркера ничего не теряет и не дублирует.
 """
@@ -34,6 +35,7 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
+from . import budget
 from .models import Broadcast, BroadcastRecipient, MailUnsubscribe
 
 logger = logging.getLogger("mails")
@@ -61,11 +63,18 @@ UNSUB_SALT = "mails.unsubscribe"
 # QUOTA_PAUSE_MINUTES, а коды входа шлются как прежде — им достаётся остаток лимита.
 QUOTA_PAUSE_MINUTES = 30
 QUOTA_CACHE_KEY = "mails:smtp_quota_until"
+# Только лимит ИСХОДЯЩИХ. «Mailbox over quota» — это переполненный ящик получателя:
+# такой адрес должен получить «не доставлено», а не ждать в очереди вечно.
 _QUOTA_RE = re.compile(
-    r"limit on the number of allowed outgoing|outgoing messages was exceeded|"
-    r"sending limit|quota|ratelimit|rate limit|too many (?:messages|mails|emails|recipients)",
+    r"limit on the number of allowed outgoing|outgoing (?:e-?mails?|messages?|mail)\b.{0,40}\b(?:exceeded|limit|quota)|"
+    r"(?:sending|hourly|daily|outgoing)(?: e-?mail| message| mail| sending)? (?:limit|quota)|"
+    r"rate ?limit|too many (?:messages|mails|e-?mails)",
     re.IGNORECASE,
 )
+_MAILBOX_FULL_RE = re.compile(r"mailbox|over ?quota|\b[45]\.2\.2\b", re.IGNORECASE)
+# Автонапоминание («вы зарегистрировались и ничего не создали») через двое суток уже
+# не к месту. Не успели из-за лимита — письмо пропускаем, очередь не растёт вечно.
+AUTO_EMAIL_TTL = timedelta(hours=48)
 
 
 def is_quota_error(exc) -> bool:
@@ -74,7 +83,7 @@ def is_quota_error(exc) -> bool:
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8", "replace")
     text = f"{raw or ''} {exc}"
-    return bool(_QUOTA_RE.search(text))
+    return bool(_QUOTA_RE.search(text)) and not _MAILBOX_FULL_RE.search(text)
 
 
 def mark_quota_hit(minutes: int = QUOTA_PAUSE_MINUTES) -> None:
@@ -116,7 +125,22 @@ def sent_last_24h() -> int:
 
 
 def limits_payload() -> dict:
-    return {"per_minute": per_minute(), "per_day": per_day(), "sent_24h": sent_last_24h()}
+    return {"per_minute": per_minute(), "per_day": per_day(), "sent_24h": sent_last_24h(),
+            **budget.snapshot(), "paused": quota_paused()}
+
+
+def eta_minutes(pending: int) -> int | None:
+    """Сколько минут займут pending писем. None — при таком лимите рассылкам мест нет вовсе."""
+    if pending <= 0:
+        return 0
+    by_minute = (pending + per_minute() - 1) // per_minute()
+    hourly = budget.bulk_per_hour()
+    if hourly <= 0:
+        return None
+    # Первая часовая порция уходит сразу, дальше — по порции в час.
+    by_hour = ((pending - 1) // hourly) * 60
+    by_day = ((pending - 1) // per_day()) * 24 * 60
+    return max(by_minute, by_hour, by_day)
 
 
 # --------------------------------------------------------------- аудитория ---
@@ -390,6 +414,7 @@ def build_message(b: Broadcast, email: str, connection=None) -> EmailMultiAltern
         },
     )
     msg.attach_alternative(html_out, "text/html")
+    msg.mail_kind = budget.BULK
     return msg
 
 
@@ -407,8 +432,7 @@ def progress(b: Broadcast) -> dict:
         bucket[r["status"]] = bucket.get(r["status"], 0) + r["n"]
         bucket["total"] += r["n"]
     out["site"] = {"total": b.site_total}
-    pending_email = out["email"]["pending"]
-    out["eta_minutes"] = (pending_email + per_minute() - 1) // per_minute() if pending_email else 0
+    out["eta_minutes"] = eta_minutes(out["email"]["pending"])
     return out
 
 
@@ -545,29 +569,42 @@ def _tick(broadcast_id: int) -> str:
     pending = BroadcastRecipient.objects.filter(broadcast=b, status=BroadcastRecipient.Status.PENDING)
     retry_in = TICK_SECONDS
     note = ""
+    smtp_hold = False  # почта просила не торопиться: раньше срока её не трогаем даже ради пушей
 
     # --- письма ---
+    if b.automation_id and b.started_at and now - b.started_at > AUTO_EMAIL_TTL:
+        pending.filter(channel="email").update(
+            status=BroadcastRecipient.Status.SKIPPED,
+            error="Не успели за двое суток: лимит писем у хостинга")
     left_today = per_day() - sent_last_24h()
-    if left_today <= 0:
+    left_hour = budget.left(budget.BULK, now)
+    if not pending.filter(channel="email").exists():
+        pass
+    elif left_today <= 0:
         note = "Достигнут суточный лимит писем — продолжу, когда он освободится."
         retry_in = 15 * 60
     elif quota_paused():
         note = ("Почтовый хостинг упёрся в лимит писем — рассылка ждёт, "
                 "чтобы коды входа доходили. Продолжу сама.")
         retry_in = QUOTA_PAUSE_MINUTES * 60
+    elif left_hour <= 0:
+        retry_in = budget.wait_seconds(budget.BULK, now)
+        note = (f"Почта хостинга принимает {budget.hourly_limit()} писем в час, "
+                f"{budget.bulk_reserve()} из них держим для кодов входа. "
+                f"Следующее письмо — примерно через {max(1, round(retry_in / 60))} мин.")
     else:
-        batch = list(pending.filter(channel="email").order_by("pk")[: min(per_minute(), left_today)])
+        batch = list(pending.filter(channel="email").order_by("pk")[: min(per_minute(), left_today, left_hour)])
         if batch:
             outcome = _send_email_batch(b, batch)
             if outcome == "smtp_down":
                 b.refresh_from_db(fields=["fail_streak", "last_error"])
-                retry_in = 5 * 60
+                retry_in, smtp_hold = 5 * 60, True
                 if b.fail_streak >= 6:
                     Broadcast.objects.filter(pk=b.pk).update(status=Broadcast.Status.PAUSED)
                     logger.warning("broadcast %s: почта не отвечает, рассылка на паузе", b.pk)
                     return "paused"
             elif outcome == "throttled":
-                retry_in = 10 * 60
+                retry_in, smtp_hold = 10 * 60, True
                 note = "Почтовый сервер просит подождать — продолжу через 10 минут."
             elif outcome == "quota":
                 retry_in = QUOTA_PAUSE_MINUTES * 60
@@ -578,6 +615,9 @@ def _tick(broadcast_id: int) -> str:
     push_batch = list(pending.filter(channel="push").select_related("user").order_by("pk")[:PUSH_PER_TICK])
     if push_batch:
         _send_push_batch(b, push_batch)
+        if not smtp_hold and pending.filter(channel="push").exists():
+            # Почта ждёт свой час, а пуши лимита не знают: следующая порция — сразу.
+            retry_in = min(retry_in, TICK_SECONDS)
 
     if note:
         Broadcast.objects.filter(pk=b.pk).update(last_error=note)
@@ -606,6 +646,9 @@ def _send_email_batch(b: Broadcast, batch: list[BroadcastRecipient]) -> str:
             # Отменили посреди порции — дальше не шлём.
             if not Broadcast.objects.filter(pk=b.pk, status=Broadcast.Status.SENDING).exists():
                 return "stopped"
+            # Час общий на весь сайт: пока шла порция, место мог занять код входа.
+            if budget.left(budget.BULK) <= 0:
+                return "ok"
             # Порядок важен: SMTPServerDisconnected — частный случай SMTPException,
             # а SMTPException — частный случай OSError.
             try:
@@ -691,6 +734,12 @@ def send_test(b: Broadcast, actor, email: str) -> dict:
             raise BroadcastError("test_email", "Укажите настоящий адрес для пробного письма")
         msg = build_message(b, email)
         msg.subject = f"[Тест] {b.subject}"
+        # Проба — одно письмо по просьбе человека, а не поток: места под коды ей хватает.
+        msg.mail_kind = budget.CONTACT
+        if not budget.allows(budget.CONTACT):
+            wait = max(1, round(budget.wait_seconds(budget.CONTACT) / 60))
+            raise BroadcastError("mail_hour", "Лимит писем хостинга на этот час исчерпан, последнее место "
+                                 f"держим для кода входа. Повторите примерно через {wait} мин.")
         msg.send()
         out["email"] = email
     if "push" in b.channels:

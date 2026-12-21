@@ -336,7 +336,9 @@ def render_scene(self, scene_id: int) -> dict:
             prompt=plan["prompt"], scene_id=scene.pk,
             credits_planned=video_price,
             params={"duration": shot.duration, "resolution": shot.resolution,
-                    "aspect_ratio": shot.aspect, "project": project.pk})
+                    "aspect_ratio": shot.aspect, "project": project.pk,
+                    # Какой кадр и чей герой ушли в модель: по ним real_person узнаёт отвергнутые.
+                    "keyframe": str(scene.keyframe or ""), "character": character.pk})
         try:
             scene.video = generate_scene_video(preset, scene.keyframe,
                                                prompt=plan["prompt"],

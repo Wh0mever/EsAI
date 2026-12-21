@@ -187,7 +187,12 @@ export default function SignIn() {
 				setResponseData({
 					status: "error",
 					title: t("status.error"),
-					message: response?.data?.message || t("status_extended.error"),
+					// Почта хостинга исчерпала часовой лимит: говорим на языке человека и сразу
+					// называем вход, который работает. Остальное сервер объясняет сам.
+					message:
+						response?.data?.error_code === "mail_limit"
+							? t("status_extended.mail_limit")
+							: response?.data?.message || t("status_extended.error"),
 				});
 			}
 		}
@@ -226,8 +231,8 @@ export default function SignIn() {
 				position="top"
 				offset={20}
 				autoClose
-				// Ошибка соцвхода появляется сама при открытии страницы — за 2 с её не успевают прочесть.
-				autoCloseDuration={socialFailed && !responseData ? 9000 : 2000}
+				// Ошибку надо успеть прочесть: в ней сказано, как войти иначе. Две секунды — только на «код отправлен».
+				autoCloseDuration={alertType === "error" ? 9000 : 2000}
 				closeButton
 			/>
 

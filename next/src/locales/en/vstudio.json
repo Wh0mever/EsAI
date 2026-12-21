@@ -211,6 +211,16 @@
 		"audioHint": "The model will voice the clip itself: speech, noises, music",
 		"audioOff": "The clip will be silent",
 		"audioUnsupported": "{{model}} shoots without sound",
+		"modelBadge": {
+			"balanced": "Best balance",
+			"edit": "Editing",
+			"fast": "Fast",
+			"long": "Long videos",
+			"max": "Top quality",
+			"realistic": "Realistic video",
+			"social": "For social media",
+			"universal": "All-rounder"
+		},
 		"badge": {
 			"audio": "sound",
 			"duration": "up to {{n}} s",

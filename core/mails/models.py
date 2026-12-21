@@ -211,3 +211,33 @@ class AutoMailingSent(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["automation", "user"], name="mails_autosent_once"),
         ]
+
+
+class MailSendLog(models.Model):
+    """Одна попытка отправить письмо — любое, не только рассылку (см. mails/budget.py).
+
+    По этим строкам считается часовой остаток: хостинг считает письма так же —
+    скользящим окном в 60 минут. Адресов и текста здесь нет намеренно.
+    """
+
+    class Outcome(models.TextChoices):
+        SENT = "sent", "Принято"
+        QUOTA = "quota", "Отказ: лимит писем"
+        ERROR = "error", "Отказ: другое"
+        REJECTED = "rejected", "Неверный адрес"
+
+    # Письмо не ушло по вине почты, а не из-за опечатки в адресе.
+    LOST = ("quota", "error")
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    kind = models.CharField(max_length=8, verbose_name="Вид письма")
+    outcome = models.CharField(max_length=8, choices=Outcome.choices, verbose_name="Итог")
+    error = models.CharField(max_length=300, blank=True, default="", verbose_name="Ответ почтового сервера")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Отправка письма"
+        verbose_name_plural = "Отправки писем"
+
+    def __str__(self):
+        return f"{self.kind} · {self.outcome}"

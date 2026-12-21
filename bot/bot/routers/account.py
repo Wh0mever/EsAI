@@ -57,6 +57,8 @@ register_texts({
                          "напишите в поддержку: /support"),
         "link_fail_code": "Код не подошёл или уже устарел. Запросите новый.",
         "link_fail_attempts": "Слишком много попыток. Подождите час и попробуйте снова.",
+        "link_fail_busy": ("В боте ещё создаётся ваше видео или картинка. Дождитесь результата "
+                           "и привяжите аккаунт ещё раз — так кредиты и работы не потеряются."),
         "link_fail_tg": ("Не удалось прочитать данные вашего Telegram. "
                          "Попробуйте ещё раз или напишите в поддержку."),
         "link_deep_ok": "✅ Telegram привязан к вашему аккаунту сайта. Баланс и чаты общие.",
@@ -132,6 +134,8 @@ register_texts({
                          "contact support: /support"),
         "link_fail_code": "The code is wrong or has expired. Request a new one.",
         "link_fail_attempts": "Too many attempts. Wait an hour and try again.",
+        "link_fail_busy": ("The bot is still creating your video or image. Wait for the result "
+                           "and link the account again so no credits or works are lost."),
         "link_fail_tg": ("Could not read your Telegram data. "
                          "Try again or contact support."),
         "link_deep_ok": "✅ Telegram linked to your site account. Balance and chats are shared.",
@@ -207,6 +211,8 @@ register_texts({
                          "жазыңыз: /support"),
         "link_fail_code": "Код туура эмес же эскирген. Жаңы код сураңыз.",
         "link_fail_attempts": "Аракет өтө көп болду. Бир сааттан кийин кайра аракет кылыңыз.",
+        "link_fail_busy": ("Бот азыр видеоңузду же сүрөтүңүздү түзүп жатат. Даяр болгончо күтүп, "
+                           "аккаунтту кайра байланыштырыңыз — кредиттер да, иштер да жоголбойт."),
         "link_fail_tg": ("Telegram маалыматтарыңызды окуй албадык. "
                          "Кайра аракет кылыңыз же колдоо кызматына жазыңыз."),
         "link_deep_ok": "✅ Telegram сайт аккаунтуңузга байланышты. Баланс жана чаттар жалпы.",
@@ -461,6 +467,7 @@ LINK_ERROR_TEXTS = {
     "code_invalid": "link_fail_code",
     "too_many_attempts": "link_fail_attempts",
     "bad_telegram_user": "link_fail_tg",
+    "busy": "link_fail_busy",
 }
 # В сценарии со ссылки с сайта «код не найден» означает протухшую ссылку —
 # и человеку полезнее знать, что новую делают в профиле на сайте.

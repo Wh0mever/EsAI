@@ -78,6 +78,28 @@ class LinkTests(TestCase):
         self.assertFalse(created)
         self.assertEqual(again.pk, target.pk)
 
+    def test_busy_stub_is_not_merged_and_the_code_survives(self):
+        """Пока у бота что-то снимается, слияния нет, а ссылка с сайта остаётся рабочей."""
+        stub, _ = authenticate_telegram_user(tg_user(TG), chat_id=TG)
+        credit_tokens(stub, 100, "purchase", meta={"order_id": "x"})
+        target = _site_user()
+        code = start_link(target)["code"]
+        with patch("vstudio.reserve.total_reserved", return_value=40):
+            with self.assertRaises(LinkError) as ctx:
+                confirm_link(code, tg_user(TG), chat_id=TG)
+        self.assertEqual((ctx.exception.code, ctx.exception.http), ("busy", 409))
+        stub.refresh_from_db()
+        target.refresh_from_db()
+        self.assertTrue(stub.is_active)
+        self.assertEqual(target.token_balance, 0)
+        # Доснялось — та же ссылка срабатывает, и кредиты переезжают целиком.
+        status, _ = confirm_link(code, tg_user(TG), chat_id=TG)
+        self.assertEqual(status, "merged")
+        stub.refresh_from_db()
+        target.refresh_from_db()
+        self.assertEqual(stub.token_balance, 0)
+        self.assertEqual(target.token_balance, 100)
+
     def test_paid_stub_is_not_merged(self):
         stub, _ = authenticate_telegram_user(tg_user(TG), chat_id=TG)
         stub.is_paid = True

@@ -33,7 +33,7 @@ from . import memory as memory_helpers
 from rest_framework import generics, permissions
 from rest_framework.exceptions import NotFound
 from django.db.utils import DataError as DBDataError
-from django.db import connection
+from django.db import connection, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +275,7 @@ class SigninApiView(APIView):
                 template_name="verify_email.html",
                 context={"code": code, "message": "Ваш код для входа в EsAI:"},
                 recipient_list=[email],
+                kind="code",
             )
         except Exception as ex:
             from mails.broadcast import is_quota_error, mark_quota_hit
@@ -769,31 +770,14 @@ class QuestionAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
 
-        # Уведомление админу на почту (форма /contact-us раньше только сохраняла
-        # в БД и НИКУДА не сообщала — жалоба клиента «письмо не приходит»).
-        # Получатель: SiteSettings.contact_email (редактируется в /admin-new →
-        # Настройки → Контакты) с фолбэком на support@esai.kg, если поле ещё не
-        # заполнено. Сбой отправки НЕ должен ронять сохранение вопроса.
+        # Уведомление админу на почту — задачей с повторами (users.tasks.notify_question):
+        # форма отвечает сразу, а при лимите писем обращение дойдёт позже, а не пропадёт.
         try:
-            from content.models import SiteSettings
+            from .tasks import notify_question
 
-            site = SiteSettings.objects.first()
-            to_email = (getattr(site, "contact_email", "") or "").strip() or settings.DEFAULT_FROM_EMAIL
-            text = (
-                f"Новое обращение с сайта EsAI (esai.kg/contact-us)\n\n"
-                f"Имя: {obj.name or '-'}\n"
-                f"Email: {obj.email}\n"
-                f"Телефон: {obj.tel or '-'}\n\n"
-                f"Сообщение:\n{obj.question}\n"
-            )
-            send_template_email(
-                subject=f"Новое обращение с сайта — {obj.name or obj.email}",
-                recipient_list=[to_email],
-                raw_html=f"<pre style='font-family:inherit;white-space:pre-wrap'>{text}</pre>",
-                raw_text=text,
-            )
+            transaction.on_commit(lambda pk=obj.pk: notify_question.delay(pk))
         except Exception:
-            logger.exception("contact_us notification email failed for question id=%s", obj.id)
+            logger.exception("contact_us notification was not queued, question id=%s", obj.id)
 
         return Response({"id": obj.id}, status=status.HTTP_201_CREATED)
     
@@ -1100,6 +1084,16 @@ class TransferView(APIView):
                 status=400,
             )
 
+        # Ответ «не найден» нужен тому, кто ошибся в адресе, но им же можно перебирать,
+        # какие почты зарегистрированы. Двадцати промахов в час человеку хватает.
+        misses_key = f"transfer_miss:{sender.pk}"
+        if int(cache.get(misses_key) or 0) >= 20:
+            return Response(
+                {"status": "error", "error_code": "too_many_misses",
+                 "message": "Слишком много неверных получателей. Попробуйте через час."},
+                status=429,
+            )
+
         # Резолв получателя: email(iexact) | username(iexact) | pk(если digit).
         recipient = (
             User.objects.filter(email__iexact=recipient_raw).first()
@@ -1109,6 +1103,11 @@ class TransferView(APIView):
             recipient = User.objects.filter(pk=int(recipient_raw)).first()
 
         if not recipient:
+            cache.add(misses_key, 0, timeout=3600)
+            try:
+                cache.incr(misses_key)
+            except ValueError:
+                cache.set(misses_key, 1, timeout=3600)
             return Response(
                 {"status": "error", "message": "Получатель не найден"},
                 status=400,

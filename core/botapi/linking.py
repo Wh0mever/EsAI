@@ -176,6 +176,13 @@ def _is_creator_account(user) -> bool:
         return True
 
 
+def in_flight(stub) -> bool:
+    """У заглушки прямо сейчас что-то генерируется (под это забронированы кредиты)."""
+    from vstudio.reserve import total_reserved
+
+    return int(total_reserved(stub) or 0) > 0
+
+
 def merge_into(stub, target) -> dict:
     """Перенести всё нажитое из заглушки в аккаунт сайта и погасить заглушку."""
     from ai.models import AiChatSession, GenerationJob
@@ -193,19 +200,18 @@ def merge_into(stub, target) -> dict:
         has_cd = _creators_has_data(stub, target)
         if has_cd:
             _creators_check_merge(stub, target)
-        # Резерв генераций, которые ещё идут у заглушки (видео бота и т.п.), остаётся
-        # на ней: их довоз спишет кредиты с заглушки. Раньше уезжал весь баланс, и
-        # готовый ролик выдавался бесплатно, а кредиты оказывались на сайте (аудит 22.12.2026).
-        from vstudio.reserve import total_reserved
-
+        # Пока у заглушки что-то генерируется, слияния нет: мультфильмы и задачи
+        # переезжают к аккаунту сайта, а кредиты под них забронированы на заглушке —
+        # и готовый ролик списался бы не с того, у кого взят резерв (аудит 22.12.2026).
+        if in_flight(stub):
+            raise LinkError("busy", 409)
         balance = int(stub.token_balance or 0)
-        free = max(0, balance - int(total_reserved(stub) or 0))
-        moved = min(movable_credits(stub), free)
+        moved = movable_credits(stub)
         # Считаем до списания: остаток Creator Credits выводится из леджера заглушки.
         # Их выдают только креаторам, так что без данных программы остаток — ноль.
         cc = _creator_credits_left(stub) if has_cd else 0
-        if free > 0:
-            clawback_tokens(stub, free, "admin",
+        if balance > 0:
+            clawback_tokens(stub, balance, "admin",
                             meta={"kind": "merge_out", "merge_into": target.pk, "moved": moved})
         # Creator Credits переезжают как Creator Credits: зачисленные причиной
         # "admin", они стали бы обычными кредитами, которые можно перевести.
@@ -256,6 +262,12 @@ def confirm_link(code: str, tg_user: dict, *, chat_id=None) -> tuple[str, object
     if not telegram_id.isdigit():
         raise LinkError("bad_telegram_user")
     User = get_user_model()
+    # До погашения кода: он одноразовый, а «подождите, пока доснимется» — не отказ,
+    # человек вернётся по той же ссылке через пару минут.
+    pending = find_user(telegram_id)
+    if pending is not None and is_stub(pending) and in_flight(pending) and cache.get(f"tg:link:{code}") not in (
+            None, int(pending.pk)):
+        raise LinkError("busy", 409)
     user_id = _consume_code(code, telegram_id)
     target = User.objects.filter(pk=user_id, is_active=True).first()
     if not target:

@@ -105,7 +105,8 @@ class RenderSnapshotTests(_Pipeline):
         log = GenerationLog.objects.get(scene_id=scene.pk)
         self.assertEqual(log.model, MINI)
         self.assertEqual(log.params, {"duration": 5, "resolution": "480p", "aspect_ratio": "16:9",
-                                      "project": project.pk})
+                                      "project": project.pk,
+                                      "keyframe": "cartoon/keyframes/new.png", "character": self.hero.pk})
         self.assertEqual((log.credits_planned, log.credits_charged), (28, 28))
 
     def test_frame_is_charged_from_the_snapshot_not_the_live_price(self):

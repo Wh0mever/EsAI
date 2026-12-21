@@ -16,6 +16,7 @@ from celery import shared_task
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
+from django.utils.html import escape
 
 from audit.models import PendingBonus
 from plans.wallet import grant_welcome_bonus
@@ -198,3 +199,47 @@ def extract_user_memory(user_id: int, user_text: str, assistant_text: str) -> di
     except Exception as exc:  # noqa: BLE001 — извлечение памяти не должно падать
         logger.warning("extract_user_memory failed user=%s: %s", user_id, exc)
         return {"status": "error", "error": str(exc)}
+
+
+@shared_task(name="users.tasks.notify_question", bind=True, max_retries=96, ignore_result=True)
+def notify_question(self, question_id: int) -> str:
+    """Переслать обращение с формы «Контакты» на почту поддержки.
+
+    Обращение уже сохранено в базе; письмо — только сигнал. Если час почты занят кодами
+    входа или хостинг отказал, пробуем раз в 15 минут в течение суток (22.12.2026:
+    раньше такая ошибка уходила в лог, и обращение никто не видел).
+    """
+    from content.models import SiteSettings
+    from mails.sender import send_template_email
+
+    from .models import UserQuestions
+
+    obj = UserQuestions.objects.filter(pk=question_id).first()
+    if obj is None:
+        return "gone"
+    # Получатель: SiteSettings.contact_email (/admin-new → Настройки → Контакты), пусто — наш ящик.
+    site = SiteSettings.objects.first()
+    to_email = (getattr(site, "contact_email", "") or "").strip() or settings.DEFAULT_FROM_EMAIL
+    text = (
+        f"Новое обращение с сайта EsAI (esai.kg/contact-us)\n\n"
+        f"Имя: {obj.name or '-'}\n"
+        f"Email: {obj.email}\n"
+        f"Телефон: {obj.tel or '-'}\n\n"
+        f"Сообщение:\n{obj.question}\n"
+    )
+    # Имя пишет человек с улицы: перевод строки в теме Django считает атакой и бросает ошибку.
+    who = " ".join(str(obj.name or obj.email).split())[:120]
+    try:
+        sent = send_template_email(
+            subject=f"Новое обращение с сайта — {who}",
+            recipient_list=[to_email],
+            raw_html=f"<pre style='font-family:inherit;white-space:pre-wrap'>{escape(text)}</pre>",
+            raw_text=text,
+            kind="contact",
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("обращение %s: письмо не ушло (%s), повторю", question_id, exc)
+        raise self.retry(countdown=15 * 60)
+    if not sent:
+        raise self.retry(countdown=15 * 60)
+    return "sent"

@@ -261,6 +261,7 @@
 		"processing": "Your request is being processed",
 		"error_username_password": "Incorrect username or password",
 		"check_email": "Please check your email for further instructions",
+		"mail_limit": "Our mail server isn't accepting messages right now, so the code was not sent. Sign in with Google or Telegram, or try again in an hour.",
 		"invalid_code": "The code you entered is invalid"
 	},
 	"subscribe": {
@@ -2112,6 +2113,8 @@
 		"retry": "Re-shoot the clip",
 		"retry_failed": "Try again",
 		"retry_failed_short": "Retry",
+		"redraw_btn": "Redraw and shoot",
+		"redraw_hint": "This frame would be refused again. We'll redraw the character as a cartoon and shoot the scene anew.",
 		"remove": "Remove the scene",
 		"credits_short": "cr",
 		"price": "{{credits}} cr · {{duration}} s",

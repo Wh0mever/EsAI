@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { FiCheck, FiChevronDown, FiClock, FiLock, FiRefreshCw } from "react-icons/fi";
 import CreditMoney from "@/components/money/CreditMoney";
 import { useCreditMoney } from "@/hooks/useCreditMoney";
+import { modelBadgeText } from "@/lib/vstudio/modelBadge";
 import type { ModelJSON, VsError, VsKind } from "@/lib/vstudio/types";
 import { VS_BTN_GHOST, VS_TAG, VS_TAG_GOLD } from "../ui/skin";
 import { CARD_HOVER, Pill, Reason, Section, VendorDot, cx } from "./SettingsBits";
@@ -138,7 +139,7 @@ function ModelCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">{model.name}</span>
-            {model.badge && <span className={cx(VS_TAG_GOLD, "whitespace-nowrap")}>{model.badge}</span>}
+            {model.badge && <span className={cx(VS_TAG_GOLD, "whitespace-nowrap")}>{modelBadgeText(t, model.badge)}</span>}
           </div>
           {(eta || model.locked) && (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-muted">

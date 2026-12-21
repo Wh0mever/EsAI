@@ -483,6 +483,7 @@ export default function ChatComposer({
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           rows={1}
+          aria-label={t("chat.ask_something", { defaultValue: "Спросите что-нибудь..." })}
           placeholder={
             hasDocument
               ? t("chat.ask_about_document", { defaultValue: "Задайте вопрос по документу" })

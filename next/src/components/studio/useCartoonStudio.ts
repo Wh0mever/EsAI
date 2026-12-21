@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { fetchData } from "@/tools/fetchData";
+import { fetchData, getToken } from "@/tools/fetchData";
 import { trackFunnel } from "@/tools/funnel";
 import { getOrCreateDeviceKey } from "@/tools/deviceKey";
 import {
@@ -737,11 +737,15 @@ export function useCartoonStudio(): CartoonStudioModel {
       // Первый показ — по пресетам, как раньше: настройки дока станут известны
       // чуть позже (модели, мультфильм), и витрина перезапросится под них сама.
       const first = presetsQuery({ lang, aspect: DEFAULT_ASPECT });
+      const signedIn = Boolean(getToken("access") || getToken("refresh"));
       const [p, c, mine] = await Promise.all([
         fetchData<{ categories: Category[]; presets: Preset[]; popular: string[]; taxonomy?: unknown }>(
           `cartoon/presets/?${first.query}`, "GET", null, true),
         fetchData<StudioCharacter[]>(`cartoon/characters/?lang=${lang}`, "GET", null, true),
-        fetchData<Project[]>(`cartoon/projects/?lang=${lang}`, "GET", null, true),
+        // Гостя не спрашиваем: ответом был бы 401 и красная строка в консоли на каждом заходе.
+        signedIn
+          ? fetchData<Project[]>(`cartoon/projects/?lang=${lang}`, "GET", null, true)
+          : Promise.resolve({ ok: false, data: null }),
       ]);
       if (!alive) return;
       if (p.ok && p.data) {
@@ -1412,7 +1416,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   const retryScene = async (scene: StudioScene) => {
     if (!project) return;
     // Цена на кнопке (у готовой — и в вопросе): с ней и уходит запрос.
-    const credits = scene.render_credits ?? scene.preset.credits;
+    // Отвергнутый кадр (redraw_credits) второй раз не отправляем: повтор рисует новый.
+    const redraw = scene.status === "failed" && scene.redraw_credits != null;
+    const credits = (redraw ? scene.redraw_credits : null) ?? scene.render_credits ?? scene.preset.credits;
     if (scene.status === "ready") {
       // Цены нет (себестоимость модели неизвестна) — «спишется 0 кр.» было бы
       // неправдой: спрашиваем без суммы, сервер сам откажет и ничего не спишет.
@@ -1447,7 +1453,8 @@ export function useCartoonStudio(): CartoonStudioModel {
     // С состоянием строки: у «ошибки» не спрашиваем, и если сцену с тех пор пересняли
     // (другая вкладка, бот), сервер готовый ролик не заменит.
     const res = await fetchData<StudioScene>(
-      `cartoon/scenes/${scene.id}/`, "PATCH", retryBody(credits, scene.status), true
+      `cartoon/scenes/${scene.id}/`, "PATCH",
+      { ...retryBody(credits, scene.status), ...(redraw ? { new_keyframe: true } : {}) }, true
     );
     if (!res.ok) {
       // Как у «Снять»: не хватает кредитов — окно покупки, а не тишина;

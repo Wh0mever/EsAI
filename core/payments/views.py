@@ -902,12 +902,14 @@ def _mark_exit_discount_redeemed(payment: "Payment") -> None:
             )
         if not offer.redeemed_at:
             offer.redeemed_at = timezone.now()
-            fields = ["redeemed_at"]
-            # Погашенная скидка — за покупателем: по user её больше не выдадут.
+            offer.save(update_fields=["redeemed_at"])
+            # Погашенная скидка — за покупателем: по user её больше не выдадут. Если у
+            # него уже есть своя скидка, эта остаётся ничьей: она погашена, а ошибка
+            # уникальности здесь отменила бы зачисление оплаченного заказа.
             if offer.user_id is None and payment.user_id:
-                offer.user_id = payment.user_id
-                fields.append("user")
-            offer.save(update_fields=fields)
+                from plans.exit_discount import bind_offer_to_user
+
+                bind_offer_to_user(offer, payment.user)
 
 
 def _mark_user_paid(user: User) -> None:
@@ -973,6 +975,7 @@ def _notify_balance_topup(user: User, credited: int, *, notify_telegram: bool = 
             raw_html=f"<p>{body}</p>",
             raw_text=body,
             recipient_list=[email],
+            kind="info",
         )
     except Exception:
         logger.exception("token_topup_email_failed user=%s", getattr(user, "id", None))

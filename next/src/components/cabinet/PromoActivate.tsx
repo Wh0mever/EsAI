@@ -86,7 +86,7 @@ export default function PromoActivate({ onCredited, bare = false }: Props) {
 				if (typeof data.balance === "number") onCredited?.(data.balance);
 			} else {
 				const fallback =
-					data.detail || res.error || t("promo.error", { defaultValue: "Не удалось активировать промокод." });
+					data.message || data.detail || t("promo.error", { defaultValue: "Не удалось активировать промокод." });
 				setMsg({
 					type: "error",
 					text: data.kind === "creator" ? promoCreatorError(t, data.code, fallback) : fallback,

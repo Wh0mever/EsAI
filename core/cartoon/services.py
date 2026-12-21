@@ -218,12 +218,16 @@ def ensure_description(character) -> None:
         logger.exception("кадры героя %s не почистились", character.pk)
 
 
-def build_scene_prompt(preset, character) -> str:
+def build_scene_prompt(preset, character, *, cartoon: bool = False) -> str:
     """Склеить промпт сцены: описание героя + что происходит + стиль.
 
     Слово «character» в промпте пресета заменяется описанием конкретного
     персонажа — так один пресет работает с любым героем.
+
+    cartoon — нарисовать героя явно мультяшным (real_person.py): модель видео уже
+    приняла его за живого человека.
     """
+    from .real_person import CARTOON_RULE, cartoon_style
     who = (getattr(character, "description", "") or "the character from the reference image").strip()
     scene = (preset.scene_prompt or "").strip()
     if "character" in scene.lower():
@@ -235,6 +239,8 @@ def build_scene_prompt(preset, character) -> str:
         scene = re.sub(r"\b(?:the|a|an)\s+character\b|\bcharacter\b", who, scene, flags=re.IGNORECASE)
     else:
         scene = f"{who}. {scene}"
+    if cartoon:
+        return " ".join(p for p in (scene, cartoon_style(preset.style_prompt), CARTOON_RULE) if p)
     parts = [scene, (preset.style_prompt or "").strip(),
              # Без этой строчки модель уводило в «обычного человека»: на сцене
              # выпускного загруженный кот превращался в парня в мантии.
@@ -278,11 +284,13 @@ def generate_keyframe(preset, character, refs: list | None = None, aspect: str =
     Референсом идёт изображение персонажа — именно оно удерживает героя
     одинаковым от сцены к сцене, а описание не даёт модели подменить его.
     """
+    from .real_person import hero_was_refused
+
     ensure_description(character)
     cfg = _openrouter_config()
     body = {
         "model": preset.image_model.openrouter_id,
-        "prompt": build_scene_prompt(preset, character),
+        "prompt": build_scene_prompt(preset, character, cartoon=hero_was_refused(character)),
         "aspect_ratio": aspect or preset.aspect_ratio or "16:9",
     }
     references = []

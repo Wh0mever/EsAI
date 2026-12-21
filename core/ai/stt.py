@@ -88,7 +88,9 @@ def convert_to_mp3(raw: bytes) -> tuple[bytes, float, float | None]:
     """
     try:
         proc = subprocess.run(
-            ["ffmpeg", "-hide_banner", "-nostdin", "-i", "pipe:0", "-vn", "-ac", "1",
+            # Вход — только присланные байты: без белого списка файл-плейлист заставил бы
+            # ffmpeg читать файлы сервера или ходить по адресам.
+            ["ffmpeg", "-hide_banner", "-nostdin", "-protocol_whitelist", "pipe", "-i", "pipe:0", "-vn", "-ac", "1",
              "-ar", "16000", "-af", "volumedetect", "-b:a", "48k", "-f", "mp3", "pipe:1"],
             input=raw, capture_output=True, timeout=60, check=False,
         )

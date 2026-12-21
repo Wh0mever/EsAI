@@ -138,6 +138,8 @@ export const DOCK_RU = {
   "studio_ui.scene_save_failed": "Не удалось сохранить — попробуйте ещё раз",
   "studio_ui.err_tryon": "Не удалось показать героя в сцене",
   "studio_ui.retry_failed_short": "Повторить",
+  "studio_ui.redraw_btn": "Перерисовать и снять",
+  "studio_ui.redraw_hint": "Повтор с этим кадром снова получит отказ. Нарисуем героя мультяшным и снимем сцену заново.",
 } as const;
 
 export type DockTextKey = keyof typeof DOCK_RU;
@@ -561,7 +563,15 @@ export function guestRowPrice(args: {
   return { full, render: args.keyframe ? Math.max(0, full - frame) : full };
 }
 
-type TotalScene = { status: string; render_credits?: number | null; price_unavailable?: boolean };
+type TotalScene = {
+  status: string;
+  render_credits?: number | null;
+  redraw_credits?: number | null;
+  price_unavailable?: boolean;
+};
+
+/** Сколько спишет кнопка строки: у отвергнутого кадра повтор идёт с новым кадром и стоит иначе. */
+const rowPrice = (s: Partial<TotalScene>) => (s.status === "failed" && s.redraw_credits != null ? s.redraw_credits : s.render_credits);
 
 /** Сцены, которые ещё предстоит снять: черновики и несостоявшиеся. */
 export function toShoot<T extends TotalScene>(scenes: readonly T[]): T[] {
@@ -576,10 +586,11 @@ export function timelineTotal(scenes: readonly TotalScene[]): { credits: number 
   const rows = toShoot(scenes);
   let sum = 0;
   for (const s of rows) {
-    if (s.price_unavailable || typeof s.render_credits !== "number" || !Number.isFinite(s.render_credits)) {
+    const price = rowPrice(s);
+    if (s.price_unavailable || typeof price !== "number" || !Number.isFinite(price)) {
       return { credits: null, count: rows.length };
     }
-    sum += s.render_credits;
+    sum += price;
   }
   return { credits: rows.length ? sum : 0, count: rows.length };
 }
@@ -680,14 +691,20 @@ function refusalKey(code: unknown): DockTextKey | null {
  */
 export function settlePriceNotes<T extends { price?: number | null }>(
   notes: Record<number, T>,
-  scenes: readonly { id: number; render_credits?: number | null; preset?: { credits?: number | null } }[],
+  scenes: readonly {
+    id: number;
+    status?: string;
+    render_credits?: number | null;
+    redraw_credits?: number | null;
+    preset?: { credits?: number | null };
+  }[],
   saved: boolean,
 ): Record<number, T> {
   let out = notes;
   for (const [key, note] of Object.entries(notes)) {
     if (note.price === undefined) continue;
     const row = scenes.find((s) => s.id === Number(key));
-    const stale = !row || (note.price === null ? saved : (row.render_credits ?? row.preset?.credits ?? null) !== note.price);
+    const stale = !row || (note.price === null ? saved : (rowPrice(row) ?? row.preset?.credits ?? null) !== note.price);
     if (!stale) continue;
     if (out === notes) out = { ...notes };
     delete out[Number(key)];

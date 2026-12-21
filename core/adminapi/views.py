@@ -1716,12 +1716,25 @@ class AdminLoginAPIView(APIView):
         if not email or not password:
             return Response({"detail": "Укажите email и пароль."}, status=400)
 
+        from . import login_guard
+
+        ip = login_guard.client_ip(request)
+        wait = login_guard.locked_for(email, ip)
+        if wait:
+            return Response({"detail": login_guard.message(wait)}, status=429)
+
         User = get_user_model()
         user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            # Хеш считаем и для несуществующей почты: иначе ответ приходил бы заметно
+            # быстрее и выдавал, какие адреса заведены.
+            User().set_password(password)
         # Единый ответ для «нет юзера» / «не тот пароль» / «не админ» —
         # не раскрываем, какой именно фактор не совпал.
         if not user or not user.check_password(password) or not user.is_staff or not user.is_active:
+            login_guard.failed(email, ip)
             return Response({"detail": "Неверный email или пароль."}, status=403)
+        login_guard.succeeded(email, ip)
 
         refresh = RefreshToken.for_user(user)
         return Response({
@@ -1737,6 +1750,15 @@ class AdminLoginAPIView(APIView):
             rate = "10/min"
 
         return [LoginThrottle()]
+
+
+class HealthView(StaffAPIView):
+    """GET /api/manage/health/ — работает ли сайт прямо сейчас (adminapi/health.py). ?fresh=1 — проверить заново."""
+
+    def get(self, request):
+        from .health import latest
+
+        return Response(latest(fresh=request.query_params.get("fresh") == "1"))
 
 
 class FunnelView(StaffAPIView):
