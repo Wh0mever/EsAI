@@ -37,9 +37,24 @@ type Props = {
   /**
    * На витрине продаются подписки (core/subscriptions): «Никаких подписок» стало
    * бы неправдой — заголовок и плашка говорят, что подписка по желанию.
+   * null — ответа ещё нет (или сервер отказал): заголовок не обещает ни того, ни другого.
+   * Не передано — баннер спросит сам (главная, профиль, пополнение).
    */
-  subscriptions?: boolean;
+  subscriptions?: boolean | null;
 };
+
+/** Продаются ли подписки: один запрос на все баннеры вкладки; сбой — спросит следующий. */
+let offeredCache: Promise<boolean | null> | null = null;
+function fetchOffered(): Promise<boolean | null> {
+  offeredCache ??= fetchData<{ visible?: boolean }>("subscriptions/", "GET", null, false)
+    .then((res) => (res.ok && res.data ? Boolean(res.data.visible) : null))
+    .catch(() => null)
+    .then((visible) => {
+      if (visible === null) offeredCache = null;
+      return visible;
+    });
+  return offeredCache;
+}
 
 /**
  * Самый дешёвый активный пакет, в сомах. Один запрос на все баннеры вкладки: баннер
@@ -88,13 +103,26 @@ export default function PayAsYouGoBanner({
   headingLevel = "h1",
   compact = false,
   format: parentFormat,
-  subscriptions = false,
+  subscriptions: known,
 }: Props) {
   const { t, i18n } = useTranslation("common");
   const { cryptoEnabled, format: ownFormat, usdRate } = useCurrency();
   const format = parentFormat ?? ownFormat;
   const Heading = headingLevel;
   const [cheapest, setCheapest] = useState<number | null>(null);
+  const [offered, setOffered] = useState<boolean | null>(null);
+  const subscriptions = known === undefined ? offered : known;
+
+  useEffect(() => {
+    if (known !== undefined) return;
+    let alive = true;
+    void fetchOffered().then((visible) => {
+      if (alive) setOffered(visible);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [known]);
   // Перечитать «Старт от», когда цена устарела (конец акции или 15 минут).
   const [refresh, setRefresh] = useState(0);
 
@@ -124,12 +152,14 @@ export default function PayAsYouGoBanner({
         )
       : "";
 
-  const title = subscriptions
+  const title = subscriptions === null
+    ? t("packages.payg_title_neutral", { defaultValue: "Платите только за то, что используете." })
+    : subscriptions
     ? t("packages.payg_title_subs", { defaultValue: "Платите как удобно: пакетами или подпиской." })
     : t("packages.payg_title", { defaultValue: "Никаких подписок. Платите только за то, что используете." });
 
   const checks = [
-    subscriptions
+    subscriptions !== false
       ? t("packages.payg_check_optional_subscription", { defaultValue: "Подписка — по желанию" })
       : t("packages.payg_check_no_subscription", { defaultValue: "Без подписок" }),
     t("packages.payg_check_no_hidden_fees", { defaultValue: "Без скрытых платежей" }),

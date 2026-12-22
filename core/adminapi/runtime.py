@@ -12,6 +12,9 @@
 get_runtime НИКОГДА не бросает исключений: пока миграция adminapi.0001 не
 накатана (или БД недоступна), тихо возвращается default — прод не падает.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from django.core.cache import cache
 
 CACHE_TTL = 30  # секунд
@@ -167,6 +170,55 @@ KEYS = (
 _MISSING = object()
 
 
+_reading: ContextVar[dict | None] = ContextVar("runtime_reading", default=None)
+
+
+@contextmanager
+def one_reading():
+    """Внутри блока каждая настройка читается один раз. Для витрин с сотнями цен.
+
+    22.12.2026: чтобы показать цены 153 сцен, студия 3366 раз ходила в Redis за теми же
+    четырьмя настройками — 2–4 секунды на каждое открытие. Ставится декоратором на ответы,
+    которые цены только ПОКАЗЫВАЮТ; списания читают настройки как раньше.
+    """
+    if _reading.get() is not None:  # вложенный блок пользуется внешним
+        yield
+        return
+    token = _reading.set({})
+    try:
+        yield
+    finally:
+        _reading.reset(token)
+
+
+def once(key, read):
+    """read() — один раз за блок one_reading(); вне блока — просто read()."""
+    memo = _reading.get()
+    if memo is None:
+        return read()
+    if key not in memo:
+        memo[key] = read()
+    return memo[key]
+
+
+def _forget(key: str) -> None:
+    memo = _reading.get()
+    if memo is not None:
+        memo.pop(CACHE_PREFIX + key, None)
+
+
+def _stored(key: str):
+    """Строка настройки из кэша или БД; None — настройки нет."""
+    cache_key = CACHE_PREFIX + key
+    raw = cache.get(cache_key, _MISSING)
+    if raw is _MISSING:
+        from .models import AppSetting
+        row = AppSetting.objects.filter(key=key).only("value").first()
+        raw = row.value if row is not None else None
+        cache.set(cache_key, raw, CACHE_TTL)
+    return raw
+
+
 def get_runtime(key: str, default):
     """Значение настройки из БД с кэшем 30с; тип приводится по типу default.
 
@@ -175,13 +227,7 @@ def get_runtime(key: str, default):
     При ЛЮБОЙ ошибке (нет таблицы, нет БД, кривое значение) -> default.
     """
     try:
-        cache_key = CACHE_PREFIX + key
-        raw = cache.get(cache_key, _MISSING)
-        if raw is _MISSING:
-            from .models import AppSetting
-            row = AppSetting.objects.filter(key=key).only("value").first()
-            raw = row.value if row is not None else None
-            cache.set(cache_key, raw, CACHE_TTL)
+        raw = once(CACHE_PREFIX + key, lambda: _stored(key))
         if raw is None:
             return default
         # ВАЖНО: bool раньше int (bool — подкласс int).
@@ -204,6 +250,7 @@ def set_runtime(key: str, value) -> None:
         value = "1" if value else "0"
     AppSetting.objects.update_or_create(key=key, defaults={"value": str(value)})
     cache.delete(CACHE_PREFIX + key)
+    _forget(key)
 
 
 def delete_runtime(key: str) -> None:
@@ -218,3 +265,4 @@ def delete_runtime(key: str) -> None:
 
     AppSetting.objects.filter(key=key).delete()
     cache.delete(CACHE_PREFIX + key)
+    _forget(key)

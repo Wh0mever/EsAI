@@ -408,7 +408,13 @@ def _compute_basis(cfg: PricingConfig) -> CreditBasis | None:
 
 def credit_basis(cfg: PricingConfig | None = None) -> CreditBasis | None:
     """Самый дешёвый кредит из продаваемых (кэш 10 мин). None — ни одного пакета с ценой."""
+    from adminapi.runtime import once
+
     cfg = cfg or current_config()
+    return once(("credit_basis", cfg.kgs_per_usd), lambda: _cached_basis(cfg))
+
+
+def _cached_basis(cfg: PricingConfig) -> CreditBasis | None:
     key = cache_key(f"credit_basis:{plain(cfg.kgs_per_usd) or 'live'}")
     try:
         cached = cache.get(key)

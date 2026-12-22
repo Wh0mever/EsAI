@@ -100,7 +100,7 @@ export default function Pricing() {
 			<Breadcrumb />
 
 			{/* format — от переключателя валюты страницы, иначе «Старт от» отстаёт от карточек */}
-			<PayAsYouGoBanner format={format} subscriptions={Boolean(subs?.visible)} />
+			<PayAsYouGoBanner format={format} subscriptions={subs ? Boolean(subs.visible) : null} />
 
 			{active && secondsLeft > 0 && (
 				// Скидка «при уходе» — минуты (мм:сс), по промокоду — дни («6 дн. 23 ч»).

@@ -292,11 +292,14 @@ REST_FRAMEWORK = {
     # Глобальные классы троттлинга: аноним по IP, авторизованный по user id.
     # Ставки переопределяемы через env (anon/user), дефолты ниже.
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
+        "core.throttling.AnonThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": env.str("DRF_THROTTLE_ANON", default="30/min"),
+        # Чтение без входа (core/throttling.py): страница делает до десятка запросов.
+        "anon_read": env.str("DRF_THROTTLE_ANON_READ", default="240/min"),
+        "shared_page": env.str("DRF_THROTTLE_SHARED_PAGE", default="600/min"),
         # Отметка «вкладка открыта» (users.presence): раз в 45 с с вкладки, запас на NAT.
         "presence": env.str("DRF_THROTTLE_PRESENCE", default="60/min"),
         "user": env.str("DRF_THROTTLE_USER", default="120/min"),

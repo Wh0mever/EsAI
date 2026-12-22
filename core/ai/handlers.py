@@ -1218,6 +1218,13 @@ OPENROUTER_TITLE_DEFAULT = "ESAI"
 
 
 def _openrouter_config() -> dict:
+    """Доступ к OpenRouter (см. _read_openrouter_config); на витринах цен — одно чтение на ответ."""
+    from adminapi.runtime import once
+
+    return dict(once("openrouter_config", _read_openrouter_config))
+
+
+def _read_openrouter_config() -> dict:
     """Ключ OpenRouter: активный аккаунт из панели, затем настройка, затем env.
 
     Аккаунты появились, когда деньги на единственном ключе кончились и встал
@@ -1395,7 +1402,10 @@ def _openrouter_video_catalog(model_id: str) -> dict:
     ai/video-params/ (он показывает пользователю доступные длительности) и не
     дублировал запрос к каталогу.
     """
-    return next((m for m in _load_video_catalog() if m.get("id") == model_id), None) or {}
+    from adminapi.runtime import once
+
+    catalog = once("video_catalog", _load_video_catalog)
+    return next((m for m in catalog if m.get("id") == model_id), None) or {}
 
 
 def _load_video_catalog(cfg: dict | None = None) -> list:

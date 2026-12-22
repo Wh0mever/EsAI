@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status as drf_status
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from adminapi.runtime import one_reading
 from django.utils import timezone
 from django.conf import settings
 import uuid
@@ -389,6 +390,7 @@ class TokenPackageValueListView(APIView):
     """
     permission_classes = [permissions.AllowAny]
 
+    @one_reading()
     def get(self, request):
         from .credit_value import compute_all_packages_value
 

@@ -30,6 +30,8 @@ import logging
 
 from rest_framework import status, permissions
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from adminapi.runtime import one_reading
+from core.throttling import SharedPageThrottle
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.utils.text import get_valid_filename
@@ -673,6 +675,7 @@ class AiModelsListAPIView(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = []
 
+    @one_reading()
     def get(self, request):
         from .video_listing import visible
 
@@ -1102,7 +1105,7 @@ class VideoSharePublicAPIView(APIView):
     """
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [AnonRateThrottle]
+    throttle_classes = [SharedPageThrottle]
 
     def get(self, request, slug):
         from .models import SharedVideo

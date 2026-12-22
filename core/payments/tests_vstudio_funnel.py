@@ -86,11 +86,11 @@ class FunnelThrottleTests(TestCase):
             for _ in range(5):
                 res = self.guest.post(self.URL, self.EVENT, format="json")
                 self.assertEqual(res.status_code, 201)
-            # Общий счётчик гостя цел: первый обычный запрос проходит, второй
-            # упирается в лимит — значит, пять шагов выше в него не попали.
-            first = self.guest.get("/api/plans/bonus-settings/")
-            second = self.guest.get("/api/plans/bonus-settings/")
-        self.assertEqual((first.status_code, second.status_code), (200, 429))
+            # Общий счётчик гостя цел: первая попытка входа доходит до проверки адреса,
+            # вторая упирается в лимит — значит, пять шагов выше в него не попали.
+            first = self.guest.post("/api/users/signin/", {"email": "нет"}, format="json")
+            second = self.guest.post("/api/users/signin/", {"email": "нет"}, format="json")
+        self.assertEqual((first.status_code, second.status_code), (400, 429))
 
     def test_own_limit_still_holds(self):
         with mock.patch.object(funnel._FunnelThrottle, "rate", "2/min"):

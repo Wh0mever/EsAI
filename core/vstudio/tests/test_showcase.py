@@ -818,7 +818,7 @@ class ThrottleTests(ShowcaseCase):
         self.assertEqual(views.ShowcaseView.throttle_classes, [ScopedRateThrottle])
         self.assertEqual(views.ModelsView.throttle_classes, [ScopedRateThrottle])
         self.enterContext(mock.patch("ai.handlers._openrouter_video_catalog", return_value={}))
-        with mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"anon": "1/min"}):
+        with mock.patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"anon_read": "1/min"}):
             for _ in range(5):
                 self.assertEqual(self.guest.get(PUBLIC).status_code, 200)
                 self.assertEqual(self.guest.get("/api/vstudio/models/").status_code, 200)

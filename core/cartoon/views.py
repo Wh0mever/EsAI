@@ -32,6 +32,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from adminapi.runtime import one_reading
 
 from adminapi.permissions import IsStaff
 from core.langutils import request_lang as _lang, tr as _tr
@@ -523,6 +524,7 @@ class PresetsView(StudioPublicAPIView):
     первого превью.
     """
 
+    @one_reading()
     def get(self, request):
         # Сортировка по разделу нужна и во вкладке «Все»: там сцены идут одной
         # лентой, и без неё финал соседствует с началом.
@@ -621,6 +623,7 @@ class ModelsView(StudioPublicAPIView):
     всем: гость собирает ленту и видит цены до входа.
     """
 
+    @one_reading()
     def get(self, request):
         from .serializers import models_payload
 
