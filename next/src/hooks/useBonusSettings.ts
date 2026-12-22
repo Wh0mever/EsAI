@@ -1,13 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createBonusStore, type BonusValues } from "@/lib/money/bonusStore";
 import { fetchData } from "@/tools/fetchData";
 
-export type BonusSettings = {
-  /** Сколько кредитов начисляется за регистрацию. */
-  welcome_bonus: number;
-  /** До скольки кредитов бесплатно пополняется баланс каждый день. */
-  daily_free_credits: number;
+export type BonusSettings = BonusValues & {
   /**
    * Числа уже известны (пришли с сервера либо взяты из прошлого визита).
    * Пока false — показывать текст БЕЗ цифры.
@@ -31,80 +28,31 @@ export type BonusSettings = {
  *
  * Прошлый ответ сохраняется в localStorage, так что «без цифры» видно только
  * в самый первый визит: дальше первый кадр сразу с числом, пусть и с прошлой
- * загрузки — это настоящее значение сервера, а не выдуманная константа.
+ * загрузки — это настоящее значение сервера, а не выдуманная константа. Сервер
+ * при этом спрашиваем на каждой загрузке страницы (см. lib/money/bonusStore.ts).
  */
 
-const LS_KEY = "esai-bonus-settings";
+const store = createBonusStore(
+  async () => {
+    const res = await fetchData("plans/bonus-settings/", "GET", null, false);
+    return res?.ok ? res.data : null;
+  },
+  () => (typeof window === "undefined" ? null : window.localStorage),
+);
 
-type Values = Pick<BonusSettings, "welcome_bonus" | "daily_free_credits">;
+/** Сервер и гидрация: чисел ещё нет — разметка совпадает у всех. */
+const unknown = () => null;
 
-let cached: Values | null = null;
-let inflight: Promise<Values | null> | null = null;
-
-function readStored(): Values | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(LS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    const w = Number(parsed?.welcome_bonus);
-    const d = Number(parsed?.daily_free_credits);
-    if (!Number.isFinite(w) || !Number.isFinite(d)) return null;
-    return { welcome_bonus: w, daily_free_credits: d };
-  } catch {
-    return null;
-  }
-}
-
-function store(v: Values) {
-  try {
-    window.localStorage.setItem(LS_KEY, JSON.stringify(v));
-  } catch {}
-}
-
-async function fetchOnce(): Promise<Values | null> {
-  if (cached) return cached;
-  if (inflight) return inflight;
-
-  inflight = (async () => {
-    try {
-      const res = await fetchData<Values>("plans/bonus-settings/", "GET", null, false);
-      const d = res?.data;
-      const w = Number(d?.welcome_bonus);
-      const f = Number(d?.daily_free_credits);
-      if (res?.ok && Number.isFinite(w) && Number.isFinite(f)) {
-        cached = { welcome_bonus: w, daily_free_credits: f };
-        store(cached);
-        return cached;
-      }
-    } catch {
-      // Сеть недоступна — остаёмся на значениях прошлого визита (или без цифры).
-    }
-    return null;
-  })();
-
-  return inflight;
-}
-
-export function useBonusSettings(): BonusSettings {
-  const [value, setValue] = useState<Values | null>(cached);
+/**
+ * retryOn — при его смене спросим ещё раз, если сервер до сих пор не ответил (сбой при
+ * загрузке страницы). Полученный ответ повторно не запрашивается.
+ */
+export function useBonusSettings(retryOn?: unknown): BonusSettings {
+  const value = useSyncExternalStore(store.subscribe, store.snapshot, unknown);
 
   useEffect(() => {
-    if (!cached) {
-      const stored = readStored();
-      if (stored) {
-        cached = stored;
-        setValue(stored);
-      }
-    }
-    let cancelled = false;
-    fetchOnce().then((v) => {
-      if (v && !cancelled) setValue(v);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void store.refresh();
+  }, [retryOn]);
 
   return {
     welcome_bonus: value?.welcome_bonus ?? 0,

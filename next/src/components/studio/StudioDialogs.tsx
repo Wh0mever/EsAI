@@ -6,6 +6,7 @@ import { Modal } from "@/components/dialog/Dialog";
 import { rememberReturnPath } from "@/tools/authNext";
 import { needHref } from "@/lib/packagePick";
 import CreditMoney from "@/components/money/CreditMoney";
+import { authNote } from "./authNote";
 
 /**
  * Всплывающие окна студии.
@@ -103,6 +104,8 @@ export function StudioAuthDialog({
   returnTo = "/studio",
   title,
   note,
+  dailyCredits,
+  tryOnPrice,
   onSignIn,
 }: {
   open: boolean;
@@ -115,6 +118,10 @@ export function StudioAuthDialog({
   title?: string;
   /** Своё пояснение (уже переведённое) вместо текста по reason. */
   note?: string;
+  /** Дневная норма бесплатных кредитов из админки (useBonusSettings); 0 — неизвестна или выключена. */
+  dailyCredits?: number;
+  /** Цена примерки в кредитах: нормы на неё не хватает — кредиты не обещаем. */
+  tryOnPrice?: number;
   /** Перед уходом на вход: например, дописать черновик в браузер. */
   onSignIn?: () => void;
 }) {
@@ -125,12 +132,7 @@ export function StudioAuthDialog({
     tryon: "studio_ui.auth_tryon",
     render: "studio_ui.auth_render",
   }[reason];
-  const noteKey = {
-    character: "studio_ui.auth_note",
-    scene: "studio_ui.auth_note_keep",
-    tryon: "studio_ui.auth_note_tryon",
-    render: "studio_ui.auth_note_keep",
-  }[reason];
+  const { key: noteKey, count } = authNote(reason, dailyCredits, tryOnPrice);
 
   return (
     <Modal open={open} onClose={onClose} title={title || t(titleKey)} size="sm">
@@ -138,7 +140,7 @@ export function StudioAuthDialog({
         {/* Гость уже собрал ленту — главное, что ему нужно знать: она не
             пропадёт, и после входа он окажется там же. */}
         <p className="text-sm text-muted">
-          {note || t(noteKey)}
+          {note || t(noteKey, { count })}
         </p>
         <a
           href={`/auth/signin?next=${encodeURIComponent(returnTo)}`}

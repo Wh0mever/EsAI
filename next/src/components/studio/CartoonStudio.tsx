@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import VStudioShell, { useVsBreakpoint } from "@/components/vstudio/VStudioShell";
 import { useVisualViewport } from "@/components/vstudio/hooks/useVisualViewport";
+import { useBonusSettings } from "@/hooks/useBonusSettings";
 import { StudioAuthDialog, StudioPaywallDialog } from "./StudioDialogs";
 import CartoonDock from "./CartoonDock";
 import CartoonIntro from "./CartoonIntro";
@@ -68,6 +69,7 @@ function focusAddNext(ref: RefObject<HTMLElement | null>) {
 export default function CartoonStudio({ variant = "site" }: { variant?: "site" | "tg" }) {
   const { t } = useTranslation("common");
   const s = useCartoonStudio();
+  const bonus = useBonusSettings(s.dialogs.authFor);
   const { actions } = s;
   const measured = useVsBreakpoint();
   const breakpoint = variant === "tg" ? "mobile" : measured;
@@ -363,6 +365,8 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
           <StudioAuthDialog
             open={Boolean(s.dialogs.authFor)}
             reason={s.dialogs.authFor ?? "render"}
+            dailyCredits={bonus.daily_free_credits}
+            tryOnPrice={s.timeline.frameCredits}
             onClose={actions.closeAuth}
           />
           <SceneAudioDialog
