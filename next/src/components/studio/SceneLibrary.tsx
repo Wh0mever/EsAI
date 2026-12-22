@@ -395,7 +395,7 @@ export default function SceneLibrary({
       ) : (
         <ul ref={gridRef} className={GRID}>
           {presets.map((p) => (
-            <li key={p.id} className="flex min-w-0">
+            <li key={p.id} data-scene={p.id} className="flex min-w-0">
               <SceneCard
                 preset={p}
                 price={cardPrice(p)}

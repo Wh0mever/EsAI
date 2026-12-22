@@ -41,6 +41,8 @@ export type CharacterPickerProps = {
   onCreated: (c: StudioCharacter) => void;
   /** Свой герой удалён — убрать из списка. */
   onDeleted?: (id: number) => void;
+  /** Цена «Создать героя» с сервера — та же, что спишется; null — кнопка без цены. */
+  drawCredits?: number | null;
   balance: number | null;
   /** Прокручиваемый блок ленты и край, который гасить (useEdgeFade у секции: стрелки — в её шапке). */
   stripRef?: RefCallback<HTMLDivElement>;
@@ -98,6 +100,7 @@ export default function CharacterPicker({
   onPick,
   onCreated,
   onDeleted,
+  drawCredits = null,
   balance,
   stripRef,
   fade = "none",
@@ -342,7 +345,12 @@ export default function CharacterPicker({
               ) : (
                 <FiPlus aria-hidden />
               )}
-              {busy === "generate" ? t("studio_ui.drawing") : t("studio_ui.draw_btn")}
+              {/* Цена — до нажатия, как у примерки и съёмки. */}
+              {busy === "generate"
+                ? t("studio_ui.drawing")
+                : drawCredits !== null
+                  ? t("studio_ui.draw_btn_price", { credits: drawCredits })
+                  : t("studio_ui.draw_btn")}
             </button>
           </div>
         </div>

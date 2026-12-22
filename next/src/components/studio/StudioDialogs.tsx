@@ -7,6 +7,7 @@ import { rememberReturnPath } from "@/tools/authNext";
 import { needHref } from "@/lib/packagePick";
 import CreditMoney from "@/components/money/CreditMoney";
 import { authNote } from "./authNote";
+import type { ShortfallKind } from "./cartoonTypes";
 
 /**
  * Всплывающие окна студии.
@@ -23,6 +24,15 @@ import { authNote } from "./authNote";
  * прежнее — мультстудия ничего не передаёт.
  */
 
+/** Пояснение к цене: у каждой операции своё — человек узнаёт то, что нажал. */
+const SHORT_NOTE: Record<ShortfallKind, string> = {
+  scene: "studio_ui.short_note",
+  character: "studio_ui.short_note_character",
+  audio: "studio_ui.short_note_audio",
+  tryon: "studio_ui.short_note_tryon",
+  frame: "studio_ui.short_note_frame",
+};
+
 export function StudioPaywallDialog({
   open,
   required,
@@ -38,7 +48,7 @@ export function StudioPaywallDialog({
   required: number;
   balance: number;
   /** За что не хватило: у сцены и у своего героя разные цены и разный текст. */
-  kind?: "scene" | "character" | "audio";
+  kind?: ShortfallKind;
   onClose: () => void;
   /** Страница пополнения. По умолчанию — тарифы мультстудии. */
   pricingHref?: string;
@@ -57,7 +67,7 @@ export function StudioPaywallDialog({
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">
           {note ||
-            t(kind === "character" ? "studio_ui.short_note_character" : kind === "audio" ? "studio_ui.short_note_audio" : "studio_ui.short_note", {
+            t(SHORT_NOTE[kind], {
               required,
               balance,
             })}
@@ -79,7 +89,7 @@ export function StudioPaywallDialog({
 
         {/* Тарифы откроются сразу на пакете, которого хватит на эту операцию. */}
         <a
-          href={needHref(pricingHref, required, balance, kind)}
+          href={needHref(pricingHref, required, balance, kind === "tryon" || kind === "frame" ? "generation" : kind)}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent transition-colors hover:bg-accent-strong"
         >
           <FiZap />

@@ -48,6 +48,8 @@ export type CartoonModels = {
   models: CartoonModel[];
   defaults: DockDefaults;
   frame_credits: number | null;
+  /** Цена «Создать героя»; null — рисовать нечем. */
+  hero_credits?: number | null;
   pricing_mode?: string;
 };
 

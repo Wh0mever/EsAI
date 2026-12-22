@@ -31,6 +31,8 @@ export type HeroStripProps = {
   audience: Audience;
   /** Переключатель аудитории — только если есть взрослые сцены. */
   showAudience: boolean;
+  /** Цена «Создать героя»; null — ещё не известна, кнопка без цены. */
+  drawCredits: number | null;
   balance: number | null;
   sectionRef: RefObject<HTMLDivElement | null>;
   onAudience: (a: Audience) => void;
@@ -62,6 +64,7 @@ export default function HeroStrip({
   invite = null,
   audience,
   showAudience,
+  drawCredits,
   balance,
   sectionRef,
   onAudience,
@@ -200,6 +203,7 @@ export default function HeroStrip({
             onPick={onPick}
             onCreated={onCreated}
             onDeleted={onDeleted}
+            drawCredits={drawCredits}
             balance={balance}
             stripRef={attach}
             fade={fade}

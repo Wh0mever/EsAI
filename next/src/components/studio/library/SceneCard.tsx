@@ -135,6 +135,8 @@ export default function SceneCard({
           {hero && !frame && (
             <button
               type="button"
+              // Сюда ставит фокус студия, когда человек вернулся к этой сцене (studioReturn.ts).
+              data-scene-go=""
               onClick={() => onTryOn(p)}
               disabled={tryLocked}
               aria-busy={tryingOn || undefined}
@@ -159,6 +161,7 @@ export default function SceneCard({
           )}
           <button
             type="button"
+            data-scene-go=""
             onClick={() => onAdd(p)}
             disabled={addLocked}
             aria-busy={adding || undefined}

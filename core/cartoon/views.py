@@ -929,7 +929,7 @@ class CharacterGenerateView(StudioAPIView):
     """
 
     def post(self, request):
-        from ai.models import GPTModels
+        from .pricing import frame_credits, hero_model
 
         prompt = (request.data.get("prompt") or "").strip()
         if not prompt:
@@ -940,15 +940,12 @@ class CharacterGenerateView(StudioAPIView):
             return Response({"detail": f"Описание героя длиннее {HERO_PROMPT_MAX} символов — сократите"},
                             status=status.HTTP_400_BAD_REQUEST)
 
-        model = GPTModels.objects.filter(
-            openrouter_id="google/gemini-2.5-flash-image", is_active=True).first()
+        model = hero_model()
         if not model:
             return Response({"detail": "Модель для персонажей недоступна"},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-        from ai.pricing import image_credits
-
-        price = image_credits(model)
+        price = frame_credits(model)  # она же — цена на кнопке (pricing.hero_credits)
         balance = _free_balance(request.user)
         if balance < price:
             return Response({"detail": "Недостаточно кредитов", "required": price,

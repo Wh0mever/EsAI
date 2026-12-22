@@ -1,5 +1,6 @@
 import logging
 import random
+import re
 import secrets
 import json
 import time
@@ -30,6 +31,7 @@ from plans.serializers import UserSubscriptionSerializer
 from .models import User, UserQuestions, Notification, NotificationDelivery, UserMemory, WebPushSubscription
 from .services import activate_free_plan_for_user, process_free_plan_triggers
 from . import memory as memory_helpers
+from . import signin_code
 from rest_framework import generics, permissions
 from rest_framework.exceptions import NotFound
 from django.db.utils import DataError as DBDataError
@@ -205,6 +207,24 @@ def _detach_unproven_email(user, email: str) -> None:
         pass
 
 
+# Один адрес без пробелов, скобок и кавычек. «a<x@домен>» почта доставляла на x@домен, а чёрный
+# список видел домен «домен>» и пропускал его.
+_EMAIL_RE = re.compile(r'[^@\s,;:<>()\[\]"\\]+@[^@\s,;:<>()\[\]"\\]+\.[^@\s.,;:<>()\[\]"\\]{2,}')
+# Отказ именно на адрес получателя: нет такого ящика или домена (RFC 3463). Серые списки, сбой
+# или нехватка места на том же шаге к опечатке отношения не имеют.
+_NO_SUCH_ADDRESS_RE = re.compile(r"\b[45]\.1\.(?:1|2|3|10)\b")
+
+
+def _no_such_address(ex) -> bool:
+    from smtplib import SMTPRecipientsRefused
+
+    if not isinstance(ex, SMTPRecipientsRefused):
+        return False
+    replies = [text for _, text in ex.recipients.values()]
+    return any(_NO_SUCH_ADDRESS_RE.search(t.decode("utf-8", "replace") if isinstance(t, bytes) else str(t))
+               for t in replies)
+
+
 class SigninApiView(APIView):
     authentication_classes = []
     permission_classes = []
@@ -213,10 +233,10 @@ class SigninApiView(APIView):
         # Единый passwordless-вход по email (OTP). Пароль не требуется:
         # на любой корректный email отправляем код; аккаунт создаётся при
         # подтверждении кода (см. VerifyCodeApiView). Отдельной регистрации нет.
-        email = (request.data.get("email") or "").strip().lower()
-        if not email or "@" not in email or "." not in email.split("@")[-1]:
+        email = str(request.data.get("email") or "").strip().lower()
+        if not _EMAIL_RE.fullmatch(email):
             return Response(
-                {"status": "error", "message": "Введите корректный email"},
+                {"status": "error", "error_code": "bad_email", "message": "Введите корректный email"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -236,11 +256,16 @@ class SigninApiView(APIView):
                 for_login=known,
             ):
                 return Response(
-                    {"status": "error", "message": BLOCK_MESSAGE},
+                    {"status": "error", "error_code": "blocked", "message": BLOCK_MESSAGE},
                     status=status.HTTP_403_FORBIDDEN,
                 )
         except Exception:
             logger.exception("blocklist: проверка при запросе кода упала")
+
+        # Что увидит страница: сам текст, через сколько можно просить письмо снова
+        # и сколько живёт код (по этим числам она ведёт отсчёт).
+        done = {"status": "success", "message": "Код отправлен на email",
+                "retry_after": signin_code.RESEND_AFTER, "expires_in": signin_code.CODE_TTL}
 
         # === Спец-случай: тестовый аккаунт платёжной системы ===
         # У тестировщиков платёжки нет почтового ящика для этого адреса,
@@ -250,36 +275,37 @@ class SigninApiView(APIView):
         # иначе каждый «новый код» давал бы перебору свежие пять попыток.
         # Отключается через settings: TEST_LOGIN_EMAIL = "".
         if _test_login_code(email):
-            return Response(
-                {"status": "success", "message": "Код отправлен на email"},
-                status=status.HTTP_200_OK,
-            )
+            return Response(done, status=status.HTTP_200_OK)
 
-        # Анти-спам: per-email cooldown (~60с). Если код уже слался недавно —
-        # не шлём повторно, отдаём мягкую ошибку 429.
-        if cache.get(f"otp_cooldown:{email}"):
+        # Анти-спам: между письмами на один адрес — пауза. Это не ошибка человека: код у
+        # него уже есть, поэтому отказ с кодом "cooldown" — по нему страница
+        # открывает поле для кода, а не оставляет на вводе почты.
+        if not signin_code.hold(email):
             return Response(
-                {"status": "error", "message": "Код уже отправлен, подождите немного"},
+                {"status": "error", "error_code": "cooldown", "retry_after": signin_code.hold_left(email),
+                 "expires_in": signin_code.code_left(email),
+                 "message": "Код уже отправлен, подождите немного"},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
         # Отправку кода не запираем даже после чужих промахов: хозяин почты
         # должен войти всегда. Перебор держат замки на проверке кода.
-        code = str(100000 + secrets.randbelow(900000))
-
-        # Код запоминаем только когда письмо ушло: если повторная отправка
+        # Новый код запоминаем только когда письмо ушло: если повторная отправка
         # сорвалась, код из прошлого письма должен продолжать работать.
+        code, same = signin_code.pick(email)
         try:
             send_template_email(
-                subject="Код входа в EsAI",
-                template_name="verify_email.html",
-                context={"code": code, "message": "Ваш код для входа в EsAI:"},
                 recipient_list=[email],
                 kind="code",
+                **signin_code.letter(code, request.data.get("lang")),
             )
         except Exception as ex:
             from mails.broadcast import is_quota_error, mark_quota_hit
+            from mails.budget import _ADDRESS_RE
 
+            signin_code.release(email)
+            # Прошлое письмо дошло, а новое — нет: старый код всё ещё открывает вход.
+            code_alive = bool(signin_code.live_code(email))
             if is_quota_error(ex):
                 # Лимит писем у хостинга (22.12.2026: 16 таких отказов за 10 дней).
                 # Глушим рассылки, чтобы остаток лимита достался кодам входа, и
@@ -287,28 +313,30 @@ class SigninApiView(APIView):
                 mark_quota_hit()
                 logger.warning("signin: лимит исходящих писем, код не отправлен")
                 return Response(
-                    {"status": "error", "error_code": "mail_limit",
+                    {"status": "error", "error_code": "mail_limit", "code_alive": code_alive,
                      "message": "Почта сейчас перегружена, и код не ушёл. Войдите через Google "
                                 "или Telegram — кнопки ниже, или попробуйте почту через 10–15 минут."},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
-            logger.warning("signin: код не отправлен: %s", ex)
+            logger.warning("signin: код не отправлен: %s", _ADDRESS_RE.sub("…", str(ex)))
+            if _no_such_address(ex) and not code_alive:
+                # Почтовый сервер не знает такого адреса — скорее всего, опечатка.
+                return Response(
+                    {"status": "error", "error_code": "bad_email",
+                     "message": "Почта не принимает этот адрес. Проверьте, нет ли опечатки."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             return Response(
-                {"status": "error", "message": "Не удалось отправить код. Попробуйте ещё раз "
-                                               "или войдите через Google или Telegram."},
+                {"status": "error", "error_code": "mail_failed", "code_alive": code_alive,
+                 "message": "Не удалось отправить код. Попробуйте ещё раз "
+                            "или войдите через Google или Telegram."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        # Код отправлен: ставим cooldown ~60с и сбрасываем счётчик неудачных попыток,
-        # чтобы новый код начинал проверку «с чистого листа».
-        cache.set(f"email_code:{email}", code, timeout=600)
-        cache.set(f"otp_cooldown:{email}", "1", timeout=60)
-        cache.delete(f"otp_attempts:{email}")
-
-        return Response(
-            {"status": "success", "message": "Код отправлен на email"},
-            status=status.HTTP_200_OK,
-        )
+        # Письмо ушло: новый код вступает в силу и начинает проверку «с чистого
+        # листа», тот же самый — просто живёт дальше со своими попытками.
+        done["retry_after"] = signin_code.sent(email, code, same)
+        return Response(done, status=status.HTTP_200_OK)
 
 
 class VerifyCodeApiView(APIView):
@@ -322,7 +350,7 @@ class VerifyCodeApiView(APIView):
         code = str(raw_code).strip().replace(" ", "") if raw_code is not None else ""
 
         if not email or not code:
-            return Response({"error": "Email and code are required."}, status=400)
+            return Response({"error": "Введите код из письма.", "error_code": "empty_code"}, status=400)
 
         email = email.lower()
 
@@ -351,17 +379,19 @@ class VerifyCodeApiView(APIView):
             pause_left = _otp_pause_left(email)
             if pause_left:
                 return Response(
-                    {"error": OTP_PAUSE_MESSAGE.format(minutes=max(1, (pause_left + 59) // 60))},
+                    {"error": OTP_PAUSE_MESSAGE.format(minutes=max(1, (pause_left + 59) // 60)),
+                     "error_code": "pause", "retry_after": pause_left},
                     status=429,
                 )
         if int(cache.get(_otp_day_key(email, ip)) or 0) >= OTP_MAX_FAILS_PER_DAY:
-            return Response({"error": OTP_DAY_LIMIT_MESSAGE}, status=429)
+            return Response({"error": OTP_DAY_LIMIT_MESSAGE, "error_code": "day_limit"}, status=429)
         # Попытку считаем ДО сравнения: параллельные запросы иначе успевали
         # проверить больше пяти вариантов одного кода.
         attempts = _cache_incr(attempts_key, 600)
         if attempts > MAX_OTP_ATTEMPTS:
             cache.delete(f"email_code:{email}")
-            return Response({"error": OTP_TOO_MANY_MESSAGE}, status=429)
+            return Response({"error": OTP_TOO_MANY_MESSAGE, "error_code": "too_many",
+                             "retry_after": signin_code.burnt(email)}, status=429)
         cached_code = test_code or cache.get(f"email_code:{email}")
         if isinstance(cached_code, (bytes, bytearray)):
             cached_code = cached_code.decode()
@@ -376,11 +406,20 @@ class VerifyCodeApiView(APIView):
             if attempts >= MAX_OTP_ATTEMPTS:
                 # Последняя попытка на этот код ушла: код больше не годится.
                 cache.delete(f"email_code:{email}")
-                return Response({"error": OTP_TOO_MANY_MESSAGE}, status=429)
-            return Response({"error": "Неверный или просроченный код."}, status=400)
+                return Response({"error": OTP_TOO_MANY_MESSAGE, "error_code": "too_many",
+                                 "retry_after": signin_code.burnt(email)}, status=429)
+            if not cached_code:
+                # Кода уже нет: сколько ни вводи верный, вход не откроется — нужно новое письмо.
+                return Response({"error": "Срок кода вышел. Запросите новый.",
+                                 "error_code": "code_expired",
+                                 "retry_after": signin_code.hold_left(email)}, status=400)
+            # Без «Код не подошёл»: бот сам ставит эти слова перед причиной.
+            return Response({"error": "Проверьте цифры и берите код из последнего письма.",
+                             "error_code": "wrong_code",
+                             "attempts_left": MAX_OTP_ATTEMPTS - attempts}, status=400)
 
-        # Успех: удаляем код и счётчики попыток.
-        cache.delete(f"email_code:{email}")
+        # Успех: удаляем код, паузу между письмами и счётчики попыток.
+        signin_code.used(email)
         cache.delete(attempts_key)
         cache.delete(_otp_day_key(email, ip))
         cache.delete(_otp_email_fails_key(email))
@@ -404,7 +443,7 @@ class VerifyCodeApiView(APIView):
                 device=get_fingerprint(request),
                 for_login=bool(user) and not unproven,
             ):
-                return Response({"error": BLOCK_MESSAGE}, status=403)
+                return Response({"error": BLOCK_MESSAGE, "error_code": "blocked"}, status=403)
         except Exception:
             logger.exception("blocklist: проверка при подтверждении кода упала")
 
@@ -438,7 +477,7 @@ class VerifyCodeApiView(APIView):
         if user and not getattr(user, "is_active", True):
             from .blocklist import BLOCK_MESSAGE
 
-            return Response({"error": BLOCK_MESSAGE}, status=403)
+            return Response({"error": BLOCK_MESSAGE, "error_code": "blocked"}, status=403)
 
         if not getattr(user, "is_confirmed", True):
             user.is_confirmed = True

@@ -88,6 +88,7 @@ import {
   type Shortfall,
   type TimelineCharacter,
 } from "./cartoonTypes";
+import { forgetStudioReturn, readStudioReturn, rememberStudioReturn, sceneFirst } from "./studioReturn";
 import type { CatalogFacets } from "./library/CatalogFilters";
 import {
   EMPTY_TAXONOMY,
@@ -170,6 +171,8 @@ export type CartoonStudioModel = {
     invite: "hero" | "scene" | null;
     audience: Audience;
     showAudience: boolean;
+    /** Цена «Создать героя» с сервера; null — ещё не известна или рисовать нечем. */
+    drawCredits: number | null;
   };
   library: {
     /** Карточки нынешней «горсти», уже отфильтрованные. */
@@ -327,6 +330,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   // медленный мобильный интернет, а сразу полторы сотни превью — это и запросы,
   // и память телефона на ровном месте.
   const [shown, setShown] = useState(PAGE_SIZE);
+  // Сцена, на которой человек ушёл на вход или за кредитами: стоит первой, пока он не
+  // сменит подборку (studioReturn.ts).
+  const [returnScene, setReturnScene] = useState<number | null>(null);
   // Для кого снимаем. Разделов девятнадцать, героев больше двух десятков, и
   // взрослому сюжету нужен взрослый герой — поэтому один переключатель наверху
   // сужает сразу оба списка.
@@ -566,14 +572,19 @@ export function useCartoonStudio(): CartoonStudioModel {
   const tryOn: Record<number, string> = (character && framesByChar[character.id]) || {};
   const heroVideos: Record<number, string> = (character && videosByChar[character.id]) || {};
 
+  // Оба окна уводят на другую страницу — запоминаем, с чем человек вернётся. sceneId —
+  // только у примерки из каталога: ленту студия открывает сама.
+
   /** Окно входа — и отметка в воронке: это главный шаг, который мы меряем. */
-  const openAuth = (reason: AuthReason) => {
+  const openAuth = (reason: AuthReason, sceneId: number | null = null) => {
+    rememberStudioReturn(character?.id ?? null, sceneId);
     setAuthFor(reason);
     trackFunnel("studio_auth_prompt", { reason });
   };
 
   /** Окно «не хватает кредитов» — точка покупки, её тоже считаем. */
-  const openPaywall = (value: Shortfall) => {
+  const openPaywall = (value: Shortfall, sceneId: number | null = null) => {
+    rememberStudioReturn(character?.id ?? null, sceneId, project === null);
     setShortfall(value);
     trackFunnel("studio_paywall", { kind: value.kind || "scene", required: value.required });
   };
@@ -585,7 +596,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       heroRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
       return;
     }
-    await tryOnPair(preset.id, character.id);
+    await tryOnPair(preset.id, character.id, null, preset.id);
   };
 
   /** Примерка из ленты: герой — тот, что закреплён за сценой, а не выбранный сейчас. */
@@ -601,8 +612,11 @@ export function useCartoonStudio(): CartoonStudioModel {
   };
 
   /** Кадр «этот герой в этой сцене». Потом он же пойдёт первым кадром съёмки.
-   *  rowId — примеряли у строки ленты: отказ показываем у неё, а не вверху страницы. */
-  const tryOnPair = async (presetId: number, heroId: number, rowId: number | null = null) => {
+   *  rowId — примеряли у строки ленты: отказ показываем у неё, а не вверху страницы.
+   *  cardId — примеряли с карточки каталога: к ней и вернём после входа или оплаты. */
+  const tryOnPair = async (
+    presetId: number, heroId: number, rowId: number | null = null, cardId: number | null = null,
+  ) => {
     const preset = { id: presetId };
     const wanted = aspect;
     trackFunnel("studio_tryon", { preset_id: preset.id, authed });
@@ -628,11 +642,11 @@ export function useCartoonStudio(): CartoonStudioModel {
     }
     const d = res.data as ApiRefusal;
     if (d?.need_auth) {
-      openAuth("tryon");
+      openAuth("tryon", cardId);
       return;
     }
     if (d?.required) {
-      openPaywall({ required: Number(d.required), balance: Number(d.balance ?? 0), kind: "character" });
+      openPaywall({ required: Number(d.required), balance: Number(d.balance ?? 0), kind: "tryon" }, cardId);
     } else if (rowId != null) {
       // С телефона блок ошибки вверху страницы не виден — отказ рядом с кнопкой.
       noteScene(rowId, refusalMessage(d, "studio_ui.err_tryon", true));
@@ -683,7 +697,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     };
   }, [catalogOn, presets, audience, catalogFilter, popular]);
 
-  const allPresets = catalog
+  const picked = catalog
     ? catalog.list
     : activeCat === "__pick"
     ? picks
@@ -692,6 +706,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     : activeCat
     ? presets.filter((p) => p.category === activeCat && byAudience(p))
     : presets.filter(byAudience);
+  const allPresets = sceneFirst(picked, presets, returnScene);
 
   const visiblePresets = allPresets.slice(0, shown);
   const restCount = Math.max(0, allPresets.length - visiblePresets.length);
@@ -700,6 +715,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     // Список карточек сменился целиком — показ начинаем с первой горсти
     // (отметки видимости роликов сбрасывает сама библиотека сцен).
     setShown(PAGE_SIZE);
+    setReturnScene(null);
     setAudience(next);
     if (activeCat && !activeCat.startsWith("__") && next !== "all") {
       const still = presets.some((p) => p.category === activeCat && p.audience === next);
@@ -768,13 +784,30 @@ export function useCartoonStudio(): CartoonStudioModel {
       // и о 700 посетителях в день мы узнавали из чужой статистики.
       trackFunnel("studio_view", { authed: mine.ok });
 
+      // Вернулись со входа или после оплаты — к тем же герою и сцене. Ссылка на мультфильм
+      // (бот) и приглашение «загрузите фото» зовут в другое место: им не мешаем.
+      const address = new URLSearchParams(window.location.search);
+      const back = address.has("project") ? null : readStudioReturn();
+      const backScene =
+        back?.scene && address.get("start") !== "hero" && p.data?.presets?.some((x) => x.id === back.scene)
+          ? back.scene
+          : null;
+      // Язык сменили посреди работы — витрина грузится заново, а выбранный герой остаётся
+      // (с именем на новом языке).
+      const pickOnLoad = (hero: StudioCharacter | null | undefined) =>
+        setCharacter((now) => (now ? chars.find((x) => x.id === now.id) ?? now : hero ?? null));
+
       if (!mine.ok) {
         // Гость: поднимаем его ленту, если он уже начинал собирать.
         const saved = loadDraft();
-        if (saved) {
-          setDraft(saved);
-          const hero = chars.find((x) => x.id === saved.character_id);
-          if (hero) setCharacter(hero);
+        if (saved) setDraft(saved);
+        // Героем стоит последний выбранный, а не тот, с которого начали ленту.
+        const hero = chars.find((x) => x.id === back?.hero) ?? chars.find((x) => x.id === saved?.character_id);
+        pickOnLoad(hero);
+        if (backScene !== null) {
+          setReturnScene(backScene);
+          // К сцене возвращаем один раз, а герой ещё понадобится: гость может войти позже.
+          rememberStudioReturn(hero?.id ?? null);
         }
         setLoading(false);
         return;
@@ -828,24 +861,32 @@ export function useCartoonStudio(): CartoonStudioModel {
         || (wanted && mineList.find((x) => x.id === wanted))
         || (remembered && mineList.find((x) => x.id === remembered))
         || mineList.find((x) => x.scenes.length > 0);
-      if (last) {
-        showProject(last);
-        if (last.character) setCharacter(last.character);
-      }
+      // Ушли за кредитами, начав новый мультфильм, — прежний поверх него не открываем.
+      if (last && (imported || !back?.fresh)) showProject(last);
+      pickOnLoad(chars.find((x) => x.id === back?.hero) ?? last?.character);
+      if (backScene !== null) setReturnScene(backScene);
+      // Каталог или герои не пришли — вернуть не вышло: повторим после «Обновить страницу».
+      if (chars.length && p.data?.presets) forgetStudioReturn();
       setLoading(false);
       void loadBalance();
       // ?start=hero — из приветственного окна: к героям, подсказка «загрузите фото».
-      // Параметр убираем из адреса, чтобы обновление страницы не повторяло подсказку.
+      // Оба параметра убираем из адреса: обновление страницы повторяло бы подсказку, а с
+      // ?project= оно и «назад» с тарифов открывали бы мультфильм из ссылки, а не тот, что
+      // был на экране (его помнит rememberProject).
       try {
         const params = new URLSearchParams(window.location.search);
-        if (params.get("start") === "hero") {
-          params.delete("start");
+        const toHeroes = params.get("start") === "hero";
+        if (toHeroes || params.has("project")) {
+          if (toHeroes) params.delete("start");
+          params.delete("project");
           const rest = params.toString();
           window.history.replaceState(
             window.history.state,
             "",
             window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash,
           );
+        }
+        if (toHeroes) {
           setInvite("hero");
           window.setTimeout(
             () => heroRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
@@ -855,7 +896,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       } catch {
         // адрес не трогаем — студия открывается как обычно
       }
-      if (imported) {
+      if (imported && backScene === null) {
         window.setTimeout(
           () => timelineRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
           400
@@ -866,6 +907,18 @@ export function useCartoonStudio(): CartoonStudioModel {
       alive = false;
     };
   }, [loadBalance, i18n.language, showProject, t]);
+
+  // Вернулись к сцене, на которой остановились: показываем её и ставим фокус на
+  // «Посмотреть героя в сцене» — осталось нажать. Сами не нажимаем: это кредиты.
+  useEffect(() => {
+    if (loading || returnScene === null) return;
+    const timer = window.setTimeout(() => {
+      const card = libraryRef.current?.querySelector<HTMLElement>(`[data-scene="${returnScene}"]`);
+      card?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      card?.querySelector<HTMLElement>("[data-scene-go]")?.focus({ preventScroll: true });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [loading, returnScene]);
 
   // Модели дока с ценами сцен. Открыты всем: гость видит цены до входа.
   // modelsTry — «Повторить» на кнопке модели, если список не пришёл.
@@ -1220,7 +1273,7 @@ export function useCartoonStudio(): CartoonStudioModel {
     }
     const d = res.data as ApiRefusal;
     if (d?.required) {
-      openPaywall({ required: Number(d.required), balance: Number(d.balance ?? 0), kind: "character" });
+      openPaywall({ required: Number(d.required), balance: Number(d.balance ?? 0), kind: "frame" });
     } else {
       // Кадр жали у строки ленты — и отказ там же.
       noteScene(scene.id, refusalMessage(d, "studio_ui.err_tryon", true));
@@ -1235,7 +1288,11 @@ export function useCartoonStudio(): CartoonStudioModel {
     trackFunnel("studio_hero_pick", { character_id: c.id, authed });
     // Первый выбранный герой становится героем мультфильма — с ним проект
     // переедет после входа. Дальше у каждой сцены свой.
-    if (!authed) updateDraft((d) => ({ ...d, character_id: d.character_id ?? c.id }));
+    // Последнего запоминаем отдельно: войти гость может и по ссылке в шапке, без окна.
+    if (!authed) {
+      updateDraft((d) => ({ ...d, character_id: d.character_id ?? c.id }));
+      rememberStudioReturn(c.id);
+    }
   };
 
   /** Снимать гость не может — это деньги и аккаунт. Здесь и просим войти. */
@@ -2001,6 +2058,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       invite,
       audience,
       showAudience: presets.some((p) => p.audience === "adults"),
+      drawCredits: models?.hero_credits ?? null,
     },
     library: {
       presets: visiblePresets,
@@ -2108,17 +2166,22 @@ export function useCartoonStudio(): CartoonStudioModel {
       clearError: () => setError(""),
       pickAudience,
       pickHero,
-      heroCreated: (c) => setCharacters((prev) => [c, ...prev]),
+      heroCreated: (c) => {
+        setCharacters((prev) => [c, ...prev]);
+        void loadBalance(); // нарисованный герой стоит кредитов
+      },
       heroDeleted: (id) => {
         setCharacters((prev) => prev.filter((c) => c.id !== id));
         if (character?.id === id) setCharacter(null);
       },
       pickCategory: (slug) => {
         setShown(PAGE_SIZE);
+        setReturnScene(null);
         setActiveCat(slug);
       },
       filterCatalog: (f) => {
         setShown(PAGE_SIZE);
+        setReturnScene(null);
         setCatalogFilter(f);
       },
       showMore: () => setShown((n) => n + PAGE_SIZE),
@@ -2146,9 +2209,16 @@ export function useCartoonStudio(): CartoonStudioModel {
       dismissNotices,
       dismissDockError: () => setDockError(""),
       openAuth,
-      closeAuth: () => setAuthFor(null),
+      closeAuth: () => {
+        setAuthFor(null);
+        // «Позже»: к сцене не возвращаем, а выбранный герой после входа пригодится.
+        rememberStudioReturn(character?.id ?? null);
+      },
       openPaywall,
-      closePaywall: () => setShortfall(null),
+      closePaywall: () => {
+        setShortfall(null);
+        forgetStudioReturn();
+      },
       closeAudio: () => setAudioScene(null),
       audioChanged: () => {
         void loadBalance();

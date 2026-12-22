@@ -82,7 +82,9 @@ export type PickNext =
 export type Audience = "all" | "kids" | "adults";
 
 /** Не хватило кредитов: цена, баланс и на что (окно покупки пишет своё пояснение). */
-export type Shortfall = { required: number; balance: number; kind?: "scene" | "character" | "audio" };
+/** За что не хватило кредитов: съёмка сцены, свой герой, звук, герой в сцене, кадр своей сцены. */
+export type ShortfallKind = "scene" | "character" | "audio" | "tryon" | "frame";
+export type Shortfall = { required: number; balance: number; kind?: ShortfallKind };
 
 /** Ответ сервера с отказом: текст и, если не хватило кредитов, цена и баланс.
  *  need_auth — гостю нужен вход (примерка). */

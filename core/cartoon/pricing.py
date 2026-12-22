@@ -167,6 +167,24 @@ def frame_credits(image_model) -> int:
     return image_credits(image_model)
 
 
+# Какой моделью рисуется герой по описанию («Создать героя»).
+HERO_MODEL = "google/gemini-2.5-flash-image"
+
+
+def hero_model():
+    """Модель героя по описанию; None — выключена в админке, рисовать нечем."""
+    from ai.models import GPTModels
+
+    return GPTModels.objects.filter(openrouter_id=HERO_MODEL, is_active=True).first()
+
+
+def hero_credits() -> int | None:
+    """Цена на кнопке «Создать героя». Та же формула, что при списании
+    (views.CharacterGenerateView); None — рисовать нечем, кнопка без цены."""
+    model = hero_model()
+    return frame_credits(model) if model is not None else None
+
+
 def scene_video_credits(preset, *, aspect: str | None = None) -> int:
     """Видео-часть сцены — ровно то, что списывается после готового ролика.
 

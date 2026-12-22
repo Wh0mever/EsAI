@@ -243,6 +243,34 @@ export default function ModelSelector({ value, onChange, className }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Оплатили в этой же вкладке (QR, криптовалюта) — премиум-модели открылись, а список
+  // был прежним, с замками, до перезагрузки страницы. Замков нет — перечитывать нечего.
+  const hasLocked = models.some((m) => m.locked);
+  useEffect(() => {
+    if (!hasLocked) return;
+    let cancelled = false;
+    const reload = async () => {
+      const res = await fetchData<AiModel[]>("ai/models/", "GET", null, true);
+      // Не ответили или пришло пустое — остаёмся с прежним списком: он рабочий.
+      if (cancelled || !res.ok || !Array.isArray(res.data) || res.data.length === 0) return false;
+      setModels([...res.data].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)));
+      return !res.data.some((m) => m.locked);
+    };
+    const onBalance = () => void reload();
+    window.addEventListener("balance:refresh", onBalance);
+    // Окно оплаты можно закрыть до зачисления, и события тогда не будет. Поэтому с замками
+    // спрашиваем и при открытии выбора: сняты — оплата дошла, пусть обновится и баланс в шапке.
+    if (open) {
+      void reload().then((paid) => {
+        if (paid) window.dispatchEvent(new CustomEvent("balance:refresh"));
+      });
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener("balance:refresh", onBalance);
+    };
+  }, [hasLocked, open]);
+
   // Подсказка о замене висит 10 секунд или до первого открытия выбора.
   useEffect(() => {
     if (!goneNote) return;

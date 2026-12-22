@@ -12,6 +12,8 @@ type Props = {
   children: React.ReactNode;
   disabled?: boolean;
   loadingLabel?: React.ReactNode;
+  /** Не показывать подсказки браузера («Заполните это поле»): ошибки пишет сама страница. */
+  noValidate?: boolean;
 };
 
 export default function SmartForm({
@@ -21,6 +23,7 @@ export default function SmartForm({
   children,
   disabled = false,
   loadingLabel,
+  noValidate,
 }: Props) {
   const [loading, setLoading] = useState(false);
 
@@ -39,7 +42,7 @@ export default function SmartForm({
   };
 
   return (
-    <form onSubmit={handle} className={className}>
+    <form onSubmit={handle} className={className} noValidate={noValidate}>
       <fieldset disabled={loading || disabled} className="w-full">
         <div className="flex flex-col gap-8">{children}</div>
         <Button

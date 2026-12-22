@@ -19,7 +19,7 @@ FIELDS = ("video_model", "resolution", "duration")
 
 # Список моделей дока считается сотнями цен — держим его в кэше. Ключ через
 # ai.pricing.cache_key: сохранение цен, моделей или пакетов сбрасывает его сразу.
-MODELS_CACHE_NAME = "cartoon:models:v1"
+MODELS_CACHE_NAME = "cartoon:models:v2"  # v2 — с ценой героя (hero_credits)
 MODELS_CACHE_S = 600
 MODELS_CACHE_DEGRADED_S = 60
 
@@ -316,7 +316,8 @@ def _models_base(memo: dict | None) -> dict:
                 continue
             rows.append(row)
     base = {"models": rows, "defaults": defaults_json(memo),
-            "frame_credits": pricing.frame_credits(ref.image_model) if ref is not None else None}
+            "frame_credits": pricing.frame_credits(ref.image_model) if ref is not None else None,
+            "hero_credits": pricing.hero_credits()}
     try:
         cache.set(key, base, MODELS_CACHE_DEGRADED_S if degraded else MODELS_CACHE_S)
     except Exception:
@@ -331,7 +332,8 @@ def models_payload(aspect: str, *, memo: dict | None = None) -> dict:
     aspect; price.by_aspect — то же для каждого формата мультстудии, чтобы смена
     формата не требовала нового запроса. Готовый кадр в запасе — минус
     frame_credits. Цены нет (markup без себестоимости) — ключа price нет,
-    price_from null и price_unavailable.
+    price_from null и price_unavailable. hero_credits — цена «Создать героя»
+    (null — рисовать нечем).
     """
     from ai.pricing import pricing_mode
 
@@ -354,6 +356,7 @@ def models_payload(aspect: str, *, memo: dict | None = None) -> dict:
         models.append(out)
     return {"aspect_ratio": aspect, "aspects": list(pricing.STUDIO_ASPECTS), "models": models,
             "defaults": base["defaults"], "frame_credits": base["frame_credits"],
+            "hero_credits": base["hero_credits"],
             "pricing_mode": pricing_mode()}
 
 

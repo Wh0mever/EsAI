@@ -173,6 +173,28 @@ class ModelsEndpointTests(DockBase):
         self.assertEqual(body["frame_credits"], 7)
         self.assertEqual(body["pricing_mode"], "markup")
 
+    def test_hero_price_is_what_drawing_a_hero_costs(self):
+        """Число на кнопке «Создать героя» — ровно то, что просит сервер при запуске."""
+        shown = self.get()["hero_credits"]
+        poor = _client(_user("hero-price@example.com", 0))
+        r = poor.post("/api/cartoon/characters/generate/", {"prompt": "рыжий кот"}, format="json")
+        self.assertEqual((r.status_code, r.json()["required"]), (402, shown))
+        # Цена модели изменилась в админке — кнопка узнаёт об этом сразу.
+        nano = self.models[NANO]
+        nano.unit_cost_usd = Decimal("0.078")
+        nano.save(update_fields=["unit_cost_usd"])
+        pricing.invalidate_price_caches()
+        again = self.get()["hero_credits"]
+        self.assertGreater(again, shown)
+        r = poor.post("/api/cartoon/characters/generate/", {"prompt": "рыжий кот"}, format="json")
+        self.assertEqual(r.json()["required"], again)
+
+    def test_no_hero_price_when_there_is_nothing_to_draw_with(self):
+        self.models[NANO].is_active = False
+        self.models[NANO].save(update_fields=["is_active"])
+        pricing.invalidate_price_caches()
+        self.assertIsNone(self.get()["hero_credits"])
+
     def test_caps_come_from_the_catalogue(self):
         by_id = {m["id"]: m for m in self.get()["models"]}
         self.assertEqual(by_id[MINI]["caps"]["resolutions"], ["480p", "720p"])

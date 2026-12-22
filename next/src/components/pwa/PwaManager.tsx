@@ -78,6 +78,15 @@ function isStudioPath(pathname: string | null): boolean {
 }
 
 /**
+ * Страницы ради одной кнопки, и она внизу экрана: «Скачать файл» на /save, «Получить
+ * код» и «Войти» на входе. На айфоне подсказка всплывала через 3,5 секунды и
+ * закрывала их, пока человек вводил почту.
+ */
+function isOneButtonPath(pathname: string | null): boolean {
+  return pathname === "/save" || Boolean(pathname?.startsWith("/auth/"));
+}
+
+/**
  * PwaManager — registers the service worker and renders the brand-styled
  * "Install app" banner (beforeinstallprompt on Android/Chrome, manual hint on iOS).
  * Mounted once in the root layout. Renders nothing until something is actionable.
@@ -196,8 +205,7 @@ export default function PwaManager() {
     }
   }, [deferred]);
 
-  // /save открывают ради одной кнопки «Скачать файл» — подсказка снизу закрыла бы её.
-  if ((!showBanner && !showIosHint) || isStudioPath(pathname) || pathname === "/save") return null;
+  if ((!showBanner && !showIosHint) || isStudioPath(pathname) || isOneButtonPath(pathname)) return null;
 
   // На страницах чата баннер внизу закрывал поле ввода (особенно iOS-подсказка,
   // которая всплывает сама через 3.5 с) — там показываем его сверху, под шапкой.

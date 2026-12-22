@@ -1,11 +1,10 @@
 "use client";
 
 import "@/assets/style.scss";
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import Cookies from "js-cookie";
 import { Alert } from "@/components/ui/alert/Alert";
-import { Field } from "@/components/ui/inputs/Inputs";
 import NextLink from "@/components/ui/nextLink/NextLink";
 import EsaiLogo from "@/components/brand/EsaiLogo";
 import { fetchData } from "@/tools/fetchData";
@@ -15,6 +14,20 @@ import PromoInviteBanner from "@/components/auth/PromoInviteBanner";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
 import { trackRegistration } from "@/tools/analytics";
 import { deviceKeyHeader } from "@/tools/deviceKey";
+import { apiLang } from "@/lib/apiLang";
+import {
+	afterConfirm,
+	afterRequest,
+	cleanCode,
+	cleanEmail,
+	clock,
+	forgetSentCode,
+	loadSentCode,
+	saveSentCode,
+	secondsLeft,
+	sentCodeAfter,
+	type Verdict,
+} from "@/lib/auth/otp";
 import { rememberReturnPath, takeReturnPath } from "@/tools/authNext";
 import { markWelcome } from "@/components/onboarding/welcomeFlag";
 
@@ -25,8 +38,15 @@ import { markWelcome } from "@/components/onboarding/welcomeFlag";
 const AFTER_SIGNUP = "/";
 const AFTER_LOGIN = "/";
 
-const INPUT_CLASS =
-	"w-full rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted-2 text-sm px-4 py-3 focus:border-accent focus:outline-none transition-colors";
+// На телефоне — 16 px: от меньшего шрифта iPhone приближает страницу под поле, и «Войти»
+// уезжает за край. Ошибку видно и по рамке.
+const FIELD_CLASS =
+	"w-full rounded-xl bg-surface-2 border border-border text-foreground placeholder:text-muted-2 text-sm max-sm:text-base px-4 py-3 focus:border-accent focus:outline-none transition-colors aria-invalid:border-status-fail";
+// Строчные кнопки под формой: 44 px под палец.
+// !text-muted: цвет text-accent задан сильнее обычных классов (globals.css), и кнопка с
+// отсчётом выглядела бы нажимаемой.
+const LINK_CLASS =
+	"min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-accent underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:!text-muted disabled:no-underline";
 
 function signin(response: any, setResponseData: any, t: any) {
 	// Безопасный гард: не деструктурируем data вслепую — при ошибочном payload это крашит.
@@ -76,23 +96,45 @@ function signin(response: any, setResponseData: any, t: any) {
 }
 
 export default function SignIn() {
-	const { t } = useTranslation("common");
+	const { t, i18n } = useTranslation("common");
 	// Размер приветственного бонуса берём из админки, а не хардкодим в тексте.
 	const bonus = useBonusSettings();
 	// 2-шаговый email-OTP без пароля: request (ввод email) -> verify (ввод кода)
 	const [step, setStep] = useState<"request" | "verify">("request");
-	const [formState, setFormState] = useState<{ email?: string }>({});
+	const [email, setEmail] = useState("");
+	const [code, setCode] = useState("");
+	// Что сказать под полем. Слова стоят, пока человек не сделает следующий шаг:
+	// окошко сверху пропадало раньше, чем его успевали прочесть.
+	const [note, setNote] = useState<Verdict | null>(null);
+	// Когда можно просить письмо снова. Считаем от часов, а не от числа тиков: пока
+	// человек читает почту, браузер почти не будит эту вкладку.
+	const [retryAt, setRetryAt] = useState(0);
+	const [now, setNow] = useState(0);
+	const [busy, setBusy] = useState<"" | "form" | "resend">("");
+	const emailRef = useRef<HTMLInputElement | null>(null);
+	const codeRef = useRef<HTMLInputElement | null>(null);
+	const resendRef = useRef<HTMLButtonElement | null>(null);
 	// Необязательный промокод: сохраняем в cookie esai_promo (30 дней) до отправки
 	// формы — бэк активирует его при создании аккаунта. Не влияет на сам вход.
 	const [promo, setPromo] = useState("");
 	const [responseData, setResponseData] = useState<any>(null);
 	const [showAlert, setShowAlert] = useState(false);
+	// Одна и та же функция: с новой окошко начинало свои 9 секунд заново при каждом тике отсчёта.
+	const closeAlert = useCallback(() => setShowAlert(false), []);
 	const [alertTitle, setAlertTitle] = useState(t("status.success"));
 	const [alertMessage, setAlertMessage] = useState("");
 	const [alertType, setAlertType] = useState<"success" | "error" | "info" | "warning">("info");
 	// Вход через Google или Telegram не удался — сервер вернул сюда с ?error=. Раньше страница
 	// молчала, и человек не понимал, почему снова на входе.
-	const [socialFailed, setSocialFailed] = useState(false);
+	const [socialFailed, setSocialFailed] = useState<"failed" | "blocked" | null>(null);
+
+	/** Курсор — в поле или на кнопку. С паузой: на время запроса форма выключена, и фокус бы не встал. */
+	const focusOn = (ref: RefObject<HTMLInputElement | HTMLButtonElement | null>, select = false) => {
+		window.setTimeout(() => {
+			ref.current?.focus();
+			if (select && ref.current instanceof HTMLInputElement) ref.current.select();
+		}, 60);
+	};
 
 	// Реф-код из ?ref → cookie esai_ref (на случай прямой ссылки /auth/signin?ref=).
 	// Основной путь ставит cookie на /auth/signup, но дублируем для надёжности.
@@ -106,7 +148,18 @@ export default function SignIn() {
 			const next = params.get("next");
 			if (next) rememberReturnPath(next);
 			const error = params.get("error");
-			if (error === "social_login_failed" || error === "link_failed") setSocialFailed(true);
+			if (error === "social_login_failed" || error === "link_failed") setSocialFailed("failed");
+			if (error === "blocked") setSocialFailed("blocked");
+			// Код уже просили, а страницу обновили или закрыли, пока искали письмо: сразу
+			// показываем поле для кода. Раньше оно пропадало, и вписать код было некуда.
+			const sent = loadSentCode();
+			if (sent) {
+				setEmail(sent.email);
+				setRetryAt(sent.retryAt);
+				setNow(Date.now());
+				setStep("verify");
+				focusOn(codeRef);
+			}
 			// Промокод: из ?promo или ранее сохранённой cookie → префилл поля.
 			const promoParam = params.get("promo");
 			const saved = Cookies.get("esai_promo");
@@ -138,10 +191,13 @@ export default function SignIn() {
 				? {
 						status: "error",
 						title: t("status.error"),
-						message: t("auth.social_failed", {
-							defaultValue:
-								"Не получилось войти через Google или Telegram. Попробуйте ещё раз или войдите кодом на почту.",
-						}),
+						message:
+							socialFailed === "blocked"
+								? t("auth.blocked")
+								: t("auth.social_failed", {
+										defaultValue:
+											"Не получилось войти через Google или Telegram. Попробуйте ещё раз или войдите кодом на почту.",
+									}),
 					}
 				: null);
 		if (data) {
@@ -162,63 +218,142 @@ export default function SignIn() {
 		}
 	}, [responseData, socialFailed, t]);
 
-	const onSubmit = async (data: any) => {
-		// Шаг 1 — запрос кода: POST users/signin/ { email }
-		if (step === "request") {
-			const email = data.email;
-			setFormState({ email });
-			// X-Device-Key — постоянный UUID устройства. Нужен для блокировок:
-			// по нему видно, что «новый» пользователь заходит с устройства, где
-			// уже заводили аккаунт.
-			const response = await fetchData("users/signin/", "POST", { email }, false, deviceKeyHeader()).catch((error) => ({
-				data: { status: "error", message: error.message },
-			}));
-			if (response?.data?.status === "success") {
-				setStep("verify");
-				setResponseData({
-					status: "info",
-					title: t("status.code_sent"),
-					message: t("status_extended.check_email"),
-				});
-			} else if (response?.data?.status === "authenticated") {
-				// На случай, если бэк сразу авторизует (например доверенная сессия)
-				signin(response, setResponseData, t);
-			} else {
-				setResponseData({
-					status: "error",
-					title: t("status.error"),
-					// Почта хостинга исчерпала часовой лимит: говорим на языке человека и сразу
-					// называем вход, который работает. Остальное сервер объясняет сам.
-					message:
-						response?.data?.error_code === "mail_limit"
-							? t("status_extended.mail_limit")
-							: response?.data?.message || t("status_extended.error"),
-				});
-			}
+	const left = step === "verify" ? secondsLeft(retryAt, now) : 0;
+	const waiting = left > 0;
+	useEffect(() => {
+		if (!waiting) return;
+		const timer = window.setInterval(() => setNow(Date.now()), 1000);
+		return () => window.clearInterval(timer);
+	}, [waiting]);
+
+	// Вошли: страница вот-вот уйдёт, и второе нажатие спросило бы уже использованный код.
+	const done = responseData?.status === "success";
+
+	/** Попросить письмо с кодом: первый раз или «Отправить ещё раз». */
+	const requestCode = async (address: string) => {
+		// X-Device-Key — постоянный UUID устройства. Нужен для блокировок: по нему видно,
+		// что «новый» пользователь заходит с устройства, где уже заводили аккаунт.
+		const response = await fetchData(
+			"users/signin/",
+			"POST",
+			{ email: address, lang: apiLang(i18n.language) },
+			false,
+			deviceKeyHeader(),
+		);
+		if (response.data?.status === "authenticated") {
+			// На случай, если бэк сразу авторизует (например доверенная сессия)
+			signin(response, setResponseData, t);
+			return;
 		}
-		// Шаг 2 — подтверждение кода: POST users/signin/confirm/ { email, code }
-		if (step === "verify") {
-			const response = await fetchData(
-				"users/signin/confirm/",
-				"POST",
-				{ email: formState.email, code: data.code },
-				false,
-				deviceKeyHeader(),
-			).catch((error) => ({ data: { status: "error", message: error.message } }));
-			if (response?.data?.status === "authenticated") {
-				signin(response, setResponseData, t);
-			} else {
-				// 429 — замок от перебора (подождать / завтра): «код неверен» тут неправда,
-				// и верный код человек вводил бы снова и снова. Причину сервер пишет в error.
-				const locked = "status" in response && response.status === 429 ? response.data?.error : "";
-				setResponseData({
-					status: "error",
-					title: t("status.error"),
-					message: response?.data?.message || locked || t("status_extended.invalid_code"),
-				});
-			}
+		const verdict = afterRequest(response, step);
+		const at = Date.now();
+		const retry = verdict.retryAfter === undefined ? retryAt : at + verdict.retryAfter * 1000;
+		setNow(at);
+		setRetryAt(retry);
+		setEmail(address);
+		setNote(verdict.key ? verdict : null);
+		if (verdict.step === "verify") {
+			saveSentCode(sentCodeAfter(address, verdict, loadSentCode(at), at, retry));
+			if (verdict.sent) setCode("");
+			setStep("verify");
+			focusOn(codeRef);
+		} else {
+			forgetSentCode();
+			setStep("request");
+			// Дело не в адресе (почта отказала, нет связи) — поле не трогаем: клавиатура
+			// телефона закрыла бы и слова, и кнопки Google и Telegram.
+			if (verdict.invalid) focusOn(emailRef, true);
 		}
 	};
+
+	/** Проверить код: POST users/signin/confirm/ { email, code } */
+	const confirmCode = async (digits: string) => {
+		const response = await fetchData("users/signin/confirm/", "POST", { email, code: digits }, false, deviceKeyHeader());
+		if (response.data?.status === "authenticated") {
+			forgetSentCode();
+			setNote(null);
+			signin(response, setResponseData, t);
+			return;
+		}
+		const verdict = afterConfirm(response);
+		setNote(verdict);
+		if (verdict.dead) {
+			// Этот код уже не сработает — следующий шаг один: новое письмо. Ждать его, бывает,
+			// меньше, чем шёл отсчёт: после последней попытки пауза короче.
+			const at = Date.now();
+			const retry = verdict.retryAfter === undefined ? retryAt : at + verdict.retryAfter * 1000;
+			const known = loadSentCode(at);
+			if (known) saveSentCode({ ...known, retryAt: retry });
+			setCode("");
+			setNow(at);
+			setRetryAt(retry);
+			focusOn(resendRef);
+		} else if (verdict.invalid) {
+			focusOn(codeRef, true);
+		}
+	};
+
+	const onSubmit = async (data: any) => {
+		if (busy || done) return;
+		setBusy("form");
+		try {
+			if (step === "request") {
+				// Значение — из самой формы: подсказка браузера могла вписать его мимо нас.
+				const address = cleanEmail(data.email);
+				if (!address) {
+					// Пустое поле и опечатку видно сразу. Раньше их отвечал сервер — окошком
+					// вверху, которое на телефоне закрывала клавиатура.
+					const key = String(data.email || "").trim() ? "auth.email_bad" : "auth.email_empty";
+					setNote({ step: "request", key, tone: "error", invalid: true });
+					focusOn(emailRef);
+					return;
+				}
+				await requestCode(address);
+			} else {
+				const digits = cleanCode(data.code);
+				if (!digits) {
+					setNote({ step: "verify", key: "auth.code_empty", tone: "error", invalid: true });
+					focusOn(codeRef);
+					return;
+				}
+				await confirmCode(digits);
+			}
+		} finally {
+			setBusy("");
+		}
+	};
+
+	const resend = async () => {
+		if (busy || waiting || done) return;
+		setBusy("resend");
+		try {
+			await requestCode(email);
+		} finally {
+			setBusy("");
+		}
+	};
+
+	/** «Изменить почту»: обратно к адресу, прежний — в поле, поправить одну букву. */
+	const changeEmail = () => {
+		forgetSentCode();
+		setCode("");
+		setNote(null);
+		setStep("request");
+		focusOn(emailRef, true);
+	};
+
+	// Начали исправлять — прежняя ошибка уже не про то, что в поле.
+	const clearError = () => setNote((n) => (n?.tone === "error" ? null : n));
+
+	const noteLine = note?.key && (
+		<p
+			id="signin-note"
+			role={note.tone === "error" ? "alert" : "status"}
+			className={`text-sm leading-snug ${note.tone === "error" ? "text-status-fail" : "text-muted"}`}
+		>
+			{t(note.key, note.values)}
+		</p>
+	);
 
 	return (
 		<div className="w-full flex flex-col gap-7">
@@ -227,7 +362,7 @@ export default function SignIn() {
 				title={alertTitle}
 				message={alertMessage}
 				type={alertType}
-				onClose={() => setShowAlert(false)}
+				onClose={closeAlert}
 				position="top"
 				offset={20}
 				autoClose
@@ -277,6 +412,9 @@ export default function SignIn() {
 				submitLabel={step === "request" ? t("auth.get_code", { defaultValue: "Получить код" }) : t("auth.login", { defaultValue: "Войти" })}
 				loadingLabel={t("status.loading")}
 				className="w-full flex flex-col gap-4"
+				disabled={done || busy === "resend"}
+				// Об ошибке говорим сами, под полем и на языке сайта, а не подсказкой браузера.
+				noValidate
 			>
 				{step === "request" && (
 					<>
@@ -284,7 +422,22 @@ export default function SignIn() {
 							<label htmlFor="email" className="text-sm text-muted">
 								{t("auth.email")} <span className="text-accent">*</span>
 							</label>
-							<Field className={INPUT_CLASS} type="email" name="email" placeholder={t("auth.enter_email")} id="email" />
+							<input
+								ref={emailRef}
+								id="email"
+								name="email"
+								type="email"
+								className={FIELD_CLASS}
+								defaultValue={email}
+								onChange={clearError}
+								placeholder={t("auth.enter_email")}
+								autoComplete="email"
+								autoCapitalize="none"
+								spellCheck={false}
+								aria-invalid={note?.invalid || undefined}
+								aria-describedby={noteLine ? "signin-note" : undefined}
+							/>
+							{noteLine}
 						</div>
 						{/* Необязательный промокод. Значение хранится вне SmartForm (в cookie),
 						    поэтому name не задаём — чтобы не попасть в payload входа. */}
@@ -295,7 +448,7 @@ export default function SignIn() {
 							<input
 								id="promo"
 								type="text"
-								className={`${INPUT_CLASS} uppercase`}
+								className={`${FIELD_CLASS} uppercase`}
 								value={promo}
 								onChange={(e) => onPromoChange(e.target.value)}
 								placeholder={t("auth.promo_ph", { defaultValue: "Введите промокод" })}
@@ -309,14 +462,57 @@ export default function SignIn() {
 						<label htmlFor="code" className="text-sm text-muted">
 							{t("auth.enter_code")} <span className="text-accent">*</span>
 						</label>
-						<p className="text-xs text-muted-2">
-							{t("auth.code_sent_to", { defaultValue: "Код отправлен на email" })}
-							{formState.email ? ` ${formState.email}` : ""}
+						<p id="code-sent-to" className="text-xs text-muted [overflow-wrap:anywhere]">
+							{t("auth.code_sent_to", { defaultValue: "Код отправлен на email" })} {email}
 						</p>
-						<Field className={`${INPUT_CLASS} tracking-[0.4em] text-center`} type="text" name="code" placeholder="XXXXXX" id="code" />
+						{/* Цифровая клавиатура и подсказка кода из письма — у телефона. Длину не
+						    ограничиваем: у тестового входа платёжной системы код длиннее. */}
+						<input
+							ref={codeRef}
+							id="code"
+							name="code"
+							type="text"
+							className={`${FIELD_CLASS} text-center tracking-[0.4em] placeholder:tracking-normal`}
+							value={code}
+							onChange={(e) => {
+								setCode(cleanCode(e.target.value));
+								clearError();
+							}}
+							placeholder={t("auth.code_ph")}
+							inputMode="numeric"
+							autoComplete="one-time-code"
+							enterKeyHint="go"
+							aria-invalid={note?.invalid || undefined}
+							aria-describedby={noteLine ? "signin-note code-sent-to code-hint" : "code-sent-to code-hint"}
+						/>
+						{noteLine}
+						<p id="code-hint" className="text-xs text-muted">
+							{t("auth.code_hint")}
+						</p>
 					</div>
 				)}
 			</SmartForm>
+
+			{step === "verify" && !done && (
+				<div className="-mt-4 flex flex-col items-center sm:flex-row sm:justify-center">
+					<button
+						ref={resendRef}
+						type="button"
+						onClick={() => void resend()}
+						disabled={waiting || busy !== ""}
+						className={`${LINK_CLASS} tabular-nums`}
+					>
+						{busy === "resend"
+							? t("auth.resending")
+							: waiting
+								? t("auth.resend_in", { time: clock(left) })
+								: t("auth.resend")}
+					</button>
+					<button type="button" onClick={changeEmail} disabled={busy !== ""} className={LINK_CLASS}>
+						{t("auth.change_email")}
+					</button>
+				</div>
+			)}
 
 			{/* Подпись: аккаунт создаётся автоматически при первом входе. Без ссылок на регистрацию/сброс пароля. */}
 			<p className="text-center text-xs text-muted-2">

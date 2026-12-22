@@ -216,6 +216,7 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             invite={s.heroes.invite}
             audience={s.heroes.audience}
             showAudience={s.heroes.showAudience}
+            drawCredits={s.heroes.drawCredits}
             balance={s.balance}
             sectionRef={s.refs.heroes}
             onAudience={actions.pickAudience}
