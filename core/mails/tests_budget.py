@@ -146,6 +146,36 @@ class MailBudgetTests(TestCase):
         self.assertEqual(len(mail.outbox), 2)  # 2 письма + 2 кода = 4, дальше место только кодам
 
     @mock.patch("mails.broadcast._queue_tick")
+    def test_two_mailings_waking_together_take_one_place(self, queue):
+        """22.12.2026, 15:17: две рассылки проснулись в одну секунду и заняли два места вместо одного."""
+        first, second = self._running(2), self._running(2)
+        real = bc.build_message
+
+        def build(b, *args, **kwargs):
+            if b.pk == first.pk:  # первая ещё отправляет, а второй воркер уже взялся за вторую
+                self.assertEqual(bc.tick(second.pk), "continue")
+                self.assertEqual(queue.call_args.args, (second.pk, bc.TICK_SECONDS))
+            return real(b, *args, **kwargs)
+
+        with mock.patch("mails.broadcast.build_message", side_effect=build):
+            self.assertEqual(bc.tick(first.pk), "continue")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(second.recipients.filter(status="pending").count(), 2)
+        # Через минуту вторая видит занятый час и ждёт следующего, а не шлёт вдогонку.
+        self.assertEqual(bc.tick(second.pk), "continue")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertGreater(queue.call_args.args[1], 50 * 60)
+
+    @mock.patch("mails.broadcast._queue_tick")
+    def test_failed_batch_frees_the_place_for_other_mailings(self, queue):
+        first, second = self._running(1), self._running(1)
+        with mock.patch("mails.broadcast.build_message", side_effect=smtplib.SMTPServerDisconnected("обрыв")):
+            bc.tick(first.pk)
+        self.assertIsNone(cache.get(bc.EMAIL_LOCK))
+        self.assertEqual(bc.tick(second.pk), "done")
+        self.assertEqual(len(mail.outbox), 1)
+
+    @mock.patch("mails.broadcast._queue_tick")
     def test_stale_auto_reminder_is_skipped(self, queue):
         cfg = AutoMailing.objects.create(kind=AutoMailing.KIND_IDLE_NEWCOMER, is_enabled=True)
         b = self._running(3, automation=cfg)

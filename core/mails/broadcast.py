@@ -75,6 +75,12 @@ _MAILBOX_FULL_RE = re.compile(r"mailbox|over ?quota|\b[45]\.2\.2\b", re.IGNORECA
 # Автонапоминание («вы зарегистрировались и ничего не создали») через двое суток уже
 # не к месту. Не успели из-за лимита — письмо пропускаем, очередь не растёт вечно.
 AUTO_EMAIL_TTL = timedelta(hours=48)
+# Письма в каждый момент шлёт одна рассылка. Замок в tick() у каждой свой, а час у хостинга
+# общий: рассылки ждали одного и того же места, просыпались в одну секунду, обе видели его
+# свободным и обе отправляли. 22.12.2026 так ушло два письма вместо одного, и новичок
+# остался без кода входа.
+EMAIL_LOCK = "mails:broadcast:email:lock"
+LOCK_SECONDS = 10 * 60
 
 
 def is_quota_error(exc) -> bool:
@@ -551,7 +557,7 @@ def _smtp_code(exc: Exception) -> int | None:
 def tick(broadcast_id: int) -> str:
     """Одна порция: письма (не больше лимита в минуту и остатка суточного) и пуши."""
     lock = f"mails:broadcast:{broadcast_id}:lock"
-    if not cache.add(lock, 1, timeout=10 * 60):
+    if not cache.add(lock, 1, timeout=LOCK_SECONDS):
         return "locked"
     try:
         return _tick(broadcast_id)
@@ -632,6 +638,15 @@ def _tick(broadcast_id: int) -> str:
 
 
 def _send_email_batch(b: Broadcast, batch: list[BroadcastRecipient]) -> str:
+    if not cache.add(EMAIL_LOCK, b.pk, timeout=LOCK_SECONDS):
+        return "busy"  # письма шлёт другая рассылка: через минуту посмотрим, осталось ли место
+    try:
+        return _send_letters(b, batch)
+    finally:
+        cache.delete(EMAIL_LOCK)
+
+
+def _send_letters(b: Broadcast, batch: list[BroadcastRecipient]) -> str:
     try:
         connection = get_connection(fail_silently=False)
         connection.open()
