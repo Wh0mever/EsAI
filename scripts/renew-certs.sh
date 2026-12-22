@@ -8,7 +8,9 @@ cd "$SCRIPT_DIR/.."
 
 WEBROOT="/var/www/certbot"
 
-docker compose run --rm certbot renew --webroot -w "$WEBROOT"
+# --no-deps обязателен: без него compose «догоняет» зависимости certbot и после правки .env
+# пересоздаёт базу посреди дня (22.12.2026, 03:00 UTC — 13 секунд ответов 500).
+docker compose run --rm --no-deps certbot renew --webroot -w "$WEBROOT"
 
 # Reload nginx (works for both HTTP and HTTPS modes)
 docker compose exec nginx nginx -s reload || true
