@@ -49,6 +49,14 @@ REFERRAL_PERCENT = env.int("REFERRAL_PERCENT", default=10)
 # (studio_guest_tryon_daily_cap); 0 — бесплатные примерки выключены.
 STUDIO_GUEST_TRYON_DAILY_CAP = env.int("STUDIO_GUEST_TRYON_DAILY_CAP", default=100)
 STUDIO_GUEST_TRYON_PER_IP_DAY = env.int("STUDIO_GUEST_TRYON_PER_IP_DAY", default=3)
+# Свой герой без регистрации (ТЗ Fara 22.12.2026, cartoon/guest_heroes.py). Моделям фото гостя
+# не показываем — тратится только диск: сколько героев за сутки на весь сайт (правится в базе,
+# studio_guest_hero_daily_cap; 0 — загрузка только после входа), сколько ждут входа в одном
+# браузере, сколько попыток в сутки с одного адреса и сколько дней фото ждёт хозяина.
+STUDIO_GUEST_HERO_DAILY_CAP = env.int("STUDIO_GUEST_HERO_DAILY_CAP", default=500)
+STUDIO_GUEST_HERO_PER_DEVICE = env.int("STUDIO_GUEST_HERO_PER_DEVICE", default=5)
+STUDIO_GUEST_HERO_PER_IP_DAY = env.int("STUDIO_GUEST_HERO_PER_IP_DAY", default=60)
+STUDIO_GUEST_HERO_KEEP_DAYS = env.int("STUDIO_GUEST_HERO_KEEP_DAYS", default=30)
 # Своя сцена: описание человека превращает в промпт кадра и движения дешёвая
 # модель — доли цента за сцену, один раз.
 # 01.12.2026 OpenRouter снял google/gemini-2.5-flash, стоявшую здесь по умолчанию, —
@@ -748,6 +756,11 @@ CELERY_BEAT_SCHEDULE = {
     "cartoon:fail_stale_work": {
         "task": "cartoon.tasks.fail_stale_work",
         "schedule": timedelta(minutes=5),
+    },
+    # Студия: фото героев, за которыми гости не вернулись за месяц (cartoon/guest_heroes.py).
+    "cartoon:purge_guest_heroes": {
+        "task": "cartoon.tasks.purge_guest_heroes",
+        "schedule": crontab(hour=4, minute=40),
     },
     # Видеостудия: страховка конвейера — потерянная цепочка опроса после
     # рестарта, зависшая отправка, истёкшая аренда выдачи (§6.5). Сообщение,

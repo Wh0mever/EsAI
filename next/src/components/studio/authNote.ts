@@ -13,6 +13,8 @@ import type { AuthReason } from "./cartoonTypes";
  */
 export function authNote(reason: AuthReason, dailyCredits = 0, tryOnPrice = 0): { key: string; count?: number } {
   if (reason === "character") return { key: "studio_ui.auth_note" };
+  if (reason === "more") return { key: "studio_ui.auth_note_more" };
+  if (reason === "draw") return { key: "studio_ui.auth_note_draw" };
   if (reason !== "tryon") return { key: "studio_ui.auth_note_keep" };
   return dailyCredits > 0 && dailyCredits >= tryOnPrice
     ? { key: "studio_ui.auth_note_tryon", count: dailyCredits }

@@ -235,6 +235,9 @@ class CartoonCharacter(models.Model):
 
     Библиотечные (user=None, is_public=True) заводит клиент в админке.
     Пользовательские принадлежат своему владельцу и в чужой библиотеке не видны.
+    Герой гостя (22.12.2026) — третий вид: user=None, is_public=False, guest_key заполнен.
+    Он ждёт входа и переходит в аккаунт (guest_heroes.py). Поэтому «без владельца» ещё не
+    значит «из библиотеки»: общие герои — только с is_public=True.
     """
     SOURCE_LIBRARY = "library"
     SOURCE_UPLOAD = "upload"
@@ -248,7 +251,12 @@ class CartoonCharacter(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name="cartoon_characters", verbose_name="Владелец",
-        help_text="Пусто — персонаж из общей библиотеки.")
+        help_text="Пусто — персонаж из общей библиотеки или герой гостя, который ещё не вошёл.")
+    # Отпечаток ключа браузера, в котором гость загрузил героя; после входа пусто.
+    # db_default — чтобы вставки прежнего кода (между миграцией и перезапуском, после отката)
+    # не упали на обязательном столбце.
+    guest_key = models.CharField(max_length=64, blank=True, default="", db_default="",
+                                 editable=False, verbose_name="Гость (отпечаток браузера)")
     name = models.CharField(max_length=120, verbose_name="Имя")
     name_en = models.CharField(max_length=120, blank=True, default="", verbose_name="Имя (EN)")
     name_kg = models.CharField(max_length=120, blank=True, default="", verbose_name="Имя (KG)")
@@ -277,10 +285,22 @@ class CartoonCharacter(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        # В списке Django-админки «В общей библиотеке» — галочка в каждой строке. Одно лишнее
+        # нажатие не должно показать всем фото, которое загрузил гость.
+        if self.guest_key:
+            self.is_public = False
+        super().save(*args, **kwargs)
+
     class Meta:
         ordering = ("sort_order", "-created_at")
         verbose_name = "Персонаж"
         verbose_name_plural = "Персонажи"
+        indexes = [
+            # Только строки гостей: у остальных тысяч героев ключ пустой.
+            models.Index(fields=["guest_key"], name="cartoon_hero_guest_idx",
+                         condition=~models.Q(guest_key="")),
+        ]
 
 
 class CartoonProject(models.Model):

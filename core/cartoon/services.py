@@ -28,6 +28,7 @@ import requests
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.db import transaction
 
 from ai.handlers import _openrouter_config, _video_model_params
 from plans.wallet import charge_tokens
@@ -144,9 +145,27 @@ _DESCRIBE_SYSTEM = (
 )
 
 # Имя из имени файла («13209910», «IMG_2024», «photo 3») именем героя не является:
-# такое заменяем на человеческое, придуманное по картинке.
+# такое заменяем на человеческое, придуманное по картинке. Телефоны и мессенджеры
+# называют файлы по-своему, поэтому правил три.
+#  1. Приложение само назвало файл — дальше может стоять что угодно.
+_FILE_BY_APP_RE = re.compile(
+    r"^(?:screen[\s_\-]?shot|скриншот|снимок[\s_]экрана|whatsapp|viber|telegram|fb_img|received_"
+    r"|snapchat-|picsart|inshot|chatgpt image|gemini_generated|fullsizerender|mvimg|pxl_|dsc[nf]?_?\d"
+    r"|file_[0-9a-f]{8}"
+    r"|unnamed|untitled|download|blob$|без[\s_]?(?:имени|названия))", re.IGNORECASE)
+#  2. Общее слово и номер: «IMG-20261222-WA0012», «photo_2026-12-22_10-10-10», «image (3)».
+#     «Фото Айбека» — имя, которое дал человек, его не трогаем.
 _FILE_NAME_RE = re.compile(
-    r"^(?:img|image|photo|pic|screenshot|снимок|фото)?[\s_\-]*\d[\d\s_\-]*$", re.IGNORECASE)
+    r"^(?:img_e(?=\d)|img|images?|photo|pic|picture|file|original|снимок|фото|изображение|сүрөт)?"
+    r"(?:[\s_\-.,()№#]|\d|(?<![^\W\d_])wa(?=\d))*(?:_[a-z]{1,2})?$", re.IGNORECASE)
+#  3. Случайный набор: «7f3e2c1a-9b0d-…», «a1b2c3d4e5f6a7b8».
+_FILE_HASH_RE = re.compile(r"^(?=.*\d)[0-9a-f][0-9a-f\-_]{15,}$", re.IGNORECASE)
+
+
+def looks_like_file_name(name) -> bool:
+    """Имя дал телефон или программа, а не человек."""
+    text = str(name or "").strip()
+    return not text or any(rule.match(text) for rule in (_FILE_BY_APP_RE, _FILE_NAME_RE, _FILE_HASH_RE))
 
 
 def describe_character(character) -> dict:
@@ -201,18 +220,25 @@ def ensure_description(character) -> None:
     description = data.get("description") or ""
     if not description:
         return
-    fields = ["description"]
-    character.description = description
+    from .models import CartoonCharacter, CartoonKeyframe
+
+    fields = {"description": description}
     # Имя из имени файла меняем на человеческое — «13209910» героем не выглядит.
-    if data.get("name") and _FILE_NAME_RE.match(character.name or ""):
-        character.name = data["name"]
-        fields.append("name")
-    character.save(update_fields=fields)
+    if data.get("name") and looks_like_file_name(character.name):
+        fields["name"] = data["name"]
+    # Пишем, только если описания всё ещё нет. Героя гостя описывает первая примерка, и вторая
+    # (другая вкладка, повтор после обрыва связи) ждёт здесь её конца: иначе она стёрла бы ниже
+    # кадр, который первая только что нарисовала и за который списаны кредиты.
+    if not CartoonCharacter.objects.filter(pk=character.pk, description="").update(**fields):
+        ready = CartoonCharacter.objects.filter(pk=character.pk).values("description", "name").first()
+        character.description = (ready or {}).get("description") or description
+        character.name = (ready or {}).get("name") or character.name
+        return
+    for field, value in fields.items():
+        setattr(character, field, value)
     # Кадры, нарисованные без описания, теперь неправильные: уберём из общего
     # кэша, чтобы примерка нарисовала героя заново, а не отдала старую ошибку.
     try:
-        from .models import CartoonKeyframe
-
         CartoonKeyframe.objects.filter(character=character).delete()
     except Exception:
         logger.exception("кадры героя %s не почистились", character.pk)
@@ -864,19 +890,30 @@ def get_or_create_keyframe(preset, character, user=None, aspect: str = "16:9"):
     """
     from .models import CartoonKeyframe
 
-    existing = CartoonKeyframe.objects.filter(
-        preset=preset, character=character, aspect_ratio=aspect).first()
-    if existing and existing.image:
-        return existing.image, 0
+    ready = pooled_keyframe(preset.pk, character, aspect)
+    if not ready and not character.description:
+        # Первая примерка героя сначала описывает его и держит его строку до конца рисования.
+        # Человек не дождался, обновил страницу и нажал снова — вторая ждала здесь, пока первая
+        # рисовала этот же кадр: берём его.
+        ensure_description(character)
+        ready = pooled_keyframe(preset.pk, character, aspect)
+    if ready:
+        return ready, 0
 
     path = generate_keyframe(preset, character, aspect=aspect)
     price = frame_credits(preset.image_model)
-    if user is not None:
-        charge(user, price, "cartoon_keyframe",
-               meta={"preset": preset.pk, "character": character.pk},
-               respect_reserves=True)
-    # get_or_create, а не create: два запроса на одну пару могли прийти разом.
-    CartoonKeyframe.objects.get_or_create(
-        preset=preset, character=character, aspect_ratio=aspect,
-        defaults={"image": path})
+    with transaction.atomic():
+        # Сначала кадр в запас, потом списание: если эту же пару дорисовал соседний запрос (второе
+        # нажатие, обрыв связи), его кадр и берём — за одно и то же второй раз не платят. Не хватило
+        # кредитов — вместе со списанием отменяется и запись.
+        frame, created = CartoonKeyframe.objects.get_or_create(
+            preset=preset, character=character, aspect_ratio=aspect, defaults={"image": path})
+        if not created and frame.image:
+            return frame.image, 0
+        if not created:
+            CartoonKeyframe.objects.filter(pk=frame.pk).update(image=path)
+        if user is not None:
+            charge(user, price, "cartoon_keyframe",
+                   meta={"preset": preset.pk, "character": character.pk},
+                   respect_reserves=True)
     return path, price

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import itertools
 import logging
 import math
 import os
@@ -53,6 +54,11 @@ MAX_PIXELS_HEIF = 25_000_000
 MAX_PIXELS_WEBP = 10_000_000
 MAX_PIXELS_FULL_DECODE = 16_000_000  # PNG, GIF, BMP
 _DRAFT_FORMATS = frozenset({"JPEG", "MPO"})
+# Сколько проходов (scan) может быть в JPEG. Камеры, мессенджеры и редакторы пишут от 1 до 18.
+# Файл в 0,8 МБ, где проход повторён 8 тысяч раз, разбирался бы минут десять и держал слот:
+# фото всех остальных в это время получали бы «подождите» (замер 22.12.2026: 71 мс на проход).
+MAX_JPEG_SCANS = 64
+_JPEG_SCAN_RE = re.compile(rb"\xff\xda\x00(?:\x08\x01|\x0a\x02|\x0c\x03|\x0e\x04)")
 # Сколько фото один процесс (gunicorn — 8 потоков) нормализует одновременно,
 # и сколько секунд ждём свободного слота, прежде чем ответить «подождите».
 NORMALIZE_SLOTS = 2
@@ -151,6 +157,10 @@ def pixel_limit(fmt: str) -> int:
     if fmt == "WEBP":
         return min(MAX_PIXELS, MAX_PIXELS_WEBP)
     return min(MAX_PIXELS, MAX_PIXELS_FULL_DECODE)
+
+
+def _too_many_scans(blob: bytes) -> bool:
+    return sum(1 for _ in itertools.islice(_JPEG_SCAN_RE.finditer(blob), MAX_JPEG_SCANS + 1)) > MAX_JPEG_SCANS
 
 
 def _frame_failed() -> AssetError:
@@ -282,7 +292,7 @@ def _decoders() -> list[str]:
     return [fmt for fmt in _DECODERS if fmt in Image.OPEN]
 
 
-def _open(blob: bytes, formats: list[str], trusted: bool = False):
+def _open(blob: bytes, formats: list[str], trusted: bool = False, limits: dict | None = None):
     """Открыть только заголовок (без декодирования) и проверить число пикселей."""
     from PIL import Image
 
@@ -298,7 +308,11 @@ def _open(blob: bytes, formats: list[str], trusted: bool = False):
         raise _bad_image()
     # trusted — картинка от провайдера (4K у Nano Banana Pro): за неё уже
     # заплачено, отказывать ей по потолку загрузок нельзя; общий предел остаётся.
-    limit = MAX_PIXELS if trusted else pixel_limit(img.format)
+    fmt = (img.format or "").upper()
+    limit = MAX_PIXELS if trusted else (limits or {}).get(fmt) or pixel_limit(fmt)
+    if limits and img.info.get("progressive"):
+        # Уменьшенный разбор (draft) тут памяти не бережёт: декодер держит все проходы целиком.
+        limit = min(limit, limits.get("PROGRESSIVE", limit))
     if width * height > limit:
         raise _too_many_pixels(limit)
     return img
@@ -384,14 +398,16 @@ class NormalizedImage:
 _normalize_slots = threading.BoundedSemaphore(NORMALIZE_SLOTS)
 
 
-def normalize_image_bytes(blob: bytes, *, max_side: int = MAX_SIDE, trusted: bool = False) -> NormalizedImage:
+def normalize_image_bytes(blob: bytes, *, max_side: int = MAX_SIDE, trusted: bool = False,
+                          limits: dict | None = None) -> NormalizedImage:
     """Декодировать и записать картинку заново (шаги 4–9 §7).
 
     Бросает AssetError: bad_image (не картинка, битый файл, чужой формат),
     too_many_pixels (больше pixel_limit формата), throttled (429 — все слоты
     нормализации заняты дольше NORMALIZE_WAIT_S). Файлы не пишет — это
     store_image_bytes / ingest_upload. trusted=True — результат провайдера:
-    потолок MAX_PIXELS для любого формата (загрузкам — pixel_limit).
+    потолок MAX_PIXELS для любого формата (загрузкам — pixel_limit). limits — свои
+    потолки вместо pixel_limit: {формат Pillow или "PROGRESSIVE": пикселей}.
     """
     if not blob:
         raise _bad_image()
@@ -400,24 +416,29 @@ def normalize_image_bytes(blob: bytes, *, max_side: int = MAX_SIDE, trusted: boo
                        NORMALIZE_SLOTS, NORMALIZE_WAIT_S)
         raise _busy()
     try:
-        return _normalize(blob, max_side=max_side, trusted=trusted)
+        return _normalize(blob, max_side=max_side, trusted=trusted, limits=limits)
     finally:
         _normalize_slots.release()
 
 
-def _normalize(blob: bytes, *, max_side: int, trusted: bool = False) -> NormalizedImage:
+def _normalize(blob: bytes, *, max_side: int, trusted: bool = False,
+               limits: dict | None = None) -> NormalizedImage:
     _ensure_heif()
     from PIL import Image, ImageOps
 
     formats = _decoders()
-    img = _open(blob, formats, trusted)
+    img = _open(blob, formats, trusted, limits)
+    if not trusted and (img.format or "").upper() in _DRAFT_FORMATS and _too_many_scans(blob):
+        logger.warning("нормализация фото: в JPEG больше %s проходов (%s байт) — отказ",
+                       MAX_JPEG_SCANS, len(blob))
+        raise _bad_image()
     try:
         # verify() ловит битые PNG (CRC) без полного декодирования;
         # после него объект непригоден — открываем заново.
         img.verify()
     except Exception:
         raise _bad_image() from None
-    img = _open(blob, formats, trusted)
+    img = _open(blob, formats, trusted, limits)
     fmt = (img.format or "").upper()
 
     flags: dict = {}

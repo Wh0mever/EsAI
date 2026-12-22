@@ -7,7 +7,7 @@ import { rememberReturnPath } from "@/tools/authNext";
 import { needHref } from "@/lib/packagePick";
 import CreditMoney from "@/components/money/CreditMoney";
 import { authNote } from "./authNote";
-import type { ShortfallKind } from "./cartoonTypes";
+import type { AuthReason, ShortfallKind } from "./cartoonTypes";
 
 /**
  * Всплывающие окна студии.
@@ -120,7 +120,7 @@ export function StudioAuthDialog({
 }: {
   open: boolean;
   /** Что человек пытался сделать — от этого зависит заголовок и пояснение. */
-  reason?: "character" | "scene" | "tryon" | "render";
+  reason?: AuthReason;
   onClose: () => void;
   /** Куда вернуть после входа (свой относительный путь). По умолчанию — мультстудия. */
   returnTo?: string;
@@ -138,6 +138,8 @@ export function StudioAuthDialog({
   const { t } = useTranslation("common");
   const titleKey = {
     character: "studio_ui.auth_character",
+    more: "studio_ui.auth_more",
+    draw: "studio_ui.auth_draw",
     scene: "studio_ui.auth_scene",
     tryon: "studio_ui.auth_tryon",
     render: "studio_ui.auth_render",

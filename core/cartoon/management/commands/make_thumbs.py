@@ -7,6 +7,8 @@
 
 Запуск:  python manage.py make_thumbs [--force]
 """
+import uuid
+
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
@@ -60,7 +62,9 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.MIGRATE_HEADING("Портреты героев"))
         for c in CartoonCharacter.objects.exclude(image=""):
-            shrink(c, "image", "image_thumb", CHARACTER_BOX, f"char-{c.pk}")
+            # У личных фото имя случайное: по номеру героя чужие портреты находились бы перебором.
+            shrink(c, "image", "image_thumb", CHARACTER_BOX,
+                   f"char-{c.pk}" if c.is_public else uuid.uuid4().hex)
 
         if before:
             self.stdout.write(

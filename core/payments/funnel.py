@@ -284,7 +284,10 @@ def studio_report(since) -> list:
 
     rows = [
         ("studio_view", "Открыли студию", counts.get("studio_view", 0)),
+        ("studio_hero_upload", "Загрузили своего героя", counts.get("studio_hero_upload", 0)),
         ("studio_hero_pick", "Выбрали героя", counts.get("studio_hero_pick", 0)),
+        ("studio_hero_scene", "Нажали «Посмотреть героя в сцене» у героя",
+         counts.get("studio_hero_scene", 0)),
         ("studio_scene_add", "Добавили сцену в ленту", counts.get("studio_scene_add", 0)),
         ("studio_tryon", "Нажали «Примерить»", counts.get("studio_tryon", 0)),
         ("guest_free_tryon", "Получили бесплатную примерку",

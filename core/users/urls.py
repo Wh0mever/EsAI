@@ -77,6 +77,11 @@ def auth_complete(request):
     except Exception:
         pass
 
+    # Герой мультстудии, загруженный до входа, теперь в аккаунте. Браузер вернулся от Google
+    # или Telegram обычным переходом, поэтому его ключ приходит в cookie.
+    from cartoon.guest_heroes import claim
+    claim(request.user, request)
+
     # Issue JWT tokens
     refresh = RefreshToken.for_user(request.user)
     access = str(refresh.access_token)

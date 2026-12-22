@@ -151,6 +151,27 @@ export function saveDraft(draft: StudioDraft): StudioDraft {
   return next;
 }
 
+/**
+ * Лента без пропавших героев. Свой герой гостя может исчезнуть: его удалили, или вход
+ * случился в другом аккаунте. Сцены из-за этого пропасть не должны.
+ *
+ * Без главного героя сервер ленту не примет, поэтому им становится первый живой: прежний
+ * главный, герой одной из сцен, затем запасные (spare) по порядку. Сцены пропавшего героя
+ * играет главный. Менять нечего — возвращаем тот же объект.
+ */
+export function keepHeroes(
+  draft: StudioDraft,
+  alive: ReadonlySet<number>,
+  spare: ReadonlyArray<number | null | undefined> = [],
+): StudioDraft {
+  const known = (id: number | null | undefined) => (id && alive.has(id) ? id : null);
+  const scenes = draft.scenes.map((s) => (known(s.character_id) === s.character_id ? s : { ...s, character_id: null }));
+  const main =
+    [draft.character_id, ...scenes.map((s) => s.character_id), ...spare].map(known).find((id) => id !== null) ?? null;
+  if (main === draft.character_id && scenes.every((s, i) => s === draft.scenes[i])) return draft;
+  return { ...draft, character_id: main, scenes };
+}
+
 /** Настройки дока, выбранные гостем: только полной тройкой, иначе null (по умолчанию). */
 export function draftDock(
   draft: StudioDraft | null | undefined,

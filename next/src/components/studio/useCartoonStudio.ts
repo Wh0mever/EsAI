@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { fetchData, getToken } from "@/tools/fetchData";
 import { trackFunnel } from "@/tools/funnel";
-import { getOrCreateDeviceKey } from "@/tools/deviceKey";
+import { deviceKeyHeader, getOrCreateDeviceKey } from "@/tools/deviceKey";
+import { clearWelcome } from "@/components/onboarding/welcomeFlag";
 import {
   CUSTOM_TEXT_MAX,
   MAX_DRAFT_SCENES,
@@ -12,6 +13,7 @@ import {
   draftDock,
   emptyDraft,
   importBody,
+  keepHeroes,
   loadDraft,
   newSceneKey,
   recallProject,
@@ -129,6 +131,9 @@ function withSceneDuration(s: DraftScene, value: number | null): DraftScene {
   return next;
 }
 
+/** Сколько самое большее ждём готовые кадры героя, прежде чем открыть примерку. */
+const FRAMES_WAIT_MS = 2500;
+
 /** Прокрутка к шагу: плавная, если человек не просил «меньше движения». */
 function scrollBehavior(): ScrollBehavior {
   return prefersReducedMotion() ? "auto" : "smooth";
@@ -199,6 +204,8 @@ export type CartoonStudioModel = {
     /** Какая сцена добавляется; -1 — своя сцена. */
     adding: number | null;
     tryingOn: number | null;
+    /** Героя только что выбрали с карточки, его готовые кадры ещё едут — примерка пока закрыта. */
+    framesPending: boolean;
     customText: string;
     cardPrice: (p: Preset) => CardPrice;
     /** Выбирают продолжение: какая это будет сцена ленты или серия (подсказка над сценами). */
@@ -262,11 +269,15 @@ export type CartoonStudioModel = {
     heroes: RefObject<HTMLDivElement | null>;
     timeline: RefObject<HTMLDivElement | null>;
     library: RefObject<HTMLElement | null>;
+    /** Подсказка прямо над сценами: сюда ведёт «Посмотреть героя в сцене» с карточки героя. */
+    scenes: RefObject<HTMLParagraphElement | null>;
   };
   actions: {
     clearError: () => void;
     pickAudience: (a: Audience) => void;
     pickHero: (c: StudioCharacter) => void;
+    /** «Посмотреть героя в сцене» на карточке героя: выбрать его и открыть каталог сцен. */
+    seeHero: (c: StudioCharacter) => void;
     heroCreated: (c: StudioCharacter) => void;
     heroDeleted: (id: number) => void;
     pickCategory: (slug: string) => void;
@@ -382,10 +393,16 @@ export function useCartoonStudio(): CartoonStudioModel {
   const heroRef = useRef<HTMLDivElement | null>(null);
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const libraryRef = useRef<HTMLElement | null>(null);
+  const scenesRef = useRef<HTMLDivElement | null>(null);
   // Продолжение истории (ТЗ Fara 06.12.2026): «Добавить следующую сцену» в ленте и
   // «Создать следующую серию» у готового мультфильма ведут к каталогу сцен — над ним
   // подсказка, какая это будет сцена или серия. Номер сцены считается по ленте при показе.
-  const [picking, setPicking] = useState<"scene" | { episode: number; hero: string } | null>(null);
+  // see — выбирают сцену, чтобы увидеть в ней героя (ТЗ Fara 22.12.2026); число — которое по
+  // счёту нажатие на карточке героя: каждое снова показывает каталог. 0 — вернулись после входа.
+  const [picking, setPicking] = useState<"scene" | { episode: number; hero: string } | { see: number } | null>(null);
+  const seeing = picking !== null && typeof picking === "object" && "see" in picking ? picking.see : 0;
+  // Ждём готовые кадры героя, выбранного с карточки (см. seeHero).
+  const [awaitFrames, setAwaitFrames] = useState(false);
   const [sequelPending, setSequelPending] = useState(false);
   // Примерка героя: кадр «этот герой в этой сцене». Готовые пары приходят с
   // сервера бесплатно и подставляются сами — клиент просил, чтобы выбранный
@@ -549,7 +566,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       void (async () => {
         const res = await fetchData<Record<string, { frame: string; video: string }>>(
           `cartoon/previews/?character_id=${id}&aspect_ratio=${encodeURIComponent(wanted)}`,
-          "GET", null, true
+          "GET", null, true, deviceKeyHeader()
         );
         // Пока шёл запрос, формат сменили: ответ относится к прежнему.
         if (aspectRef.current !== wanted) return;
@@ -757,7 +774,9 @@ export function useCartoonStudio(): CartoonStudioModel {
       const [p, c, mine] = await Promise.all([
         fetchData<{ categories: Category[]; presets: Preset[]; popular: string[]; taxonomy?: unknown }>(
           `cartoon/presets/?${first.query}`, "GET", null, true),
-        fetchData<StudioCharacter[]>(`cartoon/characters/?lang=${lang}`, "GET", null, true),
+        // Ключ браузера — по нему сервер находит героев, загруженных до входа: гостю он их
+        // показывает, вошедшему заодно переписывает на аккаунт.
+        fetchData<StudioCharacter[]>(`cartoon/characters/?lang=${lang}`, "GET", null, true, deviceKeyHeader()),
         // Гостя не спрашиваем: ответом был бы 401 и красная строка в консоли на каждом заходе.
         signedIn
           ? fetchData<Project[]>(`cartoon/projects/?lang=${lang}`, "GET", null, true)
@@ -775,6 +794,11 @@ export function useCartoonStudio(): CartoonStudioModel {
       }
       const chars = c.ok && Array.isArray(c.data) ? c.data : [];
       setCharacters(chars);
+      // Свой герой уже есть — на первого из них и опираемся там, где героя не выбрали.
+      const ownHero = chars.find((x) => x.is_mine);
+      /** Лента гостя с живыми героями: удалённого в ней заменяет другой. Список не пришёл — не трогаем. */
+      const healed = (saved: StudioDraft | null, ...spare: Array<number | null | undefined>) =>
+        saved && chars.length ? keepHeroes(saved, new Set(chars.map((x) => x.id)), spare) : saved;
       if (!p.ok) setError(t("studio_ui.err_load"));
 
       // Витрина открыта всем, а свои мультфильмы есть только у вошедших:
@@ -799,13 +823,14 @@ export function useCartoonStudio(): CartoonStudioModel {
 
       if (!mine.ok) {
         // Гость: поднимаем его ленту, если он уже начинал собирать.
-        const saved = loadDraft();
+        const saved = healed(loadDraft(), back?.hero);
         if (saved) setDraft(saved);
         // Героем стоит последний выбранный, а не тот, с которого начали ленту.
         const hero = chars.find((x) => x.id === back?.hero) ?? chars.find((x) => x.id === saved?.character_id);
         pickOnLoad(hero);
         if (backScene !== null) {
           setReturnScene(backScene);
+          if (hero) setPicking({ see: 0 });
           // К сцене возвращаем один раз, а герой ещё понадобится: гость может войти позже.
           rememberStudioReturn(hero?.id ?? null);
         }
@@ -822,7 +847,8 @@ export function useCartoonStudio(): CartoonStudioModel {
       // её в настоящий проект и открываем именно его (просьба клиента: «вернуть
       // пользователя именно в этот проект»).
       let imported: Project | null = null;
-      const saved = loadDraft();
+      // Героя ленты нет среди доступных — её начинает другой: сервер без героя ленту не примет.
+      const saved = healed(loadDraft(), back?.hero, ownHero?.id, chars[0]?.id);
       if (saved?.scenes.length && saved.character_id) {
         // Сбой переноса не должен оставить студию на заглушке загрузки:
         // черновик останется в браузере, и перенос повторится при следующем
@@ -848,9 +874,9 @@ export function useCartoonStudio(): CartoonStudioModel {
         // Гость выбрал в доке модель, качество или формат, но сцен ещё не набрал: этот
         // выбор не теряем — с ним заведётся первый мультфильм (ensureProject).
         setDraft(saved);
-      } else if (saved) {
-        clearDraft();
       }
+      // Остаётся лента со сценами, но без героя: герои не загрузились. Её не стираем — это
+      // работа человека, перенос повторится при следующем открытии студии.
 
       // Бот и Mini App открывают конкретный мультфильм: ?project=<id>. После
       // оплаты и входа возвращаемся к тому, что было открыто последним, — а
@@ -863,8 +889,18 @@ export function useCartoonStudio(): CartoonStudioModel {
         || mineList.find((x) => x.scenes.length > 0);
       // Ушли за кредитами, начав новый мультфильм, — прежний поверх него не открываем.
       if (last && (imported || !back?.fresh)) showProject(last);
-      pickOnLoad(chars.find((x) => x.id === back?.hero) ?? last?.character);
-      if (backScene !== null) setReturnScene(backScene);
+      const toHeroes = address.get("start") === "hero";
+      const returned = chars.find((x) => x.id === back?.hero);
+      // Приветственное окно обещало своего героя — его и показываем, даже если последним человек
+      // смотрел героя каталога.
+      pickOnLoad((toHeroes && !returned?.is_mine ? ownHero : null) ?? returned ?? last?.character);
+      // Своего героя человек уже загрузил — может быть, ещё гостем. Приветственное окно на
+      // главной звало бы загрузить фото снова.
+      if (ownHero) clearWelcome();
+      if (backScene !== null) {
+        setReturnScene(backScene);
+        setPicking({ see: 0 });
+      }
       // Каталог или герои не пришли — вернуть не вышло: повторим после «Обновить страницу».
       if (chars.length && p.data?.presets) forgetStudioReturn();
       setLoading(false);
@@ -875,7 +911,6 @@ export function useCartoonStudio(): CartoonStudioModel {
       // был на экране (его помнит rememberProject).
       try {
         const params = new URLSearchParams(window.location.search);
-        const toHeroes = params.get("start") === "hero";
         if (toHeroes || params.has("project")) {
           if (toHeroes) params.delete("start");
           params.delete("project");
@@ -887,7 +922,7 @@ export function useCartoonStudio(): CartoonStudioModel {
           );
         }
         if (toHeroes) {
-          setInvite("hero");
+          setInvite(ownHero ? "scene" : "hero");
           window.setTimeout(
             () => heroRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }),
             300,
@@ -910,11 +945,13 @@ export function useCartoonStudio(): CartoonStudioModel {
 
   // Вернулись к сцене, на которой остановились: показываем её и ставим фокус на
   // «Посмотреть героя в сцене» — осталось нажать. Сами не нажимаем: это кредиты.
+  // Прокручиваем к подсказке с портретом: видно, что герой на месте, а сцена — первая под ней.
   useEffect(() => {
     if (loading || returnScene === null) return;
     const timer = window.setTimeout(() => {
       const card = libraryRef.current?.querySelector<HTMLElement>(`[data-scene="${returnScene}"]`);
-      card?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      const note = scenesRef.current;
+      (note ?? card)?.scrollIntoView({ behavior: scrollBehavior(), block: note ? "start" : "center" });
       card?.querySelector<HTMLElement>("[data-scene-go]")?.focus({ preventScroll: true });
     }, 300);
     return () => window.clearTimeout(timer);
@@ -1295,9 +1332,53 @@ export function useCartoonStudio(): CartoonStudioModel {
     }
   };
 
+  /**
+   * «Посмотреть героя в сцене» на карточке героя (ТЗ Fara 22.12.2026): герой выбран, дальше
+   * человек сам находит сцену — каталог под героями, к нему и ведём. Дальше всё как прежде:
+   * такая же кнопка у сцены, вход и примерка. Здесь ничего не рисуется и не списывается.
+   */
+  const seeHero = (c: StudioCharacter) => {
+    if (character?.id !== c.id) pickHero(c);
+    trackFunnel("studio_hero_scene", { hero: c.id, own: c.is_mine });
+    setNeedHero(false);
+    setInvite(null);
+    // Подборка пуста (фильтры, поиск) — выбирать не из чего: открываем весь каталог.
+    if (!picked.length) {
+      setCatalogFilter(NO_FILTER);
+      setActiveCat("");
+    }
+    setAwaitFrames(true);
+    setPicking({ see: seeing + 1 });
+  };
+
+  // Каталог показываем после перерисовки: подсказка, к которой ведём, только что появилась.
+  // Не к началу раздела: на телефоне над первой сценой ещё пол-экрана «Своей сцены».
+  // Сцен нет вовсе — подсказки тоже нет, ведём к разделу: там сказано, что случилось.
+  useEffect(() => {
+    if (!seeing) return;
+    const place = scenesRef.current ?? libraryRef.current;
+    place?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    scenesRef.current?.focus({ preventScroll: true });
+  }, [seeing]);
+
+  // Готовые кадры героя приходят чуть позже прыжка к сценам. У сцены с кадром кнопки примерки
+  // нет, и под пальцем вдруг оказалось бы «Добавить в мультфильм». Пока ответа нет, примерка
+  // закрыта — но недолго: сеть бывает любой.
+  useEffect(() => {
+    if (!awaitFrames) return;
+    const timer = window.setTimeout(() => setAwaitFrames(false), FRAMES_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [awaitFrames, seeing]);
+
   /** Снимать гость не может — это деньги и аккаунт. Здесь и просим войти. */
   const guestRender = (from: "scene" | "cta") => {
     trackFunnel("studio_render_click", { authed: false, from });
+    if (!draft?.character_id && !character) {
+      // Единственного героя ленты удалили: сначала новый, иначе после входа снимать не с кем.
+      setNeedHero(true);
+      heroRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+      return;
+    }
     openAuth("render");
   };
 
@@ -2074,14 +2155,17 @@ export function useCartoonStudio(): CartoonStudioModel {
       heroVideos,
       adding,
       tryingOn,
+      framesPending: awaitFrames && character !== null && framesByChar[character.id] === undefined,
       customText,
       cardPrice,
       pickNext:
         picking === "scene"
           ? { kind: "scene", slot: scenes.length + 1 }
-          : picking
-          ? { kind: "episode", episode: picking.episode, hero: picking.hero }
-          : null,
+          : picking === null
+          ? null
+          : "see" in picking
+          ? { kind: "see" }
+          : { kind: "episode", episode: picking.episode, hero: picking.hero },
     },
     timeline: {
       show: Boolean(character) || scenes.length > 0,
@@ -2161,18 +2245,28 @@ export function useCartoonStudio(): CartoonStudioModel {
       audioCharacters: timelineCharacters.map((c) => ({ id: c.id, name: c.name })),
       voiceScene: scenes.find((x) => x.id === voiceSceneId) ?? null,
     },
-    refs: { heroes: heroRef, timeline: timelineRef, library: libraryRef },
+    refs: { heroes: heroRef, timeline: timelineRef, library: libraryRef, scenes: scenesRef },
     actions: {
       clearError: () => setError(""),
       pickAudience,
       pickHero,
+      seeHero,
       heroCreated: (c) => {
         setCharacters((prev) => [c, ...prev]);
-        void loadBalance(); // нарисованный герой стоит кредитов
+        if (authed) void loadBalance(); // нарисованный герой стоит кредитов
       },
       heroDeleted: (id) => {
         setCharacters((prev) => prev.filter((c) => c.id !== id));
-        if (character?.id === id) setCharacter(null);
+        setCharacter((now) => (now?.id === id ? null : now));
+        if (authed) return;
+        if (readStudioReturn()?.hero === id) forgetStudioReturn();
+        if (!draft) return;
+        // Лента гостя живёт в браузере: удалённого героя в ней сменит другой, сцены остаются.
+        const spare = character?.id;
+        updateDraft((d) => {
+          const left = [d.character_id, ...d.scenes.map((s) => s.character_id), spare];
+          return keepHeroes(d, new Set(left.filter((x): x is number => Boolean(x) && x !== id)), [spare]);
+        });
       },
       pickCategory: (slug) => {
         setShown(PAGE_SIZE);

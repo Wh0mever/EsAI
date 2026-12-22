@@ -19,6 +19,10 @@ import Cookies from "js-cookie";
 export const DEVICE_KEY_STORAGE = "esai_device_key";
 const COOKIE_DAYS = 365;
 
+/** Хранилища закрыты (приватный режим) — ключ живёт до перезагрузки страницы. Без этого он
+ *  был новым на каждый запрос, и сервер не узнавал героя, которого гость только что загрузил. */
+let pageKey = "";
+
 export function getOrCreateDeviceKey(): string {
   if (typeof window === "undefined") return "";
   let key = "";
@@ -27,7 +31,7 @@ export function getOrCreateDeviceKey(): string {
   } catch {
     // Приватный режим — localStorage недоступен, пробуем cookie.
   }
-  if (!key) key = Cookies.get(DEVICE_KEY_STORAGE) || "";
+  if (!key) key = Cookies.get(DEVICE_KEY_STORAGE) || pageKey;
   if (!key) {
     try {
       key = crypto.randomUUID();
@@ -35,6 +39,7 @@ export function getOrCreateDeviceKey(): string {
       key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
     }
   }
+  pageKey = key;
   try {
     window.localStorage.setItem(DEVICE_KEY_STORAGE, key);
   } catch {}

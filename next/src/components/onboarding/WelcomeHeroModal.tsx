@@ -13,11 +13,23 @@ import { CREATIVE_NAV, VSTUDIO_NAV } from "@/lib/nav/menu";
 import { CHAT_PATH, CREATIVE_PATH } from "@/lib/nav/paths";
 import { fetchData } from "@/tools/fetchData";
 import { trackFunnel } from "@/tools/funnel";
+import { clearWelcome } from "./welcomeFlag";
 
 /** Куда ведёт главная кнопка: Мультстудия сразу у героев, с подсказкой «загрузите фото». */
 export const WELCOME_STUDIO_HREF = "/studio?start=hero";
 
+/** Сколько окно должно пробыть на экране, чтобы больше не показываться. */
+const SEEN_MS = 3000;
+
 type Target = "hero" | "chat" | "creative" | "video" | "later" | "close";
+
+/** Ответ cartoon/start: цена «Посмотреть героя в сцене» и есть ли у человека свой герой. */
+export type WelcomeStart = { tryon_credits?: unknown; own_hero?: unknown };
+
+const priceOf = (start: WelcomeStart | null | undefined): number | null => {
+  const p = Number(start?.tryon_credits);
+  return Number.isFinite(p) && p > 0 ? Math.round(p) : null;
+};
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -29,38 +41,45 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * Цифры не вписаны руками: сколько кредитов на счету — из профиля, сколько стоит
  * «Посмотреть героя в сцене» — из студии (cartoon/start). Пока ответа нет, текст
  * без цифры: обещать сумму, которой у человека нет, нельзя даже на мгновение.
+ *
+ * start — ответ cartoon/start, если он пришёл до показа окна (WelcomeGate). Героя уже
+ * загрузили гостем (own_hero) — окно не зовёт загрузить фото снова, а ведёт к герою.
  */
-export default function WelcomeHeroModal({ onClose }: { onClose: () => void }) {
+export default function WelcomeHeroModal({ start = null, onClose }: { start?: WelcomeStart | null; onClose: () => void }) {
   const { t } = useTranslation("common");
   const titleId = useId();
   const textId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const ctaRef = useRef<HTMLAnchorElement | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
-  const [price, setPrice] = useState<number | null>(null);
+  const [price, setPrice] = useState<number | null>(() => priceOf(start));
+  const heroReady = start?.own_hero === true;
 
   // Цифры: баланс человека и цена примерки — параллельно, без них окно тоже работает.
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [profile, start] = await Promise.all([
+      const [profile, late] = await Promise.all([
         fetchData<{ user?: { token_balance?: unknown }; token_balance?: unknown }>("users/profile/", "GET", null, true),
-        fetchData<{ tryon_credits?: unknown }>("cartoon/start/", "GET", null, true),
+        // Обычно ответ уже пришёл вместе с окном; нет — досылаем цену, когда придёт.
+        start ? null : fetchData<WelcomeStart>("cartoon/start/", "GET", null, true),
       ]);
       if (!alive) return;
       const b = Number(profile?.data?.user?.token_balance ?? profile?.data?.token_balance);
       if (profile?.ok && Number.isFinite(b)) setBalance(Math.floor(b));
-      const p = Number(start?.data?.tryon_credits);
-      if (start?.ok && Number.isFinite(p) && p > 0) setPrice(Math.round(p));
+      if (late?.ok) setPrice(priceOf(late.data));
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [start]);
 
   // Показ — шаг воронки: по нему видно, сколько новых людей окно вообще увидели.
   useEffect(() => {
     trackFunnel("welcome_shown");
+    // Мелькнуло на уходе со страницы — человек его не прочёл: флаг пока не снимаем.
+    const seen = window.setTimeout(clearWelcome, SEEN_MS);
+    return () => window.clearTimeout(seen);
   }, []);
 
   // Страница под окном не прокручивается; фокус — на главной кнопке, после закрытия — обратно.
@@ -207,12 +226,18 @@ export default function WelcomeHeroModal({ onClose }: { onClose: () => void }) {
           </span>
           <div className="min-w-0">
             <p className="text-lg font-bold leading-snug text-foreground sm:text-xl">
-              {t("welcome.hero_title", { defaultValue: "Давай создадим твоего героя!" })}
+              {heroReady
+                ? t("welcome.hero_ready_title", { defaultValue: "Твой герой уже ждёт!" })
+                : t("welcome.hero_title", { defaultValue: "Давай создадим твоего героя!" })}
             </p>
             <p id={textId} className="mt-1 text-sm leading-relaxed text-muted">
-              {t("welcome.hero_text", {
-                defaultValue: "Загрузи фото себя, друга или питомца и примерь его в любой сцене Мультстудии.",
-              })}
+              {heroReady
+                ? t("welcome.hero_ready_text", {
+                    defaultValue: "Твоё фото сохранилось в Мультстудии. Выбери сцену и посмотри, как герой будет в ней выглядеть.",
+                  })
+                : t("welcome.hero_text", {
+                    defaultValue: "Загрузи фото себя, друга или питомца и примерь его в любой сцене Мультстудии.",
+                  })}
             </p>
           </div>
         </div>
@@ -223,9 +248,13 @@ export default function WelcomeHeroModal({ onClose }: { onClose: () => void }) {
           onClick={() => close("hero")}
           className="mt-4 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-3 text-center text-base font-bold text-on-accent shadow-[0_8px_24px_-8px_rgba(245,197,24,0.65)] transition-colors hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
-          {price != null
-            ? t("welcome.cta_price", { count: price, defaultValue: "Создать героя · {{count}} кредитов" })
-            : t("welcome.cta_plain", { defaultValue: "Создать героя" })}
+          {heroReady
+            ? price != null
+              ? t("studio_ui.try_on_price", { credits: price })
+              : t("studio_ui.try_on")
+            : price != null
+              ? t("welcome.cta_price", { count: price, defaultValue: "Создать героя · {{count}} кредитов" })
+              : t("welcome.cta_plain", { defaultValue: "Создать героя" })}
           <FiArrowRight aria-hidden className="shrink-0" />
         </Link>
 

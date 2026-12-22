@@ -136,7 +136,7 @@ class CartoonPresetAdmin(admin.ModelAdmin):
 
 @admin.register(CartoonCharacter)
 class CartoonCharacterAdmin(admin.ModelAdmin):
-    list_display = ("preview", "name", "source", "user", "is_public", "sort_order", "created_at")
+    list_display = ("preview", "name", "source", "owner", "is_public", "sort_order", "created_at")
     list_filter = ("source", "is_public")
     list_editable = ("is_public", "sort_order")
     search_fields = ("name", "description", "user__email")
@@ -147,6 +147,12 @@ class CartoonCharacterAdmin(admin.ModelAdmin):
         if not obj.image:
             return "—"
         return format_html('<img src="{}" style="height:44px;border-radius:6px" />', obj.image.url)
+
+    @admin.display(description="Владелец", ordering="user")
+    def owner(self, obj: CartoonCharacter):
+        if obj.guest_key:
+            return "Гость (ещё не вошёл)"
+        return obj.user or "Общая библиотека"
 
 
 class CartoonSceneInline(admin.TabularInline):

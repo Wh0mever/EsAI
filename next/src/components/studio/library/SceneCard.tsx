@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FiLoader, FiPlus, FiUser, FiZap } from "react-icons/fi";
 import { useOnScreen } from "@/components/vstudio/home/tools/useOnScreen";
 import LazyClip, { CLIP_BLANK } from "@/components/vstudio/ui/LazyClip";
-import { VS_CARD, VS_ON_MEDIA, vx } from "@/components/vstudio/ui/skin";
+import { VS_CARD, VS_ON_MEDIA, VS_PILL_ON, vx } from "@/components/vstudio/ui/skin";
 import { useAutoplayAllowed } from "@/components/vstudio/ui/useAutoplayAllowed";
 import type { CardPrice, Preset } from "../cartoonTypes";
 import { CS_CARD_BTN, CS_SKELETON } from "../ui/cartoonSkin";
@@ -27,6 +27,8 @@ export type SceneCardProps = {
   /** Эту сцену примеряют / какую-то сцену примеряют. */
   tryingOn: boolean;
   tryLocked: boolean;
+  /** Пришли с карточки героя за «Посмотреть героя в сцене» — эту кнопку и выделяем. */
+  seeing?: boolean;
   onAdd: (p: Preset) => void;
   onTryOn: (p: Preset) => void;
 };
@@ -73,6 +75,7 @@ export default function SceneCard({
   addLocked,
   tryingOn,
   tryLocked,
+  seeing = false,
   onAdd,
   onTryOn,
 }: SceneCardProps) {
@@ -144,7 +147,11 @@ export default function SceneCard({
               title={t("studio_ui.try_on_hint")}
               className={vx(
                 CS_CARD_BTN,
-                "!border-transparent !bg-transparent !px-2 text-center leading-tight !text-muted hover:!bg-vs-ink/[0.06] hover:!text-foreground max-sm:!text-[12px]",
+                // py: на телефоне подпись в три строки, без полей она упирается в контур.
+                "!px-2 py-1.5 text-center leading-tight max-sm:!text-[12px]",
+                seeing
+                  ? vx(VS_PILL_ON, "hover:!bg-accent/[0.16]")
+                  : "!border-transparent !bg-transparent !text-muted hover:!bg-vs-ink/[0.06] hover:!text-foreground",
               )}
             >
               {tryingOn ? <FiLoader aria-hidden className={vx("shrink-0", SPIN)} /> : <FiUser aria-hidden className="shrink-0" />}

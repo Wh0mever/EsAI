@@ -706,6 +706,14 @@ def _fail_stale_audio(now) -> int:
     return done
 
 
+@shared_task(ignore_result=True)
+def purge_guest_heroes() -> int:
+    """Раз в сутки: удалить фото гостей, которые так и не вошли (guest_heroes.purge_old)."""
+    from .guest_heroes import purge_old
+
+    return purge_old()
+
+
 @shared_task(ignore_result=True, soft_time_limit=330, time_limit=360)
 def build_preset_preview(preset_id, source) -> bool:
     """Лёгкая копия, обложка и миниатюра превью сцены из панели (panel.build_preview).

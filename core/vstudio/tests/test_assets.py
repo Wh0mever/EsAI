@@ -305,6 +305,31 @@ class NormalizeTests(SimpleTestCase):
                     A.normalize_image_bytes(data)
                 self.assertEqual(ctx.exception.code, "too_many_pixels")
 
+    def test_jpeg_with_thousands_of_scans_is_refused_before_decoding(self):
+        """Тот же проход, повторённый много раз: файл крошечный, а декодер занят минутами."""
+        blob = encode(Image.new("RGB", (640, 480), RED), "JPEG", progressive=True)
+        self.assertEqual(A.normalize_image_bytes(blob).source_format, "JPEG")
+        last = blob.rfind(b"\xff\xda")
+        bomb = blob[:last] + blob[last:-2] * 500 + blob[-2:]
+        with mock.patch("PIL.JpegImagePlugin.JpegImageFile.load") as load, \
+                self.assertLogs("vstudio.assets", "WARNING"):
+            with self.assertRaises(A.AssetError) as ctx:
+                A.normalize_image_bytes(bomb)
+        self.assertEqual(ctx.exception.code, "bad_image")
+        load.assert_not_called()
+
+    def test_own_pixel_limits(self):
+        blob = jpeg(1000, 1000)
+        with self.assertRaises(A.AssetError) as ctx:
+            A.normalize_image_bytes(blob, limits={"JPEG": 999_999})
+        self.assertEqual((ctx.exception.code, ctx.exception.params["max_pixels"]), ("too_many_pixels", 999_999))
+        with mock.patch.object(A, "MAX_PIXELS", 1000):
+            self.assertEqual(A.normalize_image_bytes(blob, limits={"JPEG": 2_000_000}).width, 1000)
+            # Формата в своих потолках нет — действует общий.
+            with self.assertRaises(A.AssetError):
+                A.normalize_image_bytes(encode(Image.new("RGB", (100, 100), RED), "PNG"),
+                                        limits={"JPEG": 2_000_000})
+
     def test_just_under_pixel_limit_is_not_a_bomb(self):
         with mock.patch.object(A, "MAX_PIXELS", 1000 * 1000):
             A.normalize_image_bytes(jpeg(1000, 1000))

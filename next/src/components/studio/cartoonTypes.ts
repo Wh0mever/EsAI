@@ -68,16 +68,23 @@ export type Project = {
   } | null;
 };
 
-export type AuthReason = "character" | "scene" | "tryon" | "render";
+/**
+ * Зачем гостю вход. Своё фото он загружает без входа (ТЗ Fara 22.12.2026), поэтому
+ * "character" — только если загрузку гостям выключили, "more" — своих героев уже предел,
+ * "draw" — нарисовать героя по описанию (это кредиты).
+ */
+export type AuthReason = "character" | "more" | "draw" | "scene" | "tryon" | "render";
 
 /**
  * Человек вернулся к каталогу выбрать продолжение (ТЗ Fara 06.12.2026): «Добавить
  * следующую сцену» в ленте или «Создать следующую серию» у готового мультфильма.
- * Над сценами — подсказка, какая это будет сцена или серия.
+ * Над сценами — подсказка, какая это будет сцена или серия. "see" — пришли с карточки
+ * героя, кнопкой «Посмотреть героя в сцене» (ТЗ Fara 22.12.2026): выбирают, где его увидеть.
  */
 export type PickNext =
   | { kind: "scene"; slot: number }
-  | { kind: "episode"; episode: number; hero: string };
+  | { kind: "episode"; episode: number; hero: string }
+  | { kind: "see" };
 
 export type Audience = "all" | "kids" | "adults";
 
@@ -87,8 +94,11 @@ export type ShortfallKind = "scene" | "character" | "audio" | "tryon" | "frame";
 export type Shortfall = { required: number; balance: number; kind?: ShortfallKind };
 
 /** Ответ сервера с отказом: текст и, если не хватило кредитов, цена и баланс.
- *  need_auth — гостю нужен вход (примерка). */
-export type ApiRefusal = { detail?: string; required?: number; balance?: number; need_auth?: boolean } | null | undefined;
+ *  need_auth — гостю нужен вход (примерка, загрузка героя); reason — почему. */
+export type ApiRefusal =
+  | { detail?: string; required?: number; balance?: number; need_auth?: boolean; reason?: string }
+  | null
+  | undefined;
 
 export const WORKING: StudioScene["status"][] = ["new", "keyframe", "video"];
 

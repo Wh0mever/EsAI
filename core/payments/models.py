@@ -74,6 +74,9 @@ class FunnelEvent(models.Model):
              # их не отправлял — неделя рекламы прошла без единой цифры.
              "studio_view", "studio_hero_pick", "studio_scene_add", "studio_tryon",
              "studio_auth_prompt", "studio_render_click", "studio_paywall",
+             # Свой герой без регистрации и «Посмотреть героя в сцене» на карточке героя
+             # (ТЗ Fara 22.12.2026) — meta {hero, own}.
+             "studio_hero_upload", "studio_hero_scene",
              # «Добавить следующую сцену» в ленте и «Создать следующую серию» у готового
              # мультфильма (ТЗ Fara 06.12.2026): пользуются ли продолжением истории.
              "studio_next_scene", "studio_sequel",

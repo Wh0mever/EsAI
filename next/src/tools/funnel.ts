@@ -21,6 +21,9 @@ export type FunnelStep =
   | "topup_click"
   | "studio_view"
   | "studio_hero_pick"
+  // Своё фото стало героем { authed } и «Посмотреть героя в сцене» на карточке героя { hero, own }.
+  | "studio_hero_upload"
+  | "studio_hero_scene"
   | "studio_scene_add"
   | "studio_tryon"
   | "studio_auth_prompt"

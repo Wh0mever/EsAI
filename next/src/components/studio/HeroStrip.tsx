@@ -8,7 +8,7 @@ import { useEdgeFade } from "@/components/vstudio/home/strip/useEdgeFade";
 import { VS_H2, VS_ICON_BTN, VS_PILL_ON, VS_SECTION, VS_SUB, vx } from "@/components/vstudio/ui/skin";
 import { prefersReducedMotion } from "@/components/vstudio/ui/useAutoplayAllowed";
 import CharacterPicker, { type StudioCharacter } from "./CharacterPicker";
-import type { Audience } from "./cartoonTypes";
+import type { Audience, AuthReason } from "./cartoonTypes";
 import { HeroStripSkeleton } from "./library/HeroCard";
 import { heroOrder } from "./library/heroOrder";
 import { CS_ANCHOR, CS_CHIP, CS_GAP, CS_HEAD, CS_NOTE_GOLD, CS_SKELETON } from "./ui/cartoonSkin";
@@ -37,9 +37,11 @@ export type HeroStripProps = {
   sectionRef: RefObject<HTMLDivElement | null>;
   onAudience: (a: Audience) => void;
   onPick: (c: StudioCharacter) => void;
+  /** «Посмотреть героя в сцене» на карточке героя. */
+  onSee: (c: StudioCharacter) => void;
   onCreated: (c: StudioCharacter) => void;
   onDeleted: (id: number) => void;
-  onNeedAuth: () => void;
+  onNeedAuth: (reason: AuthReason) => void;
   onNeedCredits: (required: number, balance: number) => void;
 };
 
@@ -69,6 +71,7 @@ export default function HeroStrip({
   sectionRef,
   onAudience,
   onPick,
+  onSee,
   onCreated,
   onDeleted,
   onNeedAuth,
@@ -201,6 +204,7 @@ export default function HeroStrip({
             value={selected}
             castIds={castIds}
             onPick={onPick}
+            onSee={onSee}
             onCreated={onCreated}
             onDeleted={onDeleted}
             drawCredits={drawCredits}

@@ -80,7 +80,7 @@ class Command(BaseCommand):
 
         cfg = _openrouter_config()
         for name, description, look, cat_slug in CHARACTERS:
-            if CartoonCharacter.objects.filter(name=name, user__isnull=True).exists():
+            if CartoonCharacter.objects.filter(name=name, user__isnull=True, is_public=True).exists():
                 continue
             audience = audience_of_character(name)
             suffix = ADULT_STYLE_SUFFIX if audience == "adults" else STYLE_SUFFIX
@@ -121,7 +121,9 @@ class Command(BaseCommand):
             self.stdout.write(self.style.MIGRATE_HEADING("Библиотека героев"))
             self.ensure_library()
 
-        library = list(CartoonCharacter.objects.filter(user__isnull=True).select_related("category"))
+        # is_public обязателен: без хозяина живут и фото гостей — в витрину им нельзя.
+        library = list(CartoonCharacter.objects.filter(user__isnull=True, is_public=True)
+                       .select_related("category"))
         if not library:
             self.stderr.write(self.style.ERROR("Нет ни одного библиотечного героя — превью снимать некем"))
             return

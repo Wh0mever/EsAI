@@ -747,6 +747,7 @@ def build_plan(project, lang: str = "ru") -> dict:
     модель, и второй голос поверх дал бы эхо.
     """
     from .models import CartoonAudioTrack
+    from .services import ensure_description
 
     everything = list(project.scenes.select_related(
         "preset", "preset__video_model", "character", "shot_model",
@@ -795,7 +796,18 @@ def build_plan(project, lang: str = "ru") -> dict:
             heroes.append(hero)
     # Голоса спрашиваем ДО платного вызова модели: если их нет, незачем тратить
     # деньги на реплики, которые нечем озвучить.
-    voices = pick_voices(heroes, fixed=known_voices(project), hints=hints)
+    pinned = known_voices(project)
+    for hero in heroes:
+        if hero.pk not in pinned and hero.pk not in hints:
+            # Героя, загруженного гостем, описывает первый кадр, а озвучить мультфильм можно и до
+            # съёмки: без описания пол голоса решила бы чётность номера.
+            ensure_description(hero)
+    voices = pick_voices(heroes, fixed=pinned, hints=hints)
+    # Вместе с описанием герой мог получить имя вместо имени файла, а у каждой сцены своя копия героя.
+    names = {hero.pk: hero.name for hero in heroes}
+    for scene in scenes:
+        hero = _scene_hero(scene)
+        hero.name = names[hero.pk]
 
     # Модель пишет реплики только сценам без своей реплики; нумерация — по этому списку.
     free = [s for s in scenes if s.pk not in frozen]

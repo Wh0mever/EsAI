@@ -23,6 +23,17 @@ export function edgeFade(scrollLeft: number, clientWidth: number, scrollWidth: n
   return "mid";
 }
 
+/**
+ * Расстояние между началами соседних карточек — по их отступам слева; 0 — неизвестно.
+ * У ленты героев мультстудии в первой колонке две карточки столбиком, отступы у них
+ * одинаковые: тогда шаг берём у последних карточек, они обычные.
+ */
+export function cardPitch(lefts: readonly number[]): number {
+  if (lefts.length < 2) return 0;
+  const first = lefts[1] - lefts[0];
+  return first > 0 ? first : lefts[lefts.length - 1] - lefts[lefts.length - 2];
+}
+
 /** Сколько прежнего содержимого остаётся на виду после шага стрелкой. */
 const PAGE_KEEP_PX = 96;
 

@@ -508,6 +508,10 @@ class VerifyCodeApiView(APIView):
             except Exception:
                 pass
 
+        # Герой мультстудии, загруженный до входа, теперь в аккаунте (ТЗ Fara 22.12.2026).
+        from cartoon.guest_heroes import claim
+        claim(user, request)
+
         refresh = RefreshToken.for_user(user)
 
         return Response({

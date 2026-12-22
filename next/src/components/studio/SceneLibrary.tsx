@@ -58,6 +58,8 @@ export type SceneLibraryProps = {
   /** Какая сцена добавляется; -1 — своя сцена. */
   adding: number | null;
   tryingOn: number | null;
+  /** Готовые кадры героя ещё едут: придут — у части сцен кнопка примерки исчезнет. */
+  framesPending?: boolean;
   customText: string;
   cardPrice: (p: Preset) => CardPrice;
   onCategory: (slug: string) => void;
@@ -71,6 +73,8 @@ export type SceneLibraryProps = {
   onAddCustom: () => void;
   /** Куда прокручивают «Добавить следующую сцену» и «Создать следующую серию». */
   sectionRef?: RefObject<HTMLElement | null>;
+  /** Куда приводит «Посмотреть героя в сцене» с карточки героя: подсказка прямо над сценами. */
+  scenesRef?: RefObject<HTMLDivElement | null>;
   /** Выбирают продолжение: какая это будет сцена ленты или серия. */
   pickNext?: PickNext | null;
   /** «Вернуться к ленте» — передумали добавлять следующую сцену. */
@@ -103,6 +107,7 @@ export default function SceneLibrary({
   heroVideos,
   adding,
   tryingOn,
+  framesPending = false,
   customText,
   cardPrice,
   onCategory,
@@ -113,6 +118,7 @@ export default function SceneLibrary({
   onCustomText,
   onAddCustom,
   sectionRef,
+  scenesRef,
   pickNext = null,
   onCancelPick,
 }: SceneLibraryProps) {
@@ -121,6 +127,7 @@ export default function SceneLibrary({
   const customTitleId = useId();
   const customNoteId = useId();
   const customLimitId = useId();
+  const seeNoteId = useId();
   // Счётчик — как считает сервер: пробелы схлопнуты, края обрезаны.
   const customLen = textLength(customText.replace(/\s+/g, " ").trim());
   const customOver = customLen > CUSTOM_TEXT_MAX;
@@ -163,6 +170,11 @@ export default function SceneLibrary({
   const empty = !loading && presets.length === 0 && restCount === 0;
   // Пусто из-за фильтров каталога — говорим об этом и даём сбросить.
   const filteredOut = empty && catalog !== null && isFiltered(catalog.filter);
+  // Выбирают сцену, чтобы увидеть в ней героя. Без героя или сцен звать не к чему.
+  const seeing = pickNext?.kind === "see" && !loading && !empty;
+  // Героев каталога в части сцен уже рисовали: там сразу кадр, а кнопки примерки нет —
+  // просить нажать её было бы нечестно.
+  const someReady = presets.some((p) => frames[p.id]);
 
   return (
     <section
@@ -218,7 +230,7 @@ export default function SceneLibrary({
 
       {/* Пришли из ленты («Добавить следующую сцену») или от готового мультфильма
           («Создать следующую серию»): какая это будет сцена или серия. */}
-      {pickNext && (
+      {pickNext && pickNext.kind !== "see" && (
         <div role="status" className={vx(CS_NOTE_GOLD, "mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1")}>
           <div className="min-w-0">
             <p className="font-semibold leading-snug">
@@ -370,6 +382,33 @@ export default function SceneLibrary({
         )
       )}
 
+      {/* Пришли с карточки героя («Посмотреть героя в сцене») или вернулись к сцене после входа:
+          с кем сцены и что нажать. Портрет — чтобы узнать своего героя: в роликах карточек
+          играют другие. Стоит между фильтрами и сценами: так на телефоне после прокрутки
+          кнопка первых сцен видна целиком, а не под доком; 88 px сверху — ряд чипов каталога.
+          tabIndex -1: сюда ставится фокус, дальше Tab идёт по сценам. */}
+      {seeing && selected && (
+        <div
+          ref={scenesRef}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={seeNoteId}
+          data-see-note=""
+          className={vx(CS_NOTE_GOLD, "mt-3 flex scroll-mt-[88px] items-center gap-3 outline-none")}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={selected.image}
+            alt={selected.name}
+            decoding="async"
+            className="size-11 shrink-0 rounded-full bg-surface-2 object-cover"
+          />
+          <p id={seeNoteId} className="min-w-0 font-semibold leading-snug">
+            {t(someReady ? "studio_ui.see_ready_note" : "studio_ui.welcome_scene_note")}
+          </p>
+        </div>
+      )}
+
       {loading ? (
         <SceneGridSkeleton count={SKELETON_CARDS} className={GRID} />
       ) : filteredOut && catalog ? (
@@ -405,7 +444,8 @@ export default function SceneLibrary({
                 adding={adding === p.id}
                 addLocked={adding !== null}
                 tryingOn={tryingOn === p.id}
-                tryLocked={tryingOn !== null}
+                tryLocked={tryingOn !== null || framesPending}
+                seeing={seeing}
                 onAdd={onAdd}
                 onTryOn={onTryOn}
               />

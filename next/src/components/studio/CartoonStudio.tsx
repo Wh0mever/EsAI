@@ -221,9 +221,10 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             sectionRef={s.refs.heroes}
             onAudience={actions.pickAudience}
             onPick={actions.pickHero}
+            onSee={actions.seeHero}
             onCreated={actions.heroCreated}
             onDeleted={actions.heroDeleted}
-            onNeedAuth={() => actions.openAuth("character")}
+            onNeedAuth={(reason) => actions.openAuth(reason)}
             onNeedCredits={(required, bal) => actions.openPaywall({ required, balance: bal, kind: "character" })}
           />
 
@@ -246,6 +247,7 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             heroVideos={s.library.heroVideos}
             adding={s.library.adding}
             tryingOn={s.library.tryingOn}
+            framesPending={s.library.framesPending}
             customText={s.library.customText}
             cardPrice={s.library.cardPrice}
             onCategory={actions.pickCategory}
@@ -257,6 +259,7 @@ export default function CartoonStudio({ variant = "site" }: { variant?: "site" |
             onCustomText={actions.setCustomText}
             onAddCustom={() => void actions.addCustomScene()}
             sectionRef={s.refs.library}
+            scenesRef={s.refs.scenes}
             pickNext={s.library.pickNext}
             onCancelPick={() => {
               actions.cancelPickNext();

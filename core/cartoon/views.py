@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import base64
-import io
 import logging
 import re
 import uuid
@@ -37,6 +36,7 @@ from adminapi.runtime import one_reading
 from adminapi.permissions import IsStaff
 from core.langutils import request_lang as _lang, tr as _tr
 
+from . import guest_heroes
 from .models import (CartoonAudioTrack, CartoonCategory, CartoonCharacter, CartoonPreset, CartoonProject,
                      CartoonScene)
 from .tasks import assemble_movie, render_scene
@@ -68,9 +68,9 @@ class StudioPublicAPIView(APIView):
     десять роликов показывались только тем, кто уже вошёл, а именно их и
     нужно было показать первыми.
 
-    Ничего приватного здесь нет: пресеты — витрина (промпты и модели наружу
-    не отдаются), библиотека — общая. Личные персонажи гостю не видны,
-    потому что фильтр по пользователю для анонима отдаёт только публичные.
+    Ничего чужого здесь нет: пресеты — витрина (промпты и модели наружу
+    не отдаются), библиотека — общая. Личных персонажей видит только хозяин:
+    вошедший — своих, гость — загруженных в этом же браузере (guest_heroes.own).
     """
     authentication_classes = [JWTAuthentication]
     permission_classes = [AllowAny]
@@ -91,48 +91,64 @@ def _attach_thumb(char) -> None:
             blob = fh.read()
         thumb = make_thumb(blob, CHARACTER_BOX)
         if thumb:
-            char.image_thumb.save(f"char-{char.pk}.jpg", _CF(thumb), save=True)
+            # Имя случайное, а не номер героя: файлы открыты по прямой ссылке, и чужие фото
+            # находились бы простым перебором номеров.
+            char.image_thumb.save(f"{uuid.uuid4().hex}.jpg", _CF(thumb), save=True)
     except Exception:
         logger.exception("миниатюра персонажа %s не сделалась", char.pk)
 
 
 # Герой с телефона: фото бывает большим, но не бесконечным.
 CHARACTER_UPLOAD_MAX_BYTES = 15 * 1024 * 1024
+# Потолки пикселей выше общих (vstudio.assets.pixel_limit): такие фото студия принимала и до
+# общего разбора — снимок телефона на 50 и 64 Мп, картинку нейросети 4096×4096, длинный скриншот.
+# Память (замер 22.12.2026): JPEG разбирается сразу уменьшенным, +43 МБ; PNG и WebP — до +190 МБ;
+# progressive JPEG держит все проходы целиком, поэтому его потолок ниже.
+CHARACTER_PIXELS = {"JPEG": 65_000_000, "MPO": 65_000_000, "PROGRESSIVE": 25_000_000,
+                    "PNG": 17_500_000, "WEBP": 12_500_000}
 
 
-def _clean_character_image(upload):
+def _clean_character_image(upload) -> ContentFile:
     """Проверить, что загружена именно картинка, и пересохранить её в JPEG.
 
     Раньше файл ложился как есть, с именем и расширением от клиента: .html или
     .svg из «загрузки героя» раздавался с нашего домена и мог исполнить скрипт.
-    Пересохранение через Pillow оставляет только пиксели. Возвращает
-    ContentFile или None, если это не картинка.
-    """
-    from PIL import Image, ImageOps
+    Пересохранение оставляет только пиксели. Не картинка — AssetError.
 
-    if getattr(upload, "size", 0) and upload.size > CHARACTER_UPLOAD_MAX_BYTES:
-        return None
-    try:
-        raw = upload.read()
-        with Image.open(io.BytesIO(raw)) as probe:
-            probe.verify()
-        img = Image.open(io.BytesIO(raw))
-        img = ImageOps.exif_transpose(img)
-        if img.mode in ("RGBA", "LA", "P"):
-            # Прозрачный фон делаем белым: у JPEG альфы нет, а чёрный фон
-            # модель приняла бы за часть героя.
-            img = img.convert("RGBA")
-            back = Image.new("RGB", img.size, (255, 255, 255))
-            back.paste(img, mask=img.split()[-1])
-            img = back
-        else:
-            img = img.convert("RGB")
-        img.thumbnail((2048, 2048))
-        out = io.BytesIO()
-        img.save(out, "JPEG", quality=90)
-    except Exception:
-        return None
-    return ContentFile(out.getvalue(), name=f"{uuid.uuid4().hex}.jpg")
+    Разбирает файл тот же код, что в видеостудии: фото iPhone (HEIC) открываются, а потолок
+    пикселей и очередь на разбор берегут память сервера — загружать героя теперь может и гость.
+    """
+    from vstudio.assets import MAX_SIDE, AssetError, normalize_image_bytes
+
+    from .thumbs import make_thumb
+
+    if (getattr(upload, "size", 0) or 0) > CHARACTER_UPLOAD_MAX_BYTES:
+        raise AssetError("file_too_large", "Фото слишком тяжёлое. Загрузите файл до 15 МБ", status=413)
+    ready = normalize_image_bytes(upload.read(), limits=CHARACTER_PIXELS)
+    data = ready.data
+    if ready.ext != "jpg":
+        # Прозрачный фон делаем белым: у JPEG альфы нет, а чёрный фон
+        # модель приняла бы за часть героя.
+        data = make_thumb(data, MAX_SIDE, quality=90)
+        if not data:
+            raise AssetError("bad_image", "Не удалось открыть фото")
+    return ContentFile(data, name=f"{uuid.uuid4().hex}.jpg")
+
+
+def _bad_character_image(exc) -> Response:
+    """Отказ загрузке героя: detail показывают студия и бот, код — для перевода на сайте."""
+    detail = exc.message
+    if exc.code == "bad_image":
+        detail = "Это не похоже на картинку. Загрузите фото JPG, PNG, WebP или HEIC до 15 МБ"
+    return Response({"detail": detail, "error_code": exc.code},
+                    status=(exc.status if exc.status == status.HTTP_429_TOO_MANY_REQUESTS
+                            else status.HTTP_400_BAD_REQUEST))
+
+
+def _hero_name(raw) -> str:
+    """Имя героя из запроса: без управляющих знаков (на них падает база) и не пустое."""
+    name = " ".join(re.sub(r"[\x00-\x1f\x7f]+", " ", str(raw or "")).split())
+    return name[:120] or "Мой персонаж"
 
 
 def _media(path: str) -> str:
@@ -210,14 +226,29 @@ def category_json(c, lang: str = "ru") -> dict:
     return {"slug": c.slug, "title": _tr(c, "title", lang), "emoji": c.emoji}
 
 
+MY_HERO = {"ru": "Мой персонаж", "en": "My character", "kg": "Менин каарманым"}
+
+
+def _hero_title(c: CartoonCharacter, lang: str) -> str:
+    """Подпись героя. Имя файла («1000012345», «Screenshot_2026…») героем не звучит: у своих
+    героев вместо него — «Мой персонаж». В базе имя остаётся: перед первой примеркой по нему
+    видно, что героя нужно назвать по картинке (services.ensure_description)."""
+    from .services import looks_like_file_name
+
+    if c.source == CartoonCharacter.SOURCE_UPLOAD and looks_like_file_name(c.name):
+        return MY_HERO.get(lang, MY_HERO["ru"])
+    return _tr(c, "name", lang)
+
+
 def character_json(c: CartoonCharacter, lang: str = "ru") -> dict:
     return {
         "id": c.id,
-        "name": _tr(c, "name", lang),
+        "name": _hero_title(c, lang),
         "image": (c.image_thumb.url if c.image_thumb
                   else (c.image.url if c.image else "")),
         "source": c.source,
-        "is_mine": c.user_id is not None,
+        # Герой гостя — тоже свой: чужих этот ответ не содержит никогда.
+        "is_mine": c.user_id is not None or bool(c.guest_key),
         "category": c.category.slug if c.category_id else "",
         "audience": c.audience,
     }
@@ -713,7 +744,7 @@ class DefaultsAdminView(APIView):
 
 
 class StartView(StudioPublicAPIView):
-    """GET — цифра для приветственного окна после регистрации.
+    """GET — цифра для приветственного окна после регистрации и есть ли уже свой герой.
 
     Окно обещает «Создать героя · N кредитов»: N — цена «Посмотреть героя в
     сцене» на карточках библиотеки (_tryon_price), а не число, вписанное
@@ -741,7 +772,12 @@ class StartView(StudioPublicAPIView):
                     logger.exception("цена примерки сцены %s не посчиталась", preset.pk)
             price = counts.most_common(1)[0][0] if counts else 0
             cache.set(self.CACHE_KEY, price, 600)
-        return Response({"tryon_credits": int(price) if price else None})
+        body = {"tryon_credits": int(price) if price else None}
+        if request.user.is_authenticated:
+            # Героя загрузили ещё гостем: после регистрации окно не должно звать «загрузи фото».
+            guest_heroes.claim(request.user, request)
+            body["own_hero"] = CartoonCharacter.objects.filter(user=request.user).exists()
+        return Response(body)
 
 
 class PricingView(StudioPublicAPIView):
@@ -856,58 +892,105 @@ def _cheapest_scene(presets, model, memo: dict) -> tuple[int, int] | None:
 
 
 class CharactersView(StudioPublicAPIView):
-    """GET — библиотека и свои персонажи. POST — загрузить своего."""
+    """GET — библиотека и свои персонажи. POST — загрузить своего, можно и без входа."""
 
     def get(self, request):
-        library = Q(is_public=True, user__isnull=True)
-        # У анонима нет своих персонажей, а Q(user=AnonymousUser) уронил бы запрос.
-        mine = Q(user=request.user) if request.user.is_authenticated else Q(pk__in=[])
-        qs = CartoonCharacter.objects.filter(library | mine).select_related(
+        if request.user.is_authenticated:
+            # Загрузил героя гостем, потом вошёл — герой уже должен быть в списке, каким бы
+            # путём человек ни вошёл (ТЗ Fara 22.12.2026). Обычно их забирает сам вход.
+            guest_heroes.claim(request.user, request)
+        qs = CartoonCharacter.objects.filter(
+            guest_heroes.library() | guest_heroes.own(request)).select_related(
             "category").order_by("-user_id", "sort_order", "-created_at")
         lang = _lang(request)
-        return Response([character_json(c, lang) for c in qs])
+        response = Response([character_json(c, lang) for c in qs])
+        # В ответе личные фото: ни прокси, ни браузеру на общем телефоне его не хранить.
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     def post(self, request):
-        if not request.user.is_authenticated:
-            return Response({"detail": "Войдите, чтобы загрузить своего персонажа"},
-                            status=status.HTTP_401_UNAUTHORIZED)
-        image = request.FILES.get("image")
-        if not image:
+        if request.user.is_authenticated:
+            return self._save(request)
+        need_auth = {"detail": "Войдите, чтобы загрузить своего персонажа", "need_auth": True}
+        # Гость — только с ключом браузера в заголовке: его шлёт сайт, когда человек не вошёл.
+        # Без заголовка это вошедший с истёкшим токеном (или вкладка со старым сайтом). Cookie
+        # с ключом есть и у него, и герой молча лёг бы «ничьим» — а на 401 сайт обновит вход
+        # и повторит запрос сам.
+        if not request.META.get("HTTP_X_DEVICE_KEY"):
+            return Response(need_auth, status=status.HTTP_401_UNAUTHORIZED)
+        turn = guest_heroes.take_turn(request)
+        if turn is None:
+            return Response({"detail": "Предыдущее фото ещё загружается. Попробуйте через несколько секунд",
+                             "error_code": "throttled"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        try:
+            # Без входа, но в меру. Здесь 403, а не 401: сессии у гостя нет, нужно только окно «Войти».
+            reason = guest_heroes.refusal(request)
+            if reason:
+                return Response({**need_auth, "reason": reason}, status=status.HTTP_403_FORBIDDEN)
+            return self._save(request, guest=True)
+        finally:
+            guest_heroes.release_turn(turn)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # Отказ до чтения файла: тело дочитываем. Иначе nginx, который его ещё передаёт, вместо
+        # нашего «нужен вход» ответит 502, и окно входа не откроется (то же в merge/views.py).
+        if str(getattr(request, "method", "")).upper() == "POST" and response.status_code >= 400:
+            from merge.views import drain_body
+
+            drain_body(request)
+        return super().finalize_response(request, response, *args, **kwargs)
+
+    def _save(self, request, guest: bool = False) -> Response:
+        upload = request.FILES.get("image")
+        if not upload:
             return Response({"detail": "Приложите изображение персонажа"},
                             status=status.HTTP_400_BAD_REQUEST)
-        image = _clean_character_image(image)
-        if image is None:
-            return Response({"detail": "Это не похоже на картинку. Загрузите фото JPG, PNG или WebP до 15 МБ"},
-                            status=status.HTTP_400_BAD_REQUEST)
+        from vstudio.assets import AssetError
+
+        try:
+            image = _clean_character_image(upload)
+        except AssetError as exc:
+            return _bad_character_image(exc)
         char = CartoonCharacter.objects.create(
-            user=request.user,
-            name=(request.data.get("name") or "Мой персонаж").strip()[:120],
+            user=None if guest else request.user,
+            guest_key=guest_heroes.keys_of(request)[0] if guest else "",
+            name=_hero_name(request.data.get("name")),
             image=image,
-            description=(request.data.get("description") or "").strip()[:1000],
+            # Описание уходит в промпты. У гостя его нет: составится перед первой примеркой.
+            description="" if guest else str(request.data.get("description") or "").strip()[:1000],
             source=CartoonCharacter.SOURCE_UPLOAD,
         )
         _attach_thumb(char)
-        # Кто на картинке — нужно знать ДО первой примерки: без описания модель
-        # рисует «человека вообще» вместо загруженного героя.
-        from .services import ensure_description
+        if not guest:
+            # Кто на картинке — нужно знать ДО первой примерки: без описания модель
+            # рисует «человека вообще» вместо загруженного героя. За гостя модели не платим:
+            # то же самое сделает generate_keyframe, когда человек войдёт и примерит.
+            from .services import ensure_description
 
-        ensure_description(char)
+            ensure_description(char)
         return Response(character_json(char, _lang(request)), status=status.HTTP_201_CREATED)
 
 
-class CharacterDetailView(StudioAPIView):
+class CharacterDetailView(StudioPublicAPIView):
     """DELETE — убрать своего героя из библиотеки.
 
     Только свой (загруженный или нарисованный): библиотечные общие, их правит
-    админ. Снятые сцены герой не теряют — у них своё видео, а ссылка на героя
-    просто обнуляется (SET_NULL). Но сцену, которая снимается прямо сейчас,
-    без героя оставлять нельзя: съёмке он ещё нужен.
+    админ. Гость убирает то, что загрузил в этом браузере. Снятые сцены герой не
+    теряют — у них своё видео, а ссылка на героя просто обнуляется (SET_NULL). Но
+    сцену, которая снимается прямо сейчас, без героя оставлять нельзя: съёмке он ещё нужен.
     """
 
     def delete(self, request, pk):
-        char = CartoonCharacter.objects.filter(pk=pk, user=request.user).first()
+        char = CartoonCharacter.objects.filter(guest_heroes.own(request)).filter(pk=pk).first()
         if not char:
+            if not request.user.is_authenticated:
+                # Может быть, это вошедший с истёкшим токеном: на 401 сайт обновит вход и повторит.
+                return Response({"detail": "Войдите, чтобы удалить этого героя", "need_auth": True},
+                                status=status.HTTP_401_UNAUTHORIZED)
             return Response({"detail": "Это не ваш герой"}, status=status.HTTP_404_NOT_FOUND)
+        if char.guest_key:
+            guest_heroes.drop(char)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         busy = CartoonScene.objects.filter(
             Q(character=char) | Q(character__isnull=True, project__character=char),
             status__in=(CartoonScene.STATUS_NEW, CartoonScene.STATUS_KEYFRAME,
@@ -1024,10 +1107,7 @@ class ProjectsView(StudioAPIView):
         return Response([project_json(p, lang, memo) for p in qs])
 
     def post(self, request):
-        char_id = request.data.get("character_id")
-        character = CartoonCharacter.objects.filter(
-            Q(pk=char_id) & (Q(user=request.user) | Q(is_public=True, user__isnull=True))
-        ).first()
+        character = _pick_character(request, request.data.get("character_id"))
         if not character:
             return Response({"detail": "Выберите персонажа"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -1515,13 +1595,23 @@ def _pick_character(request, character_id):
     # Из тела запроса может прийти что угодно: «abc», огромное число, список.
     try:
         character_id = int(character_id)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not (0 < character_id < 2 ** 31):
         return None
-    library = Q(is_public=True, user__isnull=True)
-    mine = Q(user=request.user) if request.user.is_authenticated else Q(pk__in=[])
-    return CartoonCharacter.objects.filter(library | mine).filter(pk=character_id).first()
+
+    def find():
+        return CartoonCharacter.objects.filter(
+            guest_heroes.library() | guest_heroes.own(request)).filter(pk=character_id).first()
+
+    hero = find()
+    if hero is None and request.user.is_authenticated and guest_heroes.keys_of(request):
+        # Человек уже вошёл, а герой, загруженный до входа, ещё ждал: теперь он в аккаунте.
+        # Ищем снова, даже если claim никого не передал: героя мог забрать соседний запрос,
+        # пока мы ждали его замок.
+        guest_heroes.claim(request.user, request)
+        hero = find()
+    return hero
 
 
 class PreviewsView(StudioPublicAPIView):
@@ -1596,6 +1686,12 @@ class PresetTryOnView(StudioPublicAPIView):
 
         character = _pick_character(request, request.data.get("character_id"))
         if not character:
+            if not request.user.is_authenticated and request.data.get("character_id"):
+                # Герой гостя уже в аккаунте: вошли в соседней вкладке, а эта об этом не знает.
+                # Зовём войти — вход уже есть, и человек сразу вернётся к этой же сцене.
+                return Response({"detail": "Войдите, чтобы увидеть своего героя в сцене",
+                                 "need_auth": True, "reason": "hero_gone"},
+                                status=status.HTTP_403_FORBIDDEN)
             return Response({"detail": "Сначала выберите героя"},
                             status=status.HTTP_400_BAD_REQUEST)
 

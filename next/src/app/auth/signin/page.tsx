@@ -150,6 +150,17 @@ export default function SignIn() {
 			const error = params.get("error");
 			if (error === "social_login_failed" || error === "link_failed") setSocialFailed("failed");
 			if (error === "blocked") setSocialFailed("blocked");
+			if (error) {
+				// Сказали один раз. В адресе отказ остался бы насовсем: обновил страницу или
+				// вернулся «назад» — и снова «не получилось», хотя человек ничего не нажимал.
+				params.delete("error");
+				const rest = params.toString();
+				window.history.replaceState(
+					window.history.state,
+					"",
+					window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash,
+				);
+			}
 			// Код уже просили, а страницу обновили или закрыли, пока искали письмо: сразу
 			// показываем поле для кода. Раньше оно пропадало, и вписать код было некуда.
 			const sent = loadSentCode();

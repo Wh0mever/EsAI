@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { RefCallback } from "react";
 import { prefersReducedMotion } from "../../ui/useAutoplayAllowed";
-import { edgeFade, pageStep, type EdgeFade } from "./stripLogic";
+import { cardPitch, edgeFade, pageStep, type EdgeFade } from "./stripLogic";
 
 /**
  * Горизонтальная лента с мягкими краями.
@@ -41,12 +41,9 @@ export type EdgeFadeStrip<T extends HTMLElement> = {
   page: (dir: -1 | 1) => void;
 };
 
-/** Расстояние между началами двух первых карточек ленты; 0 — карточка одна. */
-function cardPitch(list: Element | null): number {
-  const first = list?.children[0];
-  const second = list?.children[1];
-  if (!(first instanceof HTMLElement) || !(second instanceof HTMLElement)) return 0;
-  return second.offsetLeft - first.offsetLeft;
+/** Отступы карточек ленты слева: по ним считается шаг стрелки. */
+function cardLefts(list: Element | null): number[] {
+  return Array.from(list?.children ?? []).map((card) => (card instanceof HTMLElement ? card.offsetLeft : 0));
 }
 
 export function useEdgeFade<T extends HTMLElement>(): EdgeFadeStrip<T> {
@@ -73,7 +70,7 @@ export function useEdgeFade<T extends HTMLElement>(): EdgeFadeStrip<T> {
     const node = box.current;
     if (!node) return;
     node.scrollBy({
-      left: dir * pageStep(node.clientWidth, cardPitch(node.firstElementChild)),
+      left: dir * pageStep(node.clientWidth, cardPitch(cardLefts(node.firstElementChild))),
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   }, []);
