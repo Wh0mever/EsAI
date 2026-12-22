@@ -35,6 +35,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from adminapi.runtime import one_reading
 from ai.models import GPTModels
 from plans.tiers import can_use_model, user_tier
 
@@ -436,6 +437,7 @@ def _model_json(model_obj, caps, spec, *, locked: bool) -> dict:
     return out
 
 
+@one_reading()  # 22.12.2026: без кэша список собирался 5 секунд, теперь 0,5
 def models_catalog(user) -> dict:
     """{video: [ModelJSON], image: [ModelJSON]} — кэш 10 минут на тариф.
 
