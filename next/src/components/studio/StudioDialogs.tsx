@@ -125,6 +125,12 @@ export function StudioAuthDialog({
     tryon: "studio_ui.auth_tryon",
     render: "studio_ui.auth_render",
   }[reason];
+  const noteKey = {
+    character: "studio_ui.auth_note",
+    scene: "studio_ui.auth_note_keep",
+    tryon: "studio_ui.auth_note_tryon",
+    render: "studio_ui.auth_note_keep",
+  }[reason];
 
   return (
     <Modal open={open} onClose={onClose} title={title || t(titleKey)} size="sm">
@@ -132,7 +138,7 @@ export function StudioAuthDialog({
         {/* Гость уже собрал ленту — главное, что ему нужно знать: она не
             пропадёт, и после входа он окажется там же. */}
         <p className="text-sm text-muted">
-          {note || t(reason === "character" ? "studio_ui.auth_note" : "studio_ui.auth_note_keep")}
+          {note || t(noteKey)}
         </p>
         <a
           href={`/auth/signin?next=${encodeURIComponent(returnTo)}`}
