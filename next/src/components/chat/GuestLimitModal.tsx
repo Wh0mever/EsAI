@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Modal } from "@/components/dialog/Dialog";
 import { FiLock } from "react-icons/fi";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
+import { useGoogleLast } from "@/components/auth/useGoogleLast";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
 
 type Props = {
@@ -21,6 +22,8 @@ type Props = {
 export default function GuestLimitModal({ open, onClose }: Props) {
   const { t } = useTranslation("common");
   const bonus = useBonusSettings();
+  // Внутри Instagram: Telegram, ссылка на вход по почте и только потом Google.
+  const googleLast = useGoogleLast();
   return (
     <Modal
       title={t("guest.limit_title", { defaultValue: "Продолжим? 🎁" })}
@@ -45,7 +48,7 @@ export default function GuestLimitModal({ open, onClose }: Props) {
               })}
         </p>
 
-        <SocialAuthButtons />
+        <SocialAuthButtons show={googleLast ? "telegram" : "both"} />
 
         <Link
           href={`/auth/signin?next=${encodeURIComponent(CHAT_PATH)}`}
@@ -53,6 +56,12 @@ export default function GuestLimitModal({ open, onClose }: Props) {
         >
           {t("guest.more_login_options", { defaultValue: "Все способы входа (Email)" })}
         </Link>
+
+        {googleLast && (
+          <div className="mt-4">
+            <SocialAuthButtons show="google" />
+          </div>
+        )}
       </div>
     </Modal>
   );

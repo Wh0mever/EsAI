@@ -11,6 +11,7 @@ import { fetchData } from "@/tools/fetchData";
 import SmartForm from "@/components/forms/SmartForm";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import PromoInviteBanner from "@/components/auth/PromoInviteBanner";
+import { useGoogleLast } from "@/components/auth/useGoogleLast";
 import { useBonusSettings } from "@/hooks/useBonusSettings";
 import { trackRegistration } from "@/tools/analytics";
 import { deviceKeyHeader } from "@/tools/deviceKey";
@@ -99,6 +100,8 @@ export default function SignIn() {
 	const { t, i18n } = useTranslation("common");
 	// Размер приветственного бонуса берём из админки, а не хардкодим в тексте.
 	const bonus = useBonusSettings();
+	// Внутри Instagram: Telegram, код на почту и только потом Google.
+	const googleLast = useGoogleLast();
 	// 2-шаговый email-OTP без пароля: request (ввод email) -> verify (ввод кода)
 	const [step, setStep] = useState<"request" | "verify">("request");
 	const [email, setEmail] = useState("");
@@ -366,6 +369,15 @@ export default function SignIn() {
 		</p>
 	);
 
+	const orLine = (
+		<div className="relative flex items-center justify-center">
+			<span className="w-full border-t border-border" />
+			<span className="absolute px-3 text-xs uppercase tracking-wide text-muted-2 bg-background">
+				{t("auth.or", { defaultValue: "или" })}
+			</span>
+		</div>
+	);
+
 	return (
 		<div className="w-full flex flex-col gap-7">
 			<Alert
@@ -409,14 +421,9 @@ export default function SignIn() {
 				</p>
 			</div>
 
-			<SocialAuthButtons />
+			<SocialAuthButtons show={googleLast ? "telegram" : "both"} />
 
-			<div className="relative flex items-center justify-center">
-				<span className="w-full border-t border-border" />
-				<span className="absolute px-3 text-xs uppercase tracking-wide text-muted-2 bg-background">
-					{t("auth.or", { defaultValue: "или" })}
-				</span>
-			</div>
+			{orLine}
 
 			<SmartForm
 				onSubmit={onSubmit}
@@ -523,6 +530,13 @@ export default function SignIn() {
 						{t("auth.change_email")}
 					</button>
 				</div>
+			)}
+
+			{googleLast && (
+				<>
+					{orLine}
+					<SocialAuthButtons show="google" />
+				</>
 			)}
 
 			{/* Подпись: аккаунт создаётся автоматически при первом входе. Без ссылок на регистрацию/сброс пароля. */}
