@@ -242,6 +242,9 @@ MODELS: dict[str, tuple[str, str | None]] = {
     "bytedance/seedance-2.5": ("seedance25", None),
     # Быстрый и дешёвый Seedance 2.5 (480p/720p, 4–30 с). Референсы — после пробы.
     "bytedance/seedance-2.5-flash": ("seedance25", None),
+    # Seedance 2.6: те же правила, что у 2.5 (4–30 с, кадры, звук), но 720p/1080p/4K
+    # и без 480p. Референсы — после пробы.
+    "bytedance/seedance-2.6": ("seedance25", None),
     "google/veo-3.1": ("veo", None),
     "google/veo-3.1-fast": ("veo", None),
     "google/veo-3.1-lite": ("veo_lite", None),
