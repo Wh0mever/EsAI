@@ -11,6 +11,7 @@ from cartoon import pricing as cp
 from vstudio import caps
 
 S26 = "bytedance/seedance-2.6"
+FLASH = "bytedance/seedance-2.6-flash"
 SPEC = {
     "id": S26,
     "supported_durations": [-1, *range(4, 31)],
@@ -54,6 +55,20 @@ class Seedance26Tests(TestCase):
                                  max_tokens=4096, markup_coefficient=Decimal("1"), is_active=True, sort_order=9)
         self.assertEqual([m.openrouter_id for m in cp.offered_models()], ["bytedance/seedance-2.5", S26])
         self.assertEqual(cp.short_name(self.model), "Seedance 2.6")
+
+    def test_flash(self):
+        flash = GPTModels.objects.create(name="Seedance 2.6 Flash", openrouter_id=FLASH, category="video", max_tokens=4096,
+                                         markup_coefficient=Decimal("1"), is_active=True, sort_order=2,
+                                         vstudio_enabled=True)
+        spec = {**SPEC, "id": FLASH, "supported_resolutions": ["720p", "1080p"], "supported_sizes": SPEC["supported_sizes"][:12],
+                "pricing_skus": {"video_tokens": "0.0000047", "video_tokens_1080p": "0.0000042"}}
+        with mock.patch("ai.handlers._openrouter_video_catalog", return_value=spec):
+            c = caps.for_model(flash)
+        self.assertEqual((c.family, c.resolutions, c.max_image_refs), ("seedance25", ("720p", "1080p"), 0))
+        got = [round(video_cost.provider_cost_usd(spec, r, 5, aspect="16:9"), 3) for r in ("720p", "1080p")]
+        self.assertEqual(got, [0.512, 1.029])
+        self.assertEqual([m.openrouter_id for m in cp.offered_models()], [FLASH, S26])
+        self.assertEqual(cp.short_name(flash), "Seedance 2.6 Flash")
 
     def test_cartoon_480p_becomes_720p(self):
         found = cp.model_caps(self.model)

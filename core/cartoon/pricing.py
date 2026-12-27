@@ -302,7 +302,8 @@ CARTOON_FAMILIES = ("seedance2", "seedance25")
 # 2.5 Flash (Fara 09.12.2026) по цене секунды равна 2.0 — встаёт между 2.0 и 2.5.
 MODEL_ORDER = ("bytedance/seedance-2.0-mini", "bytedance/seedance-2.0-fast",
                "bytedance/seedance-2.0", "bytedance/seedance-2.5-flash", "bytedance/seedance-2.5",
-               "bytedance/seedance-2.6")
+               # 2.6 Flash дешевле 2.0, но стоит рядом со своей 2.6.
+               "bytedance/seedance-2.6-flash", "bytedance/seedance-2.6")
 # Короткие имена для кнопки дока — названия продуктов, не переводятся.
 SHORT_NAMES = {
     "bytedance/seedance-2.0-mini": "Seedance Mini",
@@ -310,6 +311,7 @@ SHORT_NAMES = {
     "bytedance/seedance-2.0": "Seedance 2.0",
     "bytedance/seedance-2.5-flash": "Seedance 2.5 Flash",
     "bytedance/seedance-2.5": "Seedance 2.5",
+    "bytedance/seedance-2.6-flash": "Seedance 2.6 Flash",
     "bytedance/seedance-2.6": "Seedance 2.6",
 }
 
