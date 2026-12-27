@@ -285,6 +285,14 @@ test("forcedDuration: Veo + референсы → 8 с, только когда
 
 /* ---------- карточки ---------- */
 
+test("modelBadges: 4K выше 1080p", () => {
+  const top = (resolutions) =>
+    sm.modelBadges({ ...SEEDANCE, caps: { ...SEEDANCE.caps, resolutions } }, "video").find((b) => b.key === "settings.badge.resolution").params.res;
+  assert.equal(top(["480p", "720p", "1080p", "4K"]), "4K");
+  assert.equal(top(["4k", "1080p"]), "4k");
+  assert.equal(top(["720p", "1080p"]), "1080p");
+});
+
 test("modelBadges: возможности модели", () => {
   const keys = (refs) => refs.map((r) => st.fillText(st.SETTINGS_RU[r.key], r.params));
   assert.deepEqual(keys(sm.modelBadges(SEEDANCE, "video")), ["до 9 фото", "первый и последний кадр", "звук", "до 15 сек", "до 1080p"]);

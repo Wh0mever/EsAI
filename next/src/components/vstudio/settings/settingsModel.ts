@@ -442,9 +442,10 @@ export function forcedDuration(kind: VsKind, model: ModelJSON | null, c: InputCo
 /* Карточки моделей                                                    */
 /* ------------------------------------------------------------------ */
 
+/** «720p» → 720; «4K» → 4000: выше любого «p», а не 4. */
 function resRank(r: string): number {
-  const m = /(\d+)/.exec(r);
-  return m ? Number(m[1]) : 0;
+  const m = /(\d+)\s*(k?)/i.exec(r);
+  return m ? Number(m[1]) * (m[2] ? 1000 : 1) : 0;
 }
 
 /** Бейджи возможностей: «до 9 фото», «первый и последний кадр», «звук», «до 15 с», «до 1080p». */
