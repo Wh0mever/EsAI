@@ -356,6 +356,8 @@ def models_payload(aspect: str, *, memo: dict | None = None) -> dict:
         models.append(out)
     return {"aspect_ratio": aspect, "aspects": list(pricing.STUDIO_ASPECTS), "models": models,
             "defaults": base["defaults"], "frame_credits": base["frame_credits"],
+            # Кадр с героем библиотеки; таблицы цен посчитаны с frame_credits, сайт вычитает разницу.
+            "library_frame_credits": (pricing.library_frame(memo) or (None, base["frame_credits"]))[1],
             "hero_credits": base["hero_credits"],
             "pricing_mode": pricing_mode()}
 

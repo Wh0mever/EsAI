@@ -48,8 +48,12 @@ import {
   durationChoices,
   explicitDefaults,
   findModel,
+  framePrice,
   guestRowPrice,
+  isLibraryHero,
   modelLabel,
+  modelsForHero,
+  presetForHero,
   presetsQuery,
   priceChanged,
   quoteBody,
@@ -221,6 +225,7 @@ export type CartoonStudioModel = {
     repricing: boolean;
     framingId: number | null;
     frameCredits: number | undefined;
+    frameFor: (scene: StudioScene) => number | undefined;
     /** Сообщения у строк; у гостя — нет (его отказы вверху страницы). */
     notes: Record<number, SceneNote> | undefined;
     readyCount: number;
@@ -328,7 +333,7 @@ export function useCartoonStudio(): CartoonStudioModel {
   const { t, i18n } = useTranslation("common");
   // Сумма в деньгах в вопросах «переснять?» (ТЗ Fara 03.12.2026): кредиты и рядом эквивалент.
   const money = useCreditMoney();
-  const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetRows, setPresets] = useState<Preset[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   // Подборки наверху библиотеки: «Популярное» приходит с сервера по
   // реальным добавлениям, «Выбор EsAI» помечен у самих сцен в админке.
@@ -356,6 +361,9 @@ export function useCartoonStudio(): CartoonStudioModel {
   const [invite, setInvite] = useState<"hero" | "scene" | null>(null);
   const [characters, setCharacters] = useState<StudioCharacter[]>([]);
   const [character, setCharacter] = useState<StudioCharacter | null>(null);
+  // Кадр с героем библиотеки дешевле, чем со своим: цены карточек — под выбранного героя.
+  const libraryHero = isLibraryHero(character);
+  const presets = useMemo(() => presetRows.map((p) => presetForHero(p, libraryHero)), [presetRows, libraryHero]);
   const [project, setProject] = useState<Project | null>(null);
   // Все мультфильмы пользователя. Нужны не для красоты: как только человек
   // начинает новый, старый перестаёт быть «последним» и без списка исчезает
@@ -442,7 +450,8 @@ export function useCartoonStudio(): CartoonStudioModel {
   const [pricedKey, setPricedKey] = useState<string | null>(null);
   // Док: модели с ценами сцен, сообщения «подогнали значение» и выбор, который
   // ещё едет на сервер (до ответа док показывает его, а не прежний).
-  const [models, setModels] = useState<CartoonModels | null>(null);
+  const [modelRows, setModels] = useState<CartoonModels | null>(null);
+  const models = useMemo(() => modelsForHero(modelRows, libraryHero), [modelRows, libraryHero]);
   const [modelsError, setModelsError] = useState(false);
   const [notices, setNotices] = useState<DockNotice[]>([]);
   const [dockPending, setDockPending] = useState<{ projectId: number; settings: DockSettings } | null>(null);
@@ -1956,7 +1965,9 @@ export function useCartoonStudio(): CartoonStudioModel {
 
   // Лента гостя в том же виде, что и сцены проекта: так её рисует та же
   // SceneTimeline, и гость видит ровно то, что увидит после входа.
-  const presetById = new Map(presets.map((p) => [p.id, p]));
+  const presetById = new Map(presetRows.map((p) => [p.id, p]));
+  /** Кадр этой сцены — по её собственному герою: в мультфильме бывают и свои, и библиотечные. */
+  const frameFor = (s: StudioScene) => framePrice(presetRows[0], isLibraryHero(s.character));
   // Кадр своей сцены стоит как примерка первой сцены библиотеки. Витрины нет —
   // цены тоже нет: «4 кр» по памяти разошлось бы с ценой в админке.
   const frameCredits = presets[0]?.tryon_credits;
@@ -1976,9 +1987,11 @@ export function useCartoonStudio(): CartoonStudioModel {
     !authed && draft
       ? draft.scenes.map((s, i) => {
           const custom = Boolean(s.custom_text);
-          const p = custom ? undefined : presetById.get(s.preset_id);
           const heroId = s.character_id ?? draft.character_id ?? character?.id ?? null;
           const hero = heroId ? charById.get(heroId) : undefined;
+          const library = isLibraryHero(hero);
+          const row = custom ? undefined : presetById.get(s.preset_id);
+          const p = row && presetForHero(row, library);
           const keyframe = custom ? "" : (heroId && framesByChar[heroId]?.[s.preset_id]) || "";
           const card = p ? cardPrice(p) : null;
           const own = s.duration ?? null;
@@ -1995,7 +2008,7 @@ export function useCartoonStudio(): CartoonStudioModel {
             ownDuration: own != null,
             keyframe: Boolean(keyframe),
             cardCredits: card ? card.credits : undefined,
-            frameCredits: p?.tryon_credits,
+            frameCredits: custom ? framePrice(presetRows[0], library) : p?.tryon_credits,
             frameFallback: models?.frame_credits,
           });
           // Цены нет по ответу сервера — «Снять» выключено. Цена просто ещё не
@@ -2017,7 +2030,7 @@ export function useCartoonStudio(): CartoonStudioModel {
               poster: custom ? "" : p?.preview_poster,
               clip: custom ? "" : p?.preview_video,
             },
-            character: hero ? { id: hero.id, name: hero.name, image: hero.image } : null,
+            character: hero ? { id: hero.id, name: hero.name, image: hero.image, is_mine: hero.is_mine } : null,
             keyframe,
             preview_video: custom ? "" : (heroId && videosByChar[heroId]?.[s.preset_id]) || "",
             video: "",
@@ -2177,6 +2190,7 @@ export function useCartoonStudio(): CartoonStudioModel {
       repricing,
       framingId,
       frameCredits,
+      frameFor,
       notes: authed ? sceneNotes : undefined,
       readyCount,
       drafts,

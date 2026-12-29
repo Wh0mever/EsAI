@@ -21,7 +21,7 @@ export type TimelinePanelProps = {
   busyIds: Set<number>;
   repricing: boolean;
   framingId: number | null;
-  frameCredits: number | undefined;
+  frameFor: (scene: StudioScene) => number | undefined;
   tryingOn: number | null;
   /** Сообщения у строк; у гостя — нет. */
   notes: Record<number, SceneNote> | undefined;
@@ -67,7 +67,7 @@ export default function TimelinePanel({
   busyIds,
   repricing,
   framingId,
-  frameCredits,
+  frameFor,
   tryingOn,
   notes,
   handlers,
@@ -190,10 +190,9 @@ export default function TimelinePanel({
             heroVoices={project?.hero_voices}
             characters={characters}
             framingId={framingId}
-            frameCredits={frameCredits}
+            frameFor={frameFor}
             aspect={aspect}
             tryingOnId={tryingOn}
-            tryOnLabel={frameCredits != null ? t("studio_ui.try_on_price", { credits: frameCredits }) : undefined}
             notes={notes}
             label={title}
             trailing={

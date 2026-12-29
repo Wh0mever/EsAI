@@ -167,6 +167,53 @@ def frame_credits(image_model) -> int:
     return image_credits(image_model)
 
 
+# Кадр с героем нашей библиотеки рисует модель подешевле (решение 30.12.2026: примерка
+# 2 кр вместо 5). Свои герои по фото — по-прежнему моделью сцены: сходство с живым
+# человеком у дешёвой модели не проверено.
+LIBRARY_FRAME_MODEL = "black-forest-labs/flux.2-klein-4b"
+# Цена такого кадра (runtime). 0 — выключить: модель и цена снова как у сцены.
+KEY_LIBRARY_FRAME_CREDITS = "cartoon_library_frame_credits"
+LIBRARY_FRAME_CREDITS = 2
+
+
+def is_library_hero(character) -> bool:
+    """Общий герой каталога. Герой гостя тоже без владельца, но он не общий."""
+    return bool(character is not None and getattr(character, "is_public", False)
+                and not getattr(character, "user_id", None))
+
+
+def library_frame(memo: dict | None = None) -> tuple | None:
+    """(модель, кредиты) кадра с героем библиотеки. None — выключено или модель выключена
+    в админке: тогда всё как у остальных героев. memo — на один запрос."""
+    from adminapi.runtime import get_runtime
+    from ai.models import GPTModels
+
+    if memo is not None and "library_frame" in memo:
+        return memo["library_frame"]
+    try:
+        credits = int(get_runtime(KEY_LIBRARY_FRAME_CREDITS, LIBRARY_FRAME_CREDITS))
+    except (TypeError, ValueError):
+        credits = LIBRARY_FRAME_CREDITS
+    model = (GPTModels.objects.filter(openrouter_id=LIBRARY_FRAME_MODEL, is_active=True).first()
+             if credits > 0 else None)
+    found = (model, credits) if model is not None else None
+    if memo is not None:
+        memo["library_frame"] = found
+    return found
+
+
+def frame_model(preset, character, memo: dict | None = None):
+    """Какой моделью рисуется кадр этой сцены с этим героем."""
+    found = library_frame(memo) if is_library_hero(character) else None
+    return found[0] if found else preset.image_model
+
+
+def hero_frame_credits(preset, character, memo: dict | None = None) -> int:
+    """Цена кадра этой сцены с этим героем — на кнопке, в резерве и при списании."""
+    found = library_frame(memo) if is_library_hero(character) else None
+    return found[1] if found else frame_credits(preset.image_model)
+
+
 # Какой моделью рисуется герой по описанию («Создать героя»).
 HERO_MODEL = "google/gemini-2.5-flash-image"
 
@@ -211,14 +258,14 @@ def scene_video_credits(preset, *, aspect: str | None = None) -> int:
     return video_credits(preset.video_model, preset.duration, resolution)
 
 
-def scene_credits(preset, *, keyframe_ready: bool = False, aspect: str | None = None) -> int:
+def scene_credits(preset, *, keyframe_ready: bool = False, aspect: str | None = None, character=None) -> int:
     """Во сколько обойдётся съёмка сцены. Одна формула на витрину, гейт и списание.
 
     Готовый кадр заново не рисуется, поэтому с ним платится только видео.
     В режиме markup без себестоимости — PriceUnavailable (гейт отвечает отказом).
     """
     video = scene_video_credits(preset, aspect=aspect)
-    return video if keyframe_ready else frame_credits(preset.image_model) + video
+    return video if keyframe_ready else hero_frame_credits(preset, character) + video
 
 
 def scene_credits_or_none(preset, *, keyframe_ready: bool = False, aspect: str | None = None) -> int | None:
@@ -624,13 +671,16 @@ def _legacy_video_part(preset, cfg: ShotConfig) -> int:
     return video_credits(cfg.model, cfg.duration, cfg.resolution)
 
 
-def config_price(preset, cfg: ShotConfig, *, keyframe_ready: bool = False) -> ScenePrice:
-    """Цена сцены этого пресета при этих настройках. markup без себестоимости — PriceUnavailable."""
+def config_price(preset, cfg: ShotConfig, *, keyframe_ready: bool = False, character=None,
+                 memo: dict | None = None) -> ScenePrice:
+    """Цена сцены этого пресета при этих настройках. markup без себестоимости — PriceUnavailable.
+
+    character — кто в кадре: с героем библиотеки кадр дешевле. Не известен — как свой герой."""
     if _markup():
         video = video_credits(cfg.model, cfg.duration, cfg.resolution, aspect=cfg.aspect)
     else:
         video = _legacy_video_part(preset, cfg)
-    return ScenePrice(0 if keyframe_ready else frame_credits(preset.image_model), video)
+    return ScenePrice(0 if keyframe_ready else hero_frame_credits(preset, character, memo), video)
 
 
 def _table_video_part(preset, cfg: ShotConfig, spec: dict, pricing_cfg) -> int:
@@ -700,7 +750,7 @@ def scene_price(preset, *, model, resolution, duration, aspect, keyframe_ready: 
     return config_price(preset, cfg, keyframe_ready=keyframe_ready).total
 
 
-def price_or_none(preset, cfg: ShotConfig, *, keyframe_ready: bool = False,
+def price_or_none(preset, cfg: ShotConfig, *, keyframe_ready: bool = False, character=None,
                   memo: dict | None = None) -> ScenePrice | None:
     """Цена для показа: None — цены сейчас нет (markup без себестоимости). memo — кэш на запрос."""
     from ai.pricing import PriceUnavailable
@@ -709,11 +759,11 @@ def price_or_none(preset, cfg: ShotConfig, *, keyframe_ready: bool = False,
     if memo is not None:
         manual = bool(cfg.preset_default and getattr(preset, "credits_override", None))
         key = ("price", cfg.key(), cfg.preset_default, getattr(preset, "image_model_id", None),
-               preset.pk if manual else None, bool(keyframe_ready))
+               preset.pk if manual else None, bool(keyframe_ready), is_library_hero(character))
         if key in memo:
             return memo[key]
     try:
-        price = config_price(preset, cfg, keyframe_ready=keyframe_ready)
+        price = config_price(preset, cfg, keyframe_ready=keyframe_ready, character=character, memo=memo)
     except PriceUnavailable:
         price = None
     if key is not None:
@@ -896,15 +946,16 @@ def _reserve_for(scene, keyframe_ready: bool) -> int:
     from ai.pricing import MODE_LEGACY, PriceUnavailable, override_config
 
     aspect = scene.project.aspect_ratio
+    hero = scene.character or scene.project.character
     try:
-        return scene_credits(scene.preset, keyframe_ready=keyframe_ready, aspect=aspect)
+        return scene_credits(scene.preset, keyframe_ready=keyframe_ready, aspect=aspect, character=hero)
     except PriceUnavailable:
         # Сцена уже снимается, а цены сейчас нет (каталог пропал на ходу). Резерв
         # не обнуляем — иначе баланс ушёл бы на другие траты: держим прежнюю цену,
         # она не ниже цены по наценке.
         logger.warning("резерв сцены %s: цены по себестоимости нет, держим прежнюю", scene.pk)
         with override_config(mode=MODE_LEGACY):
-            return scene_credits(scene.preset, keyframe_ready=keyframe_ready, aspect=aspect)
+            return scene_credits(scene.preset, keyframe_ready=keyframe_ready, aspect=aspect, character=hero)
 
 
 def reserved_credits(user, exclude_scene_id: int | None = None) -> int:

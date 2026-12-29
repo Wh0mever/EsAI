@@ -74,7 +74,7 @@ export type StudioScene = {
   /** Сколько из цены «Снять» — голос героя; 0 — голоса в цене нет. */
   render_voice_credits?: number;
   /** Кем снимается эта сцена: свой герой или герой всего мультфильма. */
-  character?: { id: number; name: string; image: string } | null;
+  character?: { id: number; name: string; image: string; is_mine?: boolean } | null;
   keyframe: string;
   /** Готовый ролик этой пары «герой + сцена», снятый раньше кем-то, — превью в движении до съёмки. */
   preview_video?: string;
@@ -149,10 +149,9 @@ export default function SceneTimeline({
   onPickCharacter,
   onFrame,
   framingId = null,
-  frameCredits,
+  frameFor,
   onTryOn,
   tryingOnId = null,
-  tryOnLabel,
   onAudio,
   onRedraw,
   onDialogue,
@@ -203,10 +202,9 @@ export default function SceneTimeline({
   onTryOn?: (scene: StudioScene) => void;
   /** id сцены библиотеки (preset), которая сейчас примеряется. */
   tryingOnId?: number | null;
-  tryOnLabel?: string;
-  /** Цена кадра своей сцены. Нет — кнопка без цены: число «по памяти» разошлось бы с сервером. */
-  frameCredits?: number | null;
-  /** Своя сцена: нарисовать кадр до съёмки (цена — frameCredits). */
+  /** Цена кадра этой сцены (зависит от её героя). Нет — кнопка без цены: число «по памяти» разошлось бы с сервером. */
+  frameFor?: (scene: StudioScene) => number | null | undefined;
+  /** Своя сцена: нарисовать кадр до съёмки (цена — frameFor). */
   onFrame?: (scene: StudioScene) => void;
   framingId?: number | null;
   scenes: StudioScene[];
@@ -257,6 +255,7 @@ export default function SceneTimeline({
         {scenes.map((s, i) => {
           const working = s.status === "new" || s.status === "keyframe" || s.status === "video";
           const busy = busyIds.has(s.id);
+          const frameCredits = frameFor?.(s);
           // Сервер прислал null: себестоимость модели неизвестна, съёмку он всё равно
           // отклонит. У гостя цены просто ещё нет (undefined) — его ведём ко входу.
           const noPrice = s.render_credits === null || s.preset.credits === null;
@@ -522,7 +521,7 @@ export default function SceneTimeline({
                   className={CS_CARD_BTN}
                 >
                   {tryingOnId === s.preset.id ? <FiLoader className={SPIN} aria-hidden /> : <FiFilm aria-hidden />}
-                  {tryOnLabel || t("studio_ui.try_on")}
+                  {frameCredits != null ? t("studio_ui.try_on_price", { credits: frameCredits }) : t("studio_ui.try_on")}
                 </button>
               )}
               {s.status === "draft" && s.custom_text && !s.keyframe && onFrame && (

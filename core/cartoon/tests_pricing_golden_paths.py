@@ -226,6 +226,7 @@ def collect_admin(world: dict) -> dict:
 def collect_all(prepare=None) -> dict:
     from adminapi.runtime import delete_runtime, set_runtime
 
+    set_runtime("cartoon_library_frame_credits", 0)  # цена кадра героя библиотеки — в tests_library_frame.py
     models = create_models()
     create_packages()
     if prepare is not None:

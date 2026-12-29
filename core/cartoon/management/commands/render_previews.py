@@ -181,7 +181,7 @@ class Command(BaseCommand):
             self.stdout.write(f"[{i}/{total}] {preset.title} — {hero.name}")
             started = time.time()
             try:
-                keyframe = generate_keyframe(preset, hero)
+                keyframe = generate_keyframe(preset, hero, model=preset.image_model)
                 video_path = generate_scene_video(preset, keyframe)
             except Exception as exc:
                 failed += 1

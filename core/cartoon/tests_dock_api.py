@@ -59,6 +59,8 @@ class DockBase(TestCase):
         self.hero = CartoonCharacter.objects.create(name="Лис", image="cartoon/characters/fox.jpg",
                                                     is_public=True, description="a small fox")
         set_runtime(pricing.KEY_MODE, pricing.MODE_MARKUP if self.markup else pricing.MODE_LEGACY)
+        # Проверяем общий расчёт: цена кадра героя библиотеки — в tests_library_frame.py.
+        set_runtime("cartoon_library_frame_credits", 0)
         set_runtime(pricing.KEY_KGS_PER_USD, "87.4")
         pricing.invalidate_price_caches()
         self.user = _user("dock@example.com", 10000)

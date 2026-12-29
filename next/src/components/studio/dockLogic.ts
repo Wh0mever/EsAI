@@ -12,7 +12,7 @@
  *
  * Модуль чистый: его проверяет node-тест dockLogic.test.mjs.
  */
-import type { ModelJSON } from "@/lib/vstudio/types";
+import type { ModelJSON, PriceTable } from "@/lib/vstudio/types";
 import { priceHint } from "@/components/vstudio/settings/settingsModel";
 
 /** Форматы мультстудии (STUDIO_ASPECTS на сервере). */
@@ -48,6 +48,8 @@ export type CartoonModels = {
   models: CartoonModel[];
   defaults: DockDefaults;
   frame_credits: number | null;
+  /** Кадр с героем библиотеки; таблицы цен посчитаны с frame_credits. */
+  library_frame_credits?: number | null;
   /** Цена «Создать героя»; null — рисовать нечем. */
   hero_credits?: number | null;
   pricing_mode?: string;
@@ -241,6 +243,59 @@ export function modelsForAspect(models: readonly CartoonModel[], aspect: string)
       price_from: cells.length ? Math.min(...cells) : m.price_from,
     };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Цена кадра зависит от героя                                         */
+/* ------------------------------------------------------------------ */
+
+type FramePriced = { credits?: number | null; tryon_credits?: number; tryon_credits_library?: number };
+
+/** Герой нашей библиотеки: кадр с ним дешевле. Героя ещё нет — считаем как со своим. */
+export function isLibraryHero(hero: { is_mine?: boolean } | null | undefined): boolean {
+  return hero != null && hero.is_mine === false;
+}
+
+/** Цена кадра этой карточки с этим героем — та же, что спишет сервер. */
+export function framePrice(p: FramePriced | null | undefined, library: boolean): number | undefined {
+  return (library ? p?.tryon_credits_library : undefined) ?? p?.tryon_credits;
+}
+
+/** Карточка под выбранного героя: и кадр, и цена всей сцены (кадр + видео). */
+export function presetForHero<T extends FramePriced>(p: T, library: boolean): T {
+  const frame = framePrice(p, library);
+  if (frame === p.tryon_credits || frame == null || p.tryon_credits == null) return p;
+  return { ...p, tryon_credits: frame, credits: p.credits == null ? p.credits : p.credits - p.tryon_credits + frame };
+}
+
+/** Док под выбранного героя: из каждой клетки таблиц уходит разница в цене кадра. */
+export function modelsForHero(models: CartoonModels | null, library: boolean): CartoonModels | null {
+  const own = models?.frame_credits;
+  const lib = models?.library_frame_credits;
+  if (!models || !library || own == null || lib == null || own === lib) return models;
+  const move = (table: PriceTable): PriceTable =>
+    Object.fromEntries(
+      Object.entries(table).map(([res, row]) => [
+        res,
+        Object.fromEntries(Object.entries(row).map(([sec, v]) => [sec, Number.isFinite(v) ? v - own + lib : v])),
+      ]),
+    );
+  return {
+    ...models,
+    frame_credits: lib,
+    models: models.models.map((m) => ({
+      ...m,
+      frame_credits: m.frame_credits == null ? m.frame_credits : lib,
+      price_from: m.price_from == null ? m.price_from : m.price_from - own + lib,
+      price: m.price && {
+        ...m.price,
+        table: move(m.price.table),
+        by_aspect: m.price.by_aspect
+          ? Object.fromEntries(Object.entries(m.price.by_aspect).map(([a, tb]) => [a, move(tb)]))
+          : m.price.by_aspect,
+      },
+    })),
+  };
 }
 
 /** Цена кадра модели (или общая из ответа): её не платят, когда кадр уже есть. */

@@ -196,6 +196,9 @@ def preset_json(p: CartoonPreset, lang: str = "ru", aspect: str | None = None,
         # Цена примерки героя — её показываем на кнопке ДО запуска (просьба
         # клиента): тот же расчёт, что и списание в PresetTryOnView.
         "tryon_credits": _tryon_price(p),
+        # С героем нашей библиотеки кадр дешевле: сайт выбирает цену по герою, а credits —
+        # цена сцены со своим героем (больше быть не может).
+        "tryon_credits_library": _tryon_price(p, library=True, memo=memo),
         "category": p.category.slug if p.category_id else "",
         "audience": p.audience,
         "is_pick": p.is_pick,
@@ -205,11 +208,17 @@ def preset_json(p: CartoonPreset, lang: str = "ru", aspect: str | None = None,
     return row
 
 
-def _tryon_price(preset) -> int:
-    """Во сколько обходится кадр «герой в сцене». Одна формула на витрину и списание."""
-    from .pricing import frame_credits
+def _tryon_price(preset, character=None, *, library: bool = False, memo: dict | None = None) -> int:
+    """Во сколько обходится кадр «герой в сцене». Одна формула на витрину и списание.
 
-    return frame_credits(preset.image_model) if preset.image_model_id else 1
+    library — цена «с любым героем библиотеки», когда самого героя под рукой нет."""
+    from .pricing import hero_frame_credits, library_frame
+
+    if library:
+        found = library_frame(memo)
+        if found:
+            return found[1]
+    return hero_frame_credits(preset, character, memo) if preset.image_model_id else 1
 
 
 def _price_unavailable(exc) -> Response:
@@ -369,7 +378,7 @@ def scene_json(s: CartoonScene, lang: str = "ru", pair_videos: dict | None = Non
     # нынешняя цена дока или наценки — её и показываем (бот, лента сайта).
     planned = (s.credits_planned if s.preset_id and s.status in WORKING_STATUSES and has_snapshot(s)
                else None)
-    price = (price_or_none(s.preset, config, memo=memo)
+    price = (price_or_none(s.preset, config, character=s.character or s.project.character, memo=memo)
              if config is not None and planned is None else None)
     if not s.preset_id:
         video_price, frame_price = 0, 0
@@ -1710,12 +1719,13 @@ class PresetTryOnView(StudioPublicAPIView):
         if not request.user.is_authenticated:
             return _guest_try_on(request, preset, character, aspect)
 
-        price = _tryon_price(preset)
+        price = _tryon_price(preset, character)
         balance = _free_balance(request.user)
         if balance < price:
             return Response({"detail": "Недостаточно кредитов", "required": price,
                              "balance": balance}, status=status.HTTP_402_PAYMENT_REQUIRED)
 
+        from .pricing import frame_model
         from .services import get_or_create_keyframe
 
         try:
@@ -1724,7 +1734,8 @@ class PresetTryOnView(StudioPublicAPIView):
             logger.exception("примерка героя: кадр не нарисовался")
             from .journal import WHAT_TRYON, failed_attempt, model_of
 
-            failed_attempt(request.user, what=WHAT_TRYON, error=exc, model=model_of(preset), planned=price,
+            failed_attempt(request.user, what=WHAT_TRYON, error=exc,
+                           model=str(getattr(frame_model(preset, character), "openrouter_id", "") or ""), planned=price,
                            params={"preset": preset.pk, "character": character.pk})
             return _image_failure(exc)
         return Response({"image": _media(path), "charged": charged})
@@ -1804,7 +1815,8 @@ def _scene_quote(scene, *, keyframe_ready: bool):
     from .pricing import config_price, scene_config
 
     config = scene_config(scene)
-    return config, config_price(scene.preset, config, keyframe_ready=keyframe_ready)
+    return config, config_price(scene.preset, config, keyframe_ready=keyframe_ready,
+                                character=scene.character or scene.project.character)
 
 
 def _scene_price(scene, *, keyframe_ready: bool, quote=None) -> int:
@@ -2139,7 +2151,7 @@ class SceneFrameView(StudioAPIView):
         if not character:
             return Response({"detail": "Сначала выберите героя"}, status=status.HTTP_400_BAD_REQUEST)
 
-        need = _tryon_price(scene.preset)
+        need = _tryon_price(scene.preset, character)
         balance = _free_balance(request.user)
         if balance < need:
             return _no_credits(need, balance)

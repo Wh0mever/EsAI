@@ -22,6 +22,8 @@ export type Preset = {
   price_unavailable?: boolean;
   /** Цена примерки героя — показываем на кнопке до запуска. */
   tryon_credits?: number;
+  /** То же с героем библиотеки: его кадр рисует модель дешевле (30.12.2026). credits — со своим героем. */
+  tryon_credits_library?: number;
   category: string;
   audience: "kids" | "adults";
   is_pick: boolean;

@@ -33,7 +33,7 @@ from django.db import transaction
 from ai.handlers import _openrouter_config, _video_model_params
 from plans.wallet import charge_tokens
 
-from .pricing import frame_credits
+from .pricing import LIBRARY_FRAME_MODEL, frame_model, hero_frame_credits
 
 logger = logging.getLogger(__name__)
 
@@ -244,7 +244,7 @@ def ensure_description(character) -> None:
         logger.exception("кадры героя %s не почистились", character.pk)
 
 
-def build_scene_prompt(preset, character, *, cartoon: bool = False) -> str:
+def build_scene_prompt(preset, character, *, cartoon: bool = False, stylized: bool = False) -> str:
     """Склеить промпт сцены: описание героя + что происходит + стиль.
 
     Слово «character» в промпте пресета заменяется описанием конкретного
@@ -252,8 +252,10 @@ def build_scene_prompt(preset, character, *, cartoon: bool = False) -> str:
 
     cartoon — нарисовать героя явно мультяшным (real_person.py): модель видео уже
     приняла его за живого человека.
+    stylized — для FLUX Klein: без напоминания он рисует нарисованных людей почти
+    фотографией, а такой кадр модель видео может отвергнуть.
     """
-    from .real_person import CARTOON_RULE, cartoon_style
+    from .real_person import CARTOON_RULE, STYLIZED_RULE, cartoon_style
     who = (getattr(character, "description", "") or "the character from the reference image").strip()
     scene = (preset.scene_prompt or "").strip()
     if "character" in scene.lower():
@@ -267,12 +269,13 @@ def build_scene_prompt(preset, character, *, cartoon: bool = False) -> str:
         scene = f"{who}. {scene}"
     if cartoon:
         return " ".join(p for p in (scene, cartoon_style(preset.style_prompt), CARTOON_RULE) if p)
-    parts = [scene, (preset.style_prompt or "").strip(),
+    parts = [scene, cartoon_style(preset.style_prompt) if stylized else (preset.style_prompt or "").strip(),
              # Без этой строчки модель уводило в «обычного человека»: на сцене
              # выпускного загруженный кот превращался в парня в мантии.
              "The reference image shows exactly who the character is: keep the same species, "
              "body, face, colours and outfit, only change the pose and the surroundings. "
-             "Never replace the character with a human or with anyone else."]
+             "Never replace the character with a human or with anyone else.",
+             STYLIZED_RULE if stylized else ""]
     return " ".join(p for p in parts if p)
 
 
@@ -304,19 +307,25 @@ def last_frame_of(video_path: str) -> str:
         return ""
 
 
-def generate_keyframe(preset, character, refs: list | None = None, aspect: str = "") -> str:
+def generate_keyframe(preset, character, refs: list | None = None, aspect: str = "", model=None) -> str:
     """Кадр сцены с нужным персонажем. Возвращает путь в хранилище.
 
     Референсом идёт изображение персонажа — именно оно удерживает героя
     одинаковым от сцены к сцене, а описание не даёт модели подменить его.
+
+    model — чем рисовать; пусто — по герою (pricing.frame_model). Превью витрины передают
+    модель сцены: их видят все, экономить на них нечего.
     """
     from .real_person import hero_was_refused
+
+    model = model or frame_model(preset, character)
 
     ensure_description(character)
     cfg = _openrouter_config()
     body = {
-        "model": preset.image_model.openrouter_id,
-        "prompt": build_scene_prompt(preset, character, cartoon=hero_was_refused(character)),
+        "model": model.openrouter_id,
+        "prompt": build_scene_prompt(preset, character, cartoon=hero_was_refused(character),
+                                     stylized=model.openrouter_id == LIBRARY_FRAME_MODEL),
         "aspect_ratio": aspect or preset.aspect_ratio or "16:9",
     }
     references = []
@@ -763,7 +772,7 @@ def draw_custom_keyframe(scene, character, user, aspect: str = "") -> tuple[str,
     ensure_custom_prompt(scene)
     preset = preset_for_scene(scene)
     path = generate_keyframe(preset, character, aspect=aspect)
-    price = frame_credits(preset.image_model)
+    price = hero_frame_credits(preset, character)
     if user is not None:
         charge(user, price, "cartoon_keyframe",
                meta={"scene": scene.pk, "custom": True, "character": character.pk},
@@ -863,7 +872,7 @@ def draw_linked_keyframe(scene, character, user, anchor: str,
     """
     preset = preset_for_scene(scene) if scene.custom_text else scene.preset
     path = generate_keyframe(preset, character, refs=[anchor], aspect=aspect)
-    price = frame_credits(preset.image_model)
+    price = hero_frame_credits(preset, character)
     if user is not None:
         charge(user, price, "cartoon_keyframe",
                meta={"scene": scene.pk, "linked": True, "character": character.pk},
@@ -901,7 +910,7 @@ def get_or_create_keyframe(preset, character, user=None, aspect: str = "16:9"):
         return ready, 0
 
     path = generate_keyframe(preset, character, aspect=aspect)
-    price = frame_credits(preset.image_model)
+    price = hero_frame_credits(preset, character)
     with transaction.atomic():
         # Сначала кадр в запас, потом списание: если эту же пару дорисовал соседний запрос (второе
         # нажатие, обрыв связи), его кадр и берём — за одно и то же второй раз не платят. Не хватило

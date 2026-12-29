@@ -24,6 +24,9 @@ CARTOON_RULE = (
     "expressive eyes, simplified rounded features and smooth clay-like skin. It must be obvious at first glance "
     "that this is an animated character: never photorealistic, never a photograph of a real person. "
     "Never replace the character with anyone else.")
+STYLIZED_RULE = (
+    "Stylized 3D animated film character with clearly cartoon proportions and smooth simplified skin: "
+    "never photorealistic, never a photograph of a real person.")
 CARTOON_STYLE = "3D cartoon animation style, Pixar-like rendering, vibrant colors, soft lighting"
 
 

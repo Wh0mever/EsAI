@@ -676,3 +676,27 @@ test("отвергнутый кадр: в «Итого» и в заметке о
   assert.equal(dl.settlePriceNotes(note, [row], true), note);
   assert.deepEqual(dl.settlePriceNotes(note, [{ ...row, redraw_credits: 230 }], true), {});
 });
+
+test("цена кадра — по герою: с библиотечным дешевле, со своим и без героя — прежняя", () => {
+  const p = { credits: 60, tryon_credits: 5, tryon_credits_library: 2 };
+  assert.deepEqual([{ is_mine: false }, { is_mine: true }, null, undefined, {}].map(dl.isLibraryHero), [true, false, false, false, false]);
+  assert.equal(dl.framePrice(p, true), 2);
+  assert.equal(dl.framePrice(p, false), 5);
+  assert.equal(dl.framePrice({ tryon_credits: 5 }, true), 5); // сервер ещё старый
+  assert.equal(dl.framePrice(undefined, true), undefined);
+  assert.deepEqual(dl.presetForHero(p, true), { ...p, credits: 57, tryon_credits: 2 });
+  assert.equal(dl.presetForHero(p, false), p);
+  assert.equal(dl.presetForHero({ ...p, credits: null }, true).credits, null);
+});
+
+test("док под героя библиотеки: разница уходит из каждой клетки, видео стоит столько же", () => {
+  const data = { frame_credits: 7, library_frame_credits: 2, models: [MINI] };
+  const at = { resolution: "480p", duration: 5, aspect: "16:9" };
+  const lib = dl.modelsForHero(data, true);
+  assert.equal(dl.tablePrice(lib.models[0], at), dl.tablePrice(MINI, at) - 5);
+  assert.equal(dl.tablePrice(lib.models[0], { ...at, aspect: "1:1" }), dl.tablePrice(MINI, { ...at, aspect: "1:1" }) - 5);
+  assert.equal(dl.tablePrice(lib.models[0], { ...at, keyframeReady: true }), dl.tablePrice(MINI, { ...at, keyframeReady: true }));
+  assert.equal(dl.modelsForHero(data, false), data);
+  assert.equal(dl.modelsForHero({ ...data, library_frame_credits: undefined }, true).models[0], MINI);
+  assert.equal(dl.modelsForHero(null, true), null);
+});
