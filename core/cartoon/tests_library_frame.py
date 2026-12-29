@@ -12,6 +12,7 @@ from cartoon import services
 from cartoon.models import CartoonCharacter, CartoonKeyframe
 from cartoon.pricing import LIBRARY_FRAME_MODEL as KLEIN
 from cartoon.pricing import reserved_credits
+from cartoon.tests_dock_api import MINI
 from cartoon.tests_pipeline_dock import _Pipeline
 
 
@@ -95,6 +96,18 @@ class LibraryFrameTests(_Pipeline):
     def test_dock_tells_both_prices(self):
         body = self.client.get("/api/cartoon/models/").json()
         self.assertEqual((body["frame_credits"], body["library_frame_credits"]), (7, 2))
+
+    def test_pricing_page_from_price_is_with_a_library_hero(self):
+        with_klein = self.client.get("/api/cartoon/pricing/").json()
+        project = self.project("16:9", model=MINI, resolution="480p", duration=5)
+        self.scene(project)
+        row = self.client.get(f"/api/cartoon/projects/{project.pk}/").json()["scenes"][0]
+        self.assertEqual(with_klein["scene_min"], row["render_credits"])
+        set_runtime(cp.KEY_LIBRARY_FRAME_CREDITS, 0)
+        before = self.client.get("/api/cartoon/pricing/").json()
+        for key in ("scene_min", "scene_typical", "scene_max", "scene_cheapest"):
+            self.assertEqual(before[key] - with_klein[key], 5, key)
+        self.assertEqual(before["character"], with_klein["character"])
 
     def test_switched_off_everything_is_as_before(self):
         for off in ("price", "model"):

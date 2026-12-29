@@ -357,7 +357,30 @@ def _default_scene_price(models: dict) -> int | None:
                 if isinstance(m, dict) and m.get("id") == defaults.get("video_model")), None)
     table = ((row or {}).get("price") or {}).get("table") or {}
     value = (table.get(str(defaults.get("resolution") or "")) or {}).get(str(defaults.get("duration") or ""))
-    return value if isinstance(value, int) and value > 0 else None
+    if not isinstance(value, int) or value <= 0:
+        return None
+    # «От N кр» — с героем библиотеки: его кадр дешевле, а таблица посчитана со своим героем.
+    return max(1, value - _frame_gap(models.get("frame_credits"), models.get("library_frame_credits")))
+
+
+def _frame_gap(own, library) -> int:
+    """На сколько кадр с героем библиотеки дешевле, чем со своим. Цены нет — 0."""
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (own, library)):
+        return 0
+    return own - library
+
+
+def _for_hero(data: dict, library: bool) -> dict:
+    """Цены сцен под героя мультфильма. Сервер отдаёт их со своим героем (кадр дороже)."""
+    if not library:
+        return data
+    presets = []
+    for p in data.get("presets") or []:
+        gap = _frame_gap(p.get("tryon_credits"), p.get("tryon_credits_library"))
+        if gap and isinstance(p.get("credits"), int):
+            p = {**p, "credits": p["credits"] - gap}
+        presets.append(p)
+    return {**data, "presets": presets}
 
 
 async def _scene_from(token: str, lang: str, chat_id: int, pricing: dict) -> int | None:
@@ -396,9 +419,10 @@ async def _presets(token: str, lang: str, chat_id: int) -> dict:
     if project_id:
         dock = str(await store.get(chat_id, "st_dock") or "")
         key = f"st_presets:p{project_id}:{aspect}:{dock}"
+        library = await store.get(chat_id, "st_hero_lib") == "1"
         cached = await store.get(chat_id, key)
         if cached:
-            return cached
+            return _for_hero(cached, library)
         try:
             data = await api.presets(token, project=project_id, lang=lang, telegram_id=chat_id)
         except ApiError as exc:
@@ -408,7 +432,7 @@ async def _presets(token: str, lang: str, chat_id: int) -> dict:
                 raise
         else:
             await store.set(chat_id, key, data, ttl=900)
-            return data
+            return _for_hero(data, library)
     key = f"st_presets:{aspect}" if aspect else "st_presets"
     cached = await store.get(chat_id, key)
     if cached:
@@ -425,6 +449,9 @@ async def _note_project(chat_id: int, project: dict | None) -> None:
     await store.set(chat_id, "st_aspect", str(project.get("aspect_ratio") or ""), ttl=6 * 3600)
     dock = "|".join(str(project.get(field) or "") for field in ("video_model", "resolution", "duration"))
     await store.set(chat_id, "st_dock", dock, ttl=6 * 3600)
+    # Чей герой: с героем библиотеки сцена дешевле (_for_hero).
+    library = (project.get("character") or {}).get("is_mine") is False
+    await store.set(chat_id, "st_hero_lib", "1" if library else "0", ttl=6 * 3600)
 
 
 async def _project_id(chat_id: int) -> int | None:

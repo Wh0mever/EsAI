@@ -16,6 +16,7 @@ Sora — 4/8/12). С нынешней Wan 2.7 пятисекундные сце�
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 
 from django.conf import settings
 
@@ -182,6 +183,10 @@ def is_library_hero(character) -> bool:
                 and not getattr(character, "user_id", None))
 
 
+# «Любой герой каталога» — для цен «от N кр», где самого героя ещё нет.
+ANY_LIBRARY_HERO = SimpleNamespace(is_public=True, user_id=None)
+
+
 def library_frame(memo: dict | None = None) -> tuple | None:
     """(модель, кредиты) кадра с героем библиотеки. None — выключено или модель выключена
     в админке: тогда всё как у остальных героев. memo — на один запрос."""
@@ -268,13 +273,14 @@ def scene_credits(preset, *, keyframe_ready: bool = False, aspect: str | None = 
     return video if keyframe_ready else hero_frame_credits(preset, character) + video
 
 
-def scene_credits_or_none(preset, *, keyframe_ready: bool = False, aspect: str | None = None) -> int | None:
+def scene_credits_or_none(preset, *, keyframe_ready: bool = False, aspect: str | None = None,
+                          character=None) -> int | None:
     """Цена сцены для показа: None — цены сейчас нет (режим markup, себестоимость
     неизвестна). Гейт и списание зовут scene_credits и получают отказ."""
     from ai.pricing import PriceUnavailable
 
     try:
-        return scene_credits(preset, keyframe_ready=keyframe_ready, aspect=aspect)
+        return scene_credits(preset, keyframe_ready=keyframe_ready, aspect=aspect, character=character)
     except PriceUnavailable:
         return None
 

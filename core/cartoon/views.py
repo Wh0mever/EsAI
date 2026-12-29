@@ -802,7 +802,8 @@ class PricingView(StudioPublicAPIView):
         from ai.models import GPTModels
         from ai.pricing import image_credits
 
-        from .pricing import new_project_settings, price_or_none, resolve_config, scene_credits_or_none, short_name
+        from .pricing import (ANY_LIBRARY_HERO, new_project_settings, price_or_none, resolve_config,
+                              scene_credits_or_none, short_name)
         from .serializers import defaults_json
 
         img = GPTModels.objects.filter(
@@ -820,11 +821,12 @@ class PricingView(StudioPublicAPIView):
             "image_model", "video_model")
 
         def price(p):
+            # «Сцена от N кр» — с героем каталога: со своим кадр дороже.
             if model is None:
-                return scene_credits_or_none(p)
+                return scene_credits_or_none(p, character=ANY_LIBRARY_HERO)
             cfg = resolve_config(p, model=model, resolution=resolution, duration=duration, aspect="16:9",
                                  memo=memo)
-            found = price_or_none(p, cfg, memo=memo)
+            found = price_or_none(p, cfg, character=ANY_LIBRARY_HERO, memo=memo)
             return found.total if found is not None else None
 
         # Сцены без цены (режим markup, себестоимость неизвестна) не продаются —
@@ -835,7 +837,7 @@ class PricingView(StudioPublicAPIView):
             # Модель по умолчанию предлагается, но цены у неё нет ни на одной сцене:
             # «сцена — от 0 кр» было бы враньём (бот печатал бы его) — считаем по
             # пресетам, как до настроек по умолчанию, и честно пишем source=preset.
-            prices = sorted(value for value in (scene_credits_or_none(p) for p in presets) if value is not None)
+            prices = sorted(value for value in (scene_credits_or_none(p, character=ANY_LIBRARY_HERO) for p in presets) if value is not None)
         if not prices:
             prices = [0]
         # Медиана, а не среднее: пара коротких сцен не должна занижать цифру,
@@ -873,9 +875,9 @@ def _cheapest_scene(presets, model, memo: dict) -> tuple[int, int] | None:
 
     from ai.handlers import _openrouter_video_catalog
 
-    from .pricing import model_caps, price_or_none, resolve_config
+    from .pricing import ANY_LIBRARY_HERO, library_frame, model_caps, price_or_none, resolve_config
 
-    key = f"cartoon:cheapest_scene:{model.pk}"
+    key = f"cartoon:cheapest_scene:{model.pk}:{(library_frame(memo) or (None, 0))[1]}"
     found = cache.get(key)
     if found is not None:
         return tuple(found) if found else None
@@ -893,7 +895,7 @@ def _cheapest_scene(presets, model, memo: dict) -> tuple[int, int] | None:
             for aspect in aspects:
                 cfg = resolve_config(preset, model=model, resolution=resolution, duration=duration,
                                      aspect=aspect, memo=memo)
-                price = price_or_none(preset, cfg, memo=memo)
+                price = price_or_none(preset, cfg, character=ANY_LIBRARY_HERO, memo=memo)
                 if price is not None and price.total > 0 and (best is None or price.total < best[0]):
                     best = (int(price.total), int(cfg.duration or duration))
     cache.set(key, list(best) if best else [], 600)
