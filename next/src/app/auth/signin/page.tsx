@@ -100,7 +100,7 @@ export default function SignIn() {
 	const { t, i18n } = useTranslation("common");
 	// Размер приветственного бонуса берём из админки, а не хардкодим в тексте.
 	const bonus = useBonusSettings();
-	// Внутри Instagram: Telegram, код на почту и только потом Google.
+	// Внутри Instagram: код на почту, под ним Telegram и последним Google.
 	const googleLast = useGoogleLast();
 	// 2-шаговый email-OTP без пароля: request (ввод email) -> verify (ввод кода)
 	const [step, setStep] = useState<"request" | "verify">("request");
@@ -421,9 +421,12 @@ export default function SignIn() {
 				</p>
 			</div>
 
-			<SocialAuthButtons show={googleLast ? "telegram" : "both"} />
-
-			{orLine}
+			{!googleLast && (
+				<>
+					<SocialAuthButtons />
+					{orLine}
+				</>
+			)}
 
 			<SmartForm
 				onSubmit={onSubmit}
@@ -535,7 +538,7 @@ export default function SignIn() {
 			{googleLast && (
 				<>
 					{orLine}
-					<SocialAuthButtons show="google" />
+					<SocialAuthButtons googleLast />
 				</>
 			)}
 

@@ -22,7 +22,7 @@ type Props = {
 export default function GuestLimitModal({ open, onClose }: Props) {
   const { t } = useTranslation("common");
   const bonus = useBonusSettings();
-  // Внутри Instagram: Telegram, ссылка на вход по почте и только потом Google.
+  // Внутри Instagram: вход по почте (кнопкой), под ним Telegram и последним Google.
   const googleLast = useGoogleLast();
   return (
     <Modal
@@ -48,18 +48,22 @@ export default function GuestLimitModal({ open, onClose }: Props) {
               })}
         </p>
 
-        <SocialAuthButtons show={googleLast ? "telegram" : "both"} />
+        {!googleLast && <SocialAuthButtons />}
 
         <Link
           href={`/auth/signin?next=${encodeURIComponent(CHAT_PATH)}`}
-          className="mt-4 inline-block text-sm text-accent-strong hover:text-accent transition-colors"
+          className={
+            googleLast
+              ? "mx-auto flex w-full max-w-xs items-center justify-center rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-black transition hover:brightness-95"
+              : "mt-4 inline-block text-sm text-accent-strong hover:text-accent transition-colors"
+          }
         >
           {t("guest.more_login_options", { defaultValue: "Все способы входа (Email)" })}
         </Link>
 
         {googleLast && (
-          <div className="mt-4">
-            <SocialAuthButtons show="google" />
+          <div className="mt-3">
+            <SocialAuthButtons googleLast />
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-// Внутри Instagram Telegram и код на почту стоят выше Google; везде ещё порядок прежний.
+// Внутри Instagram: код на почту, Telegram, Google; везде ещё порядок прежний.
 // Запуск: node --experimental-strip-types --test src/lib/auth/inInstagram.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -71,13 +71,13 @@ function inOrder(src, parts) {
 }
 const blocks = (src) => src.split("<SocialAuthButtons").length - 1;
 
-test("страница входа: Telegram, код на почту, Google — только внутри Instagram", () => {
+test("страница входа: код на почту, Telegram, Google — только внутри Instagram", () => {
   const src = markup("../../app/auth/signin/page.tsx");
   inOrder(src, [
     "const googleLast = useGoogleLast();",
-    '</div> <SocialAuthButtons show={googleLast ? "telegram" : "both"} /> {orLine} <SmartForm',
+    "</div> {!googleLast && ( <> <SocialAuthButtons /> {orLine} </> )} <SmartForm",
     "</SmartForm>",
-    ')} {googleLast && ( <> {orLine} <SocialAuthButtons show="google" /> </> )} <p',
+    ")} {googleLast && ( <> {orLine} <SocialAuthButtons googleLast /> </> )} <p",
   ]);
   assert.equal(blocks(src), 2);
 });
@@ -86,17 +86,17 @@ test("окно «Продолжим?»: тот же порядок", () => {
   const src = markup("../../components/chat/GuestLimitModal.tsx");
   inOrder(src, [
     "const googleLast = useGoogleLast();",
-    '</p> <SocialAuthButtons show={googleLast ? "telegram" : "both"} /> <Link href={`/auth/signin?next=',
-    '</Link> {googleLast && ( <div className="mt-4"> <SocialAuthButtons show="google" /> </div> )} </div>',
+    "</p> {!googleLast && <SocialAuthButtons />} <Link href={`/auth/signin?next=",
+    '</Link> {googleLast && ( <div className="mt-3"> <SocialAuthButtons googleLast /> </div> )} </div>',
   ]);
   assert.equal(blocks(src), 2);
 });
 
-test("вне Instagram обе кнопки и Google первая", () => {
+test("кнопки: Google первая, внутри Instagram — вторая", () => {
   inOrder(markup("../../components/auth/SocialAuthButtons.tsx"), [
-    'show = "both"',
-    '<div className="w-full flex flex-col items-center gap-3"> {show !== "telegram" && ( <a href="/api/users/accounts/google/login/?process=login"',
-    '</a> )} {show !== "google" && <TelegramLoginButton />} </div>',
+    "googleLast = false",
+    '<div className="w-full flex flex-col items-center gap-3"> {googleLast && <TelegramLoginButton />} <a href="/api/users/accounts/google/login/?process=login"',
+    "</a> {!googleLast && <TelegramLoginButton />} </div>",
   ]);
   // На сервере и при гидрации — прежний порядок: разметка не расходится.
   inOrder(markup("../../components/auth/useGoogleLast.ts"), [
