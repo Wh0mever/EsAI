@@ -64,6 +64,10 @@ def _model(orid, name, category, coeff, **extra):
 class PricesCase(TestCase):
     def setUp(self):
         cache.clear()
+        # Здесь проверяют общую формулу; кадр за 2 кр — в cartoon/tests_library_frame.py.
+        own = patch("cartoon.pricing.OWN_FRAME_CREDITS", 0)
+        own.start()
+        self.addCleanup(own.stop)
         start_price_mocks(self)
         net = patch("requests.get", side_effect=AssertionError("сеть в тестах панели запрещена"))
         self.net = net.start()

@@ -33,6 +33,7 @@ class PricePreviewTests(TestCase):
         self.models = create_models()
         create_packages()
         create_presets(self.models)
+        set_runtime("cartoon_own_frame_credits", 0)  # общая формула; кадр за 2 кр — в cartoon/tests_library_frame.py
         for orid, cost in ((NANO, "0.039"), (KLEIN, "0.015")):
             model = self.models[orid]
             model.unit_cost_usd = Decimal(cost)

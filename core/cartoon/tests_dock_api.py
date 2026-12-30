@@ -60,6 +60,7 @@ class DockBase(TestCase):
                                                     is_public=True, description="a small fox")
         set_runtime(pricing.KEY_MODE, pricing.MODE_MARKUP if self.markup else pricing.MODE_LEGACY)
         # Проверяем общий расчёт: цена кадра героя библиотеки — в tests_library_frame.py.
+        set_runtime("cartoon_own_frame_credits", 0)
         set_runtime("cartoon_library_frame_credits", 0)
         set_runtime(pricing.KEY_KGS_PER_USD, "87.4")
         pricing.invalidate_price_caches()

@@ -386,6 +386,13 @@ def collect_all(test, prepare=None) -> dict:
     from adminapi.runtime import delete_runtime, set_runtime
 
     catalog = catalog_by_id()
+    # Здесь проверяют общую формулу; кадр за 2 кр — в cartoon/tests_library_frame.py.
+    from unittest.mock import patch
+
+    for name in ("OWN_FRAME_CREDITS", "LIBRARY_FRAME_CREDITS"):
+        off = patch(f"cartoon.pricing.{name}", 0)
+        off.start()
+        test.addCleanup(off.stop)
     models = create_models()
     create_packages()
     if prepare is not None:

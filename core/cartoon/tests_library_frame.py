@@ -124,3 +124,42 @@ class LibraryFrameTests(_Pipeline):
                 patch("cartoon.services._save_bytes", return_value="x.jpg"):
             services.generate_keyframe(self.preset, self.hero, model=self.preset.image_model)
         self.assertEqual(post.call_args.kwargs["json"]["model"], self.nano)
+
+
+class OwnFrameTests(LibraryFrameTests):
+    """Свой герой тоже за 2 кредита (31.12.2026). Наследуем помощников, а не проверки."""
+
+    def setUp(self):
+        super().setUp()
+        set_runtime(cp.KEY_OWN_FRAME_CREDITS, 2)
+
+    def test_own_photo_costs_what_the_card_shows(self):
+        card = next(p for p in self.client.get("/api/cartoon/presets/").json()["presets"] if p["id"] == self.preset.pk)
+        charged, body = self.try_on(self.own)
+        self.assertEqual((charged, card["tryon_credits"], body["model"]), (2, 2, KLEIN))
+        self.assertIn("never photorealistic", body["prompt"])
+        self.assertIn("same species", body["prompt"])
+
+    def test_dock_table_scene_and_charge_agree(self):
+        project = self.project("16:9", model=MINI, resolution="480p", duration=5)
+        project.character = self.own
+        project.save()
+        scene = self.scene(project)
+        dock = self.client.get("/api/cartoon/models/").json()
+        cell = next(m for m in dock["models"] if m["id"] == MINI)["price"]["table"]["480p"]["5"]
+        self.assertEqual((dock["frame_credits"], dock["library_frame_credits"]), (2, 2))
+        row = self.client.get(f"/api/cartoon/projects/{project.pk}/").json()["scenes"][0]
+        self.render(scene)
+        before = self.user.token_balance
+        self.shoot(scene)
+        self.assertEqual((cell, before - self.user.token_balance), (row["render_credits"], row["render_credits"]))
+
+    def test_own_switch_does_not_touch_the_library(self):
+        set_runtime(cp.KEY_OWN_FRAME_CREDITS, 0)
+        self.assertEqual(self.try_on(self.own)[0], 7)
+        self.assertEqual(self.try_on(self.hero)[0], 2)
+
+
+for _name in [n for n in vars(LibraryFrameTests) if n.startswith("test_")]:
+    if _name not in vars(OwnFrameTests):
+        setattr(OwnFrameTests, _name, None)  # проверки «свой по-старому» — только у родителя

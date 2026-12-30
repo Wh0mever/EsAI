@@ -283,7 +283,7 @@ def _model_row(model, ref, memo: dict | None) -> dict | None:
         "defaults": {"duration": pricing.clamp_duration(caps.durations, wanted["duration"]),
                      "resolution": pricing.clamp_resolution(caps.resolutions, wanted["resolution"]),
                      "aspect_ratio": "16:9" if "16:9" in caps.aspects else (caps.aspects or ("16:9",))[0]},
-        "frame_credits": pricing.frame_credits(ref.image_model),
+        "frame_credits": pricing.hero_frame_credits(ref, None, memo),
         "by_aspect": by_aspect,
     }
     return row
@@ -316,7 +316,7 @@ def _models_base(memo: dict | None) -> dict:
                 continue
             rows.append(row)
     base = {"models": rows, "defaults": defaults_json(memo),
-            "frame_credits": pricing.frame_credits(ref.image_model) if ref is not None else None,
+            "frame_credits": pricing.hero_frame_credits(ref, None, memo) if ref is not None else None,
             "hero_credits": pricing.hero_credits()}
     try:
         cache.set(key, base, MODELS_CACHE_DEGRADED_S if degraded else MODELS_CACHE_S)

@@ -60,6 +60,7 @@ class CartoonMarkupBase(TestCase):
         self.presets = create_presets(self.models)
         self.hero = CartoonCharacter.objects.create(name="Лис", image="cartoon/characters/fox.jpg",
                                                     is_public=True, description="a small fox")
+        set_runtime("cartoon_own_frame_credits", 0)
         set_runtime("cartoon_library_frame_credits", 0)  # цена кадра героя библиотеки — в tests_library_frame.py
         set_runtime(pricing.KEY_MODE, pricing.MODE_MARKUP)
         set_runtime(pricing.KEY_KGS_PER_USD, "87.4")

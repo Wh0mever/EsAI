@@ -168,13 +168,16 @@ def frame_credits(image_model) -> int:
     return image_credits(image_model)
 
 
-# Кадр с героем нашей библиотеки рисует модель подешевле (решение 30.12.2026: примерка
-# 2 кр вместо 5). Свои герои по фото — по-прежнему моделью сцены: сходство с живым
-# человеком у дешёвой модели не проверено.
+# Кадр «герой в сцене» рисует модель подешевле: 2 кр вместо 5 — с героем библиотеки
+# (30.12.2026) и со своим (31.12.2026).
 LIBRARY_FRAME_MODEL = "black-forest-labs/flux.2-klein-4b"
 # Цена такого кадра (runtime). 0 — выключить: модель и цена снова как у сцены.
 KEY_LIBRARY_FRAME_CREDITS = "cartoon_library_frame_credits"
 LIBRARY_FRAME_CREDITS = 2
+# Свой герой — отдельным выключателем: если на фото людей пострадает сходство, 0 вернёт
+# прежнюю модель и цену только ему.
+KEY_OWN_FRAME_CREDITS = "cartoon_own_frame_credits"
+OWN_FRAME_CREDITS = 2
 
 
 def is_library_hero(character) -> bool:
@@ -187,35 +190,49 @@ def is_library_hero(character) -> bool:
 ANY_LIBRARY_HERO = SimpleNamespace(is_public=True, user_id=None)
 
 
-def library_frame(memo: dict | None = None) -> tuple | None:
-    """(модель, кредиты) кадра с героем библиотеки. None — выключено или модель выключена
-    в админке: тогда всё как у остальных героев. memo — на один запрос."""
+def _cheap_frame(key: str, default: int, memo: dict | None) -> tuple | None:
     from adminapi.runtime import get_runtime
     from ai.models import GPTModels
 
-    if memo is not None and "library_frame" in memo:
-        return memo["library_frame"]
+    if memo is not None and key in memo:
+        return memo[key]
     try:
-        credits = int(get_runtime(KEY_LIBRARY_FRAME_CREDITS, LIBRARY_FRAME_CREDITS))
+        credits = int(get_runtime(key, default))
     except (TypeError, ValueError):
-        credits = LIBRARY_FRAME_CREDITS
+        credits = default
     model = (GPTModels.objects.filter(openrouter_id=LIBRARY_FRAME_MODEL, is_active=True).first()
              if credits > 0 else None)
     found = (model, credits) if model is not None else None
     if memo is not None:
-        memo["library_frame"] = found
+        memo[key] = found
     return found
+
+
+def library_frame(memo: dict | None = None) -> tuple | None:
+    """(модель, кредиты) кадра с героем библиотеки. None — выключено или модель выключена
+    в админке: тогда кадр рисует модель сцены по её цене. memo — на один запрос."""
+    return _cheap_frame(KEY_LIBRARY_FRAME_CREDITS, LIBRARY_FRAME_CREDITS, memo)
+
+
+def own_frame(memo: dict | None = None) -> tuple | None:
+    """То же для своего героя (фото или нарисованного по описанию)."""
+    return _cheap_frame(KEY_OWN_FRAME_CREDITS, OWN_FRAME_CREDITS, memo)
+
+
+def _frame_for(character, memo: dict | None) -> tuple | None:
+    # Героя ещё нет — считаем как со своим.
+    return library_frame(memo) if is_library_hero(character) else own_frame(memo)
 
 
 def frame_model(preset, character, memo: dict | None = None):
     """Какой моделью рисуется кадр этой сцены с этим героем."""
-    found = library_frame(memo) if is_library_hero(character) else None
+    found = _frame_for(character, memo)
     return found[0] if found else preset.image_model
 
 
 def hero_frame_credits(preset, character, memo: dict | None = None) -> int:
     """Цена кадра этой сцены с этим героем — на кнопке, в резерве и при списании."""
-    found = library_frame(memo) if is_library_hero(character) else None
+    found = _frame_for(character, memo)
     return found[1] if found else frame_credits(preset.image_model)
 
 
@@ -727,7 +744,7 @@ def price_table(preset, model, caps: ModelCaps, aspect: str, *, memo: dict | Non
 
     pricing_cfg = current_config()
     spec = model_spec(model, memo)
-    frame = frame_credits(preset.image_model)
+    frame = hero_frame_credits(preset, None, memo)
     table: dict = {}
     try:
         for res in caps.resolutions:
